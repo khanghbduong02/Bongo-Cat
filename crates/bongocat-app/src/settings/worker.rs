@@ -1,9 +1,13 @@
 //! The settings worker thread: one blocking receive, one typed command, one reply.
 //!
-//! The loop is deliberately a single match over `SettingsCommand`. Every arm checks
-//! the configuration revision the caller saw, applies exactly one change and
-//! answers with a fresh snapshot, so the ordering guarantees the settings window
-//! depends on stay visible in one place instead of being spread across handlers.
+//! The loop is deliberately a single match over `SettingsCommand`. Configuration
+//! arms check the revision the caller saw, apply exactly one change and answer
+//! with a fresh snapshot; the three session-only kit commands skip the revision
+//! check because they write no configuration. The ordering guarantees the
+//! settings window depends on stay visible in one place instead of being spread
+//! across handlers.
+
+use bongocat_kit_session::KitCommandOutcome;
 
 // The settings vocabulary. `super` already imports every type this module's code
 // names; what follows are the sibling modules whose values it reads.
@@ -815,6 +819,42 @@ pub(super) fn run_service(
                     .map_err(map_model_delete_error);
                 let _ = reply.respond(result);
             }
+            SettingsCommand::ImportKit { source, reply } => {
+                // Kit state is session-only, so this arm checks no configuration
+                // revision and writes no file. A refused import keeps the kit that
+                // was already previewed.
+                let outcome = application.import_kit(&source);
+                let result = apply_kit_outcome(
+                    &mut application,
+                    &mut clock,
+                    startup_item.as_ref(),
+                    "kit_import",
+                    outcome,
+                );
+                let _ = reply.respond(result);
+            }
+            SettingsCommand::SetKitPreviewInputs { inputs, reply } => {
+                let outcome = application.set_kit_preview_inputs(inputs);
+                let result = apply_kit_outcome(
+                    &mut application,
+                    &mut clock,
+                    startup_item.as_ref(),
+                    "kit_preview_inputs",
+                    outcome,
+                );
+                let _ = reply.respond(result);
+            }
+            SettingsCommand::ClearKit { reply } => {
+                let outcome = application.clear_kit();
+                let result = apply_kit_outcome(
+                    &mut application,
+                    &mut clock,
+                    startup_item.as_ref(),
+                    "kit_clear",
+                    outcome,
+                );
+                let _ = reply.respond(result);
+            }
             SettingsCommand::OpenConfigBackupLocation { reply } => {
                 let result = backup_location
                     .open()
@@ -880,6 +920,33 @@ pub(super) fn run_service(
                 let _ = reply.respond(result);
                 break;
             }
+        }
+    }
+}
+
+/// Turn a kit command outcome into the worker reply: move the snapshot clock
+/// when state changed, log a refusal once, and build the fresh snapshot.
+fn apply_kit_outcome(
+    application: &mut Application,
+    clock: &mut SettingsSnapshotClock,
+    startup_item: &dyn StartupItemCapability,
+    operation: &'static str,
+    outcome: KitCommandOutcome,
+) -> Result<SettingsSnapshot, SettingsError> {
+    match outcome {
+        KitCommandOutcome::Applied { changed } => {
+            if changed {
+                clock.mark_changed();
+            }
+            Ok(snapshot(application, clock, false, startup_item.state()))
+        }
+        KitCommandOutcome::Refused { error, log_reason } => {
+            application.record_log_once(
+                ApplicationLogEvent::new(ApplicationLogCode::SettingsCommandFailed)
+                    .with_context(ApplicationLogContext::Operation(operation))
+                    .with_context(ApplicationLogContext::Reason(log_reason)),
+            );
+            Err(error)
         }
     }
 }

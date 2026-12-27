@@ -23,6 +23,8 @@ use bongocat_config::{
     ConfigError, ConfigStore, Language, ShortcutTable, StorageLayout, WindowStateLoadStatus,
     WindowStateStore, platform_layout,
 };
+use bongocat_kit_render::PictureKitHandle;
+use bongocat_kit_session::KitSession;
 use bongocat_log::LogSettings as RuntimeLogSettings;
 use bongocat_model::{ModelId, ModelPackageLimits, PresetModelCatalog};
 use bongocat_model_store::{ModelStore, PresetCoverStore};
@@ -344,6 +346,8 @@ impl Application {
             panic_hook: None,
             shortcut_table,
             shortcut_capture_suspended: false,
+            kit_session: KitSession::default(),
+            picture_kits: PictureKitHandle::default(),
         };
         if previous_run.is_some() {
             application

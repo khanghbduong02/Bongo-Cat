@@ -83,6 +83,9 @@ pub struct SettingsSnapshot {
     pub input_diagnostics: SettingsInputDiagnostics,
     pub active_model: Option<SettingsModelKey>,
     pub model_catalog: SettingsModelCatalog,
+    /// The imported picture kit and its test-box preview. `None` until a kit is
+    /// imported; kit state is session-only and does not move `config_revision`.
+    pub kit: Option<SettingsKitSnapshot>,
 }
 
 /// One behavior of the active model, with the name the user gave it.

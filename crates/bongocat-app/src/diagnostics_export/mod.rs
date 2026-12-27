@@ -540,6 +540,7 @@ mod tests {
                 ],
                 error: None,
             },
+            kit: None,
         };
 
         let status = export_diagnostics_file(

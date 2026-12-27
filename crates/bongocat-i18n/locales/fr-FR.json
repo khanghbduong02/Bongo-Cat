@@ -10,6 +10,9 @@
     "model_library": {
       "title": "Bibliothèque de modèles"
     },
+    "kit": {
+      "title": "Kits d'images"
+    },
     "model_behavior": {
       "title": "Comportement du modèle"
     },
@@ -93,6 +96,59 @@
     "logs": {
       "title": "Journaux de l’application",
       "action": "Ouvrir"
+    }
+  },
+  "kit": {
+    "description": "Importez un dossier de kit d'images ou une archive .bckit, vérifiez ses images de pose et testez les touches dans la zone ci-dessous.",
+    "clear": "Effacer le kit",
+    "active_hint": "Affiché dans la fenêtre du modèle. Effacez le kit pour revenir au modèle Live2D.",
+    "import": {
+      "folder": "Importer un dossier",
+      "archive": "Importer un .bckit"
+    },
+    "empty": {
+      "title": "Aucun kit d'images importé",
+      "body": "Choisissez un dossier contenant kit.json et ses images de pose, ou une archive .bckit. Le kit reste dans cette session et rien n'est écrit sur le disque."
+    },
+    "size_guide": "Les images de pose doivent partager une même taille de canevas. Un PNG transparent de 1024 × 1024 est recommandé ; le minimum est 512 × 512.",
+    "summary": {
+      "author": "par %{author}",
+      "canvas": "Canevas %{width} × %{height} px",
+      "files": "%{count} fichiers",
+      "keyboard": "Clavier : %{keys} touches"
+    },
+    "warnings": {
+      "title": "Remarques artistiques (le kit reste utilisable)",
+      "low_resolution": "%{file} : %{width} × %{height} est inférieur à la résolution recommandée",
+      "missing_alpha_channel": "%{file} : pas de canal alpha",
+      "fully_opaque": "%{file} : tous les pixels sont opaques"
+    },
+    "preview": {
+      "title": "Aperçu de la pose"
+    },
+    "pose": {
+      "idle": "Repos",
+      "left_paw": "Patte gauche",
+      "right_paw": "Patte droite",
+      "both_paws": "Deux pattes"
+    },
+    "test_box": {
+      "title": "Zone de test",
+      "hint": "Appuyez sur une touche ou un bouton de la souris pour voir sa pose.",
+      "key_w": "W",
+      "key_a": "A",
+      "key_s": "S",
+      "key_d": "D",
+      "key_l": "L",
+      "key_enter": "Entrée",
+      "key_shift": "Maj",
+      "key_control": "Ctrl",
+      "key_space": "Espace",
+      "mouse_left": "Clic gauche",
+      "mouse_right": "Clic droit",
+      "wheel_up": "Molette haut",
+      "wheel_down": "Molette bas",
+      "release_all": "Tout relâcher"
     }
   },
   "models": {
@@ -321,6 +377,22 @@
       "model_import_failed": "Le modèle n’a pas pu être importé",
       "built_in_model_cannot_be_deleted": "Les modèles intégrés ne peuvent pas être supprimés",
       "model_delete_failed": "Le modèle importé n’a pas pu être supprimé",
+      "kit": {
+        "source_unreadable": "Le dossier ou le fichier choisi est illisible",
+        "manifest_invalid": "kit.json est manquant ou invalide",
+        "manifest_unsupported_version": "Ce kit utilise une version de format que l'application ne prend pas en charge",
+        "field_invalid": "Un champ du kit sort de la plage autorisée",
+        "picture_missing": "Il manque une image de pose dans le kit",
+        "picture_invalid": "Une image de pose n'est pas un PNG lisible",
+        "picture_too_large": "Une image de pose est trop grande",
+        "picture_size_mismatch": "Les images de pose n'ont pas la même taille de canevas",
+        "package_too_large": "Le kit est trop volumineux",
+        "unsafe_path": "Le kit contient un chemin non sûr",
+        "link_unsupported": "Le kit contient un lien symbolique",
+        "archive_invalid": "L'archive du kit est endommagée ou n'est pas un fichier ZIP",
+        "archive_duplicate_entry": "L'archive du kit contient deux fois le même fichier",
+        "unsupported_format": "Ce format de kit n'est pas pris en charge"
+      },
       "diagnostics_export_failed": "Les diagnostics n’ont pas pu être exportés",
       "software_info_copy_failed": "Les informations sur le logiciel n’ont pas pu être copiées",
       "external_link_open_failed": "Le lien n’a pas pu être ouvert",
@@ -331,7 +403,10 @@
       "dock_icon_update_failed": "Impossible de mettre à jour l’icône du Dock.",
       "window_hide_failed": "La fenêtre des paramètres n’a pas pu être masquée",
       "window_layout_save_failed": "La disposition des fenêtres n’a pas pu être enregistrée",
-      "application_shutdown_failed": "BongoCat n’a pas pu se fermer complètement"
+      "application_shutdown_failed": "BongoCat n’a pas pu se fermer complètement",
+      "kit_import_failed": "Le kit n'a pas pu être importé",
+      "kit_unavailable": "Importez un kit avant de tester les touches",
+      "kit_source_picker_unavailable": "La boîte de dialogue n'a pas pu aboutir. Réessayez."
     }
   },
   "settings": {

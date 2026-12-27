@@ -3,7 +3,8 @@
 //! The struct and the accessors every caller needs live here. The work is split
 //! across this directory by responsibility — startup, observability, window
 //! placement, the settings commands that commit configuration, the model catalog,
-//! model activation, model import, the startup selection restore and shutdown.
+//! model activation, model import, the session-only kit commands, the startup
+//! selection restore and shutdown.
 //! One inherent impl spanning all of them is what made the crate root
 //! unreadable, so each of those is now an ordinary `impl Application` block in its
 //! own module. The public surface is exactly what it was.
@@ -20,6 +21,8 @@ use bongocat_config::{
     ShortcutTable, WindowState, WindowStateStore,
 };
 use bongocat_input::{CursorProducer, GamepadAxisProducer, InputProducer};
+use bongocat_kit_render::PictureKitHandle;
+use bongocat_kit_session::KitSession;
 use bongocat_model::{ModelId, ModelOrigin, PresetModelCatalog};
 use bongocat_model_store::{ModelStore, PresetCoverStore};
 use bongocat_render::RenderConsumer;
@@ -29,6 +32,7 @@ use std::sync::Arc;
 
 mod diagnostics;
 mod expression_memory;
+mod kit;
 mod model_activation;
 mod model_catalog;
 mod model_import;
@@ -78,6 +82,13 @@ pub struct Application {
     panic_hook: Option<ApplicationPanicHook>,
     shortcut_table: ShortcutTable,
     shortcut_capture_suspended: bool,
+    /// The picture kit imported in this session, kept in memory for the
+    /// preview. It stays empty until the user imports a kit.
+    kit_session: KitSession,
+    /// The active kit as the overlay sees it. The application publishes a kit
+    /// here only after a successful import; the overlay holds a clone of this
+    /// handle and reads it every tick.
+    picture_kits: PictureKitHandle,
 }
 
 impl Application {
@@ -99,6 +110,11 @@ impl Application {
 
     pub fn gamepad_axis_producer(&self) -> GamepadAxisProducer {
         self.runtime.gamepad_axis_producer()
+    }
+
+    /// The shared slot the overlay reads the active picture kit from.
+    pub fn picture_kit_handle(&self) -> PictureKitHandle {
+        self.picture_kits.clone()
     }
 
     pub fn take_render_consumer(&mut self) -> Result<RenderConsumer, ApplicationError> {

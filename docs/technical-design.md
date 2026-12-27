@@ -485,6 +485,9 @@ BongoCat/
   crates/
     bongocat-app/             入口、装配和 shutdown
     bongocat-input/           平台无关输入协议、producer 和 latest-value transport
+    bongocat-kit/             图片套件格式、PNG 校验、键位模板和 .bckit 归档
+    bongocat-kit-render/      图片套件渲染快照、光栅化位图和 overlay 共享活动套件
+    bongocat-kit-session/     图片套件会话状态、预览投影和设置命令结果
     bongocat-ui-protocol/     设置/更新 DTO、typed command、reply 和 bounded client
     bongocat-runtime/         状态、输入 reducer、模型投影、动画和命令
     bongocat-config/          schema、环境隔离和原子存储

@@ -59,11 +59,13 @@ pub(crate) fn snapshot(
             origin: SettingsModelOrigin::BuiltIn,
         }),
         model_catalog: SettingsModelCatalog::default(),
+        kit: None,
     }
 }
 
 mod command;
 mod error;
+mod kit;
 mod logging;
 mod model_import;
 mod service;

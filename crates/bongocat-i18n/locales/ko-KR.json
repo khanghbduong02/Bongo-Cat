@@ -10,6 +10,9 @@
     "model_library": {
       "title": "모델 라이브러리"
     },
+    "kit": {
+      "title": "픽처 키트"
+    },
     "model_behavior": {
       "title": "모델 동작"
     },
@@ -93,6 +96,59 @@
     "logs": {
       "title": "애플리케이션 로그",
       "action": "열기"
+    }
+  },
+  "kit": {
+    "description": "픽처 키트 폴더나 .bckit 압축 파일을 가져와 포즈 그림을 확인하고 아래 테스트 상자에서 키를 시험해 보세요.",
+    "clear": "키트 지우기",
+    "active_hint": "모델 창에 표시됩니다. 키트를 지우면 Live2D 모델로 돌아갑니다.",
+    "import": {
+      "folder": "폴더 가져오기",
+      "archive": ".bckit 가져오기"
+    },
+    "empty": {
+      "title": "가져온 픽처 키트 없음",
+      "body": "kit.json과 포즈 그림이 있는 키트 폴더 또는 .bckit 파일 하나를 선택하세요. 키트는 이번 세션에만 유지되며 디스크에 아무것도 쓰지 않습니다."
+    },
+    "size_guide": "모든 포즈 그림은 캔버스 크기가 같아야 합니다. 투명한 1024 × 1024 PNG를 권장하며 최소 512 × 512입니다.",
+    "summary": {
+      "author": "%{author} 제작",
+      "canvas": "캔버스 %{width} × %{height} px",
+      "files": "파일 %{count}개",
+      "keyboard": "키보드: 키 %{keys}개"
+    },
+    "warnings": {
+      "title": "그림 참고 사항 (키트는 사용 가능)",
+      "low_resolution": "%{file}: %{width} × %{height}은(는) 권장 해상도보다 낮음",
+      "missing_alpha_channel": "%{file}: 알파 채널 없음",
+      "fully_opaque": "%{file}: 모든 픽셀이 불투명함"
+    },
+    "preview": {
+      "title": "포즈 미리 보기"
+    },
+    "pose": {
+      "idle": "대기",
+      "left_paw": "왼발",
+      "right_paw": "오른발",
+      "both_paws": "양발"
+    },
+    "test_box": {
+      "title": "테스트 상자",
+      "hint": "키나 마우스 버튼을 누르면 해당 포즈가 보입니다.",
+      "key_w": "W",
+      "key_a": "A",
+      "key_s": "S",
+      "key_d": "D",
+      "key_l": "L",
+      "key_enter": "Enter",
+      "key_shift": "Shift",
+      "key_control": "Ctrl",
+      "key_space": "스페이스",
+      "mouse_left": "마우스 왼쪽",
+      "mouse_right": "마우스 오른쪽",
+      "wheel_up": "휠 위로",
+      "wheel_down": "휠 아래로",
+      "release_all": "모두 해제"
     }
   },
   "models": {
@@ -321,6 +377,22 @@
       "model_import_failed": "모델을 가져오지 못했습니다",
       "built_in_model_cannot_be_deleted": "기본 제공 모델은 삭제할 수 없습니다",
       "model_delete_failed": "가져온 모델을 삭제할 수 없습니다",
+      "kit": {
+        "source_unreadable": "선택한 폴더나 파일을 읽을 수 없습니다",
+        "manifest_invalid": "kit.json이 없거나 올바르지 않습니다",
+        "manifest_unsupported_version": "이 키트는 이 앱이 지원하지 않는 형식 버전을 사용합니다",
+        "field_invalid": "키트 필드가 허용 범위를 벗어났습니다",
+        "picture_missing": "키트에 포즈 그림이 빠져 있습니다",
+        "picture_invalid": "포즈 그림이 읽을 수 있는 PNG가 아닙니다",
+        "picture_too_large": "포즈 그림이 너무 큽니다",
+        "picture_size_mismatch": "포즈 그림의 캔버스 크기가 서로 다릅니다",
+        "package_too_large": "키트가 너무 큽니다",
+        "unsafe_path": "키트에 안전하지 않은 경로가 있습니다",
+        "link_unsupported": "키트에 심볼릭 링크가 있습니다",
+        "archive_invalid": "키트 압축 파일이 손상되었거나 ZIP 파일이 아닙니다",
+        "archive_duplicate_entry": "키트 압축 파일에 같은 파일이 두 번 들어 있습니다",
+        "unsupported_format": "이 키트 형식은 지원되지 않습니다"
+      },
       "diagnostics_export_failed": "진단 정보를 내보낼 수 없습니다",
       "software_info_copy_failed": "소프트웨어 정보를 복사할 수 없습니다",
       "external_link_open_failed": "링크를 열 수 없습니다",
@@ -331,7 +403,10 @@
       "dock_icon_update_failed": "Dock 아이콘을 변경할 수 없습니다.",
       "window_hide_failed": "설정 창을 숨길 수 없습니다",
       "window_layout_save_failed": "창 배치를 저장할 수 없습니다",
-      "application_shutdown_failed": "BongoCat을 완전히 종료할 수 없습니다"
+      "application_shutdown_failed": "BongoCat을 완전히 종료할 수 없습니다",
+      "kit_import_failed": "키트를 가져올 수 없습니다",
+      "kit_unavailable": "키를 시험하기 전에 키트를 가져오세요",
+      "kit_source_picker_unavailable": "파일 대화 상자를 완료할 수 없습니다. 다시 시도하세요."
     }
   },
   "settings": {

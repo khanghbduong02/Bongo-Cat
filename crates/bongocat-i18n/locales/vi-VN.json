@@ -10,6 +10,9 @@
     "model_library": {
       "title": "Thư viện mô hình"
     },
+    "kit": {
+      "title": "Bộ ảnh"
+    },
     "model_behavior": {
       "title": "Hành vi mô hình"
     },
@@ -93,6 +96,59 @@
     "logs": {
       "title": "Nhật ký ứng dụng",
       "action": "Mở"
+    }
+  },
+  "kit": {
+    "description": "Nhập thư mục bộ ảnh hoặc tệp lưu trữ .bckit, xem ảnh tư thế và thử phím trong ô kiểm tra bên dưới.",
+    "clear": "Xóa bộ ảnh",
+    "active_hint": "Đang hiển thị trong cửa sổ mô hình. Xóa bộ ảnh để quay lại mô hình Live2D.",
+    "import": {
+      "folder": "Nhập thư mục",
+      "archive": "Nhập .bckit"
+    },
+    "empty": {
+      "title": "Chưa nhập bộ ảnh",
+      "body": "Chọn thư mục bộ ảnh có kit.json và ảnh tư thế, hoặc một tệp .bckit. Bộ ảnh chỉ tồn tại trong phiên này và không ghi gì lên đĩa."
+    },
+    "size_guide": "Các ảnh tư thế phải dùng chung một kích thước khung. Nên dùng PNG có độ trong suốt 1024 × 1024; mức tối thiểu là 512 × 512.",
+    "summary": {
+      "author": "bởi %{author}",
+      "canvas": "Khung %{width} × %{height} px",
+      "files": "%{count} tệp",
+      "keyboard": "Bàn phím: %{keys} phím"
+    },
+    "warnings": {
+      "title": "Ghi chú hình ảnh (bộ ảnh vẫn dùng được)",
+      "low_resolution": "%{file}: %{width} × %{height} thấp hơn độ phân giải khuyến nghị",
+      "missing_alpha_channel": "%{file}: không có kênh alpha",
+      "fully_opaque": "%{file}: mọi điểm ảnh đều đục"
+    },
+    "preview": {
+      "title": "Xem trước tư thế"
+    },
+    "pose": {
+      "idle": "Đứng yên",
+      "left_paw": "Chân trái",
+      "right_paw": "Chân phải",
+      "both_paws": "Hai chân"
+    },
+    "test_box": {
+      "title": "Ô kiểm tra",
+      "hint": "Nhấn phím hoặc nút chuột để xem tư thế tương ứng.",
+      "key_w": "W",
+      "key_a": "A",
+      "key_s": "S",
+      "key_d": "D",
+      "key_l": "L",
+      "key_enter": "Enter",
+      "key_shift": "Shift",
+      "key_control": "Ctrl",
+      "key_space": "Dấu cách",
+      "mouse_left": "Chuột trái",
+      "mouse_right": "Chuột phải",
+      "wheel_up": "Cuộn lên",
+      "wheel_down": "Cuộn xuống",
+      "release_all": "Nhả tất cả"
     }
   },
   "models": {
@@ -321,6 +377,22 @@
       "model_import_failed": "Không thể nhập mô hình",
       "built_in_model_cannot_be_deleted": "Không thể xóa mô hình tích hợp",
       "model_delete_failed": "Không thể xóa mô hình đã nhập",
+      "kit": {
+        "source_unreadable": "Không thể đọc thư mục hoặc tệp đã chọn",
+        "manifest_invalid": "Thiếu kit.json hoặc kit.json không hợp lệ",
+        "manifest_unsupported_version": "Bộ ảnh này dùng phiên bản định dạng mà ứng dụng không hỗ trợ",
+        "field_invalid": "Một trường của bộ ảnh nằm ngoài phạm vi cho phép",
+        "picture_missing": "Bộ ảnh thiếu ảnh tư thế",
+        "picture_invalid": "Ảnh tư thế không phải PNG đọc được",
+        "picture_too_large": "Ảnh tư thế quá lớn",
+        "picture_size_mismatch": "Các ảnh tư thế không cùng kích thước khung",
+        "package_too_large": "Bộ ảnh quá lớn",
+        "unsafe_path": "Bộ ảnh chứa đường dẫn không an toàn",
+        "link_unsupported": "Bộ ảnh chứa liên kết tượng trưng",
+        "archive_invalid": "Tệp lưu trữ bị hỏng hoặc không phải ZIP",
+        "archive_duplicate_entry": "Tệp lưu trữ chứa cùng một tệp hai lần",
+        "unsupported_format": "Không hỗ trợ định dạng bộ ảnh này"
+      },
       "diagnostics_export_failed": "Không thể xuất chẩn đoán",
       "software_info_copy_failed": "Không thể sao chép thông tin phần mềm",
       "external_link_open_failed": "Không thể mở liên kết",
@@ -331,7 +403,10 @@
       "dock_icon_update_failed": "Không thể cập nhật biểu tượng Dock.",
       "window_hide_failed": "Không thể ẩn cửa sổ cài đặt",
       "window_layout_save_failed": "Không thể lưu bố cục cửa sổ",
-      "application_shutdown_failed": "BongoCat không thể đóng hoàn toàn"
+      "application_shutdown_failed": "BongoCat không thể đóng hoàn toàn",
+      "kit_import_failed": "Không thể nhập bộ ảnh",
+      "kit_unavailable": "Hãy nhập bộ ảnh trước khi thử phím",
+      "kit_source_picker_unavailable": "Không thể hoàn tất hộp thoại tệp. Hãy thử lại."
     }
   },
   "settings": {

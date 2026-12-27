@@ -195,6 +195,7 @@ pub(crate) mod tests {
                 origin: SettingsModelOrigin::BuiltIn,
             }),
             model_catalog: SettingsModelCatalog::default(),
+            kit: None,
         }
     }
 

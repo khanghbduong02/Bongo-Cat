@@ -283,6 +283,30 @@ pub enum SettingsCommand {
         model: SettingsModelKey,
         reply: SettingsReply<Result<SettingsSnapshot, SettingsError>>,
     },
+    /// Validate a kit folder or `.bckit` archive and make it the active preview.
+    ///
+    /// The import is session state only: it moves no configuration revision and
+    /// writes no file. A refused import keeps the previously imported kit.
+    ImportKit {
+        source: PathBuf,
+        reply: SettingsReply<Result<SettingsSnapshot, SettingsError>>,
+    },
+    /// Press or release test-box controls for the imported kit's pose preview.
+    ///
+    /// The list is the whole pressed set, not an edge: order and duplicates do
+    /// not matter, and an empty list releases every control.
+    SetKitPreviewInputs {
+        inputs: Vec<SettingsKitTestInput>,
+        reply: SettingsReply<Result<SettingsSnapshot, SettingsError>>,
+    },
+    /// Clear the active kit and return the model window to the Live2D model.
+    ///
+    /// Session state only, like the import: the command checks no configuration
+    /// revision and writes no file. Clearing when no kit is active changes
+    /// nothing.
+    ClearKit {
+        reply: SettingsReply<Result<SettingsSnapshot, SettingsError>>,
+    },
     OpenConfigBackupLocation {
         reply: SettingsReply<Result<SettingsSnapshot, SettingsError>>,
     },

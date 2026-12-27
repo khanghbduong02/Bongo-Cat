@@ -313,6 +313,7 @@ pub(super) fn snapshot(
             })
             .or_else(|| configured_model_key(application)),
         model_catalog,
+        kit: application.kit_snapshot(),
     }
 }
 
@@ -321,8 +322,10 @@ pub(super) fn snapshot(
 /// Split out of [`snapshot`] so the revision can be polled without building the snapshot:
 /// everything here is derived from state the application already holds in memory, while
 /// the snapshot's own construction — the model catalog scan above all — is only worth
-/// paying for when a caller renders it. Everything that moves the revision happens here,
-/// which is what keeps a probed revision equal to the one the next snapshot reports.
+/// paying for when a caller renders it. Application-derived changes move the revision
+/// here; the session-only kit commands move the clock in the worker when their command
+/// outcome reports a change, because kit state is not observed from application inputs.
+/// Together these keep a probed revision equal to the one the next snapshot reports.
 pub(super) fn observe_snapshot_state(
     application: &Application,
     clock: &mut SettingsSnapshotClock,

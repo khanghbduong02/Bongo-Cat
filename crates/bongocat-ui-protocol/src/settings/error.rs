@@ -4,6 +4,8 @@
 //! a localized message by name, so a code that is added is a message that has to
 //! be added, and a code that is renamed is a message that silently goes missing.
 
+use super::SettingsKitFailure;
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SettingsErrorCode {
     ServiceUnavailable,
@@ -37,6 +39,9 @@ pub enum SettingsErrorCode {
     PresetModelCannotBeDeleted,
     ModelNotFound,
     ModelDeleteFailed,
+    KitSourcePickerUnavailable,
+    KitImportFailed,
+    KitUnavailable,
     DiagnosticsExportFailed,
     SoftwareInfoCopyFailed,
     ExternalLinkOpenFailed,
@@ -51,7 +56,7 @@ pub enum SettingsErrorCode {
 }
 
 impl SettingsErrorCode {
-    pub const ALL: [Self; 42] = [
+    pub const ALL: [Self; 45] = [
         Self::ServiceUnavailable,
         Self::SnapshotOutdated,
         Self::RuntimeUnavailable,
@@ -83,6 +88,9 @@ impl SettingsErrorCode {
         Self::PresetModelCannotBeDeleted,
         Self::ModelNotFound,
         Self::ModelDeleteFailed,
+        Self::KitSourcePickerUnavailable,
+        Self::KitImportFailed,
+        Self::KitUnavailable,
         Self::DiagnosticsExportFailed,
         Self::SoftwareInfoCopyFailed,
         Self::ExternalLinkOpenFailed,
@@ -129,6 +137,9 @@ impl SettingsErrorCode {
             Self::PresetModelCannotBeDeleted => "preset_model_cannot_be_deleted",
             Self::ModelNotFound => "model_not_found",
             Self::ModelDeleteFailed => "model_delete_failed",
+            Self::KitSourcePickerUnavailable => "kit_source_picker_unavailable",
+            Self::KitImportFailed => "kit_import_failed",
+            Self::KitUnavailable => "kit_unavailable",
             Self::DiagnosticsExportFailed => "diagnostics_export_failed",
             Self::SoftwareInfoCopyFailed => "software_info_copy_failed",
             Self::ExternalLinkOpenFailed => "external_link_open_failed",
@@ -148,15 +159,33 @@ impl SettingsErrorCode {
 #[error("{message}", message = self.message())]
 pub struct SettingsError {
     pub(crate) code: SettingsErrorCode,
+    /// For [`SettingsErrorCode::KitImportFailed`], the problem family the kit
+    /// validator reported. The window picks a localized message from it, so a
+    /// kit refusal names the actual problem rather than a generic failure.
+    kit_failure: Option<SettingsKitFailure>,
 }
 
 impl SettingsError {
     pub const fn new(code: SettingsErrorCode) -> Self {
-        Self { code }
+        Self {
+            code,
+            kit_failure: None,
+        }
+    }
+
+    pub const fn kit(failure: SettingsKitFailure) -> Self {
+        Self {
+            code: SettingsErrorCode::KitImportFailed,
+            kit_failure: Some(failure),
+        }
     }
 
     pub const fn code(self) -> SettingsErrorCode {
         self.code
+    }
+
+    pub const fn kit_failure(self) -> Option<SettingsKitFailure> {
+        self.kit_failure
     }
 }
 
@@ -218,6 +247,11 @@ impl SettingsError {
             SettingsErrorCode::PresetModelCannotBeDeleted => "Built-in models cannot be deleted",
             SettingsErrorCode::ModelNotFound => "The model was not found",
             SettingsErrorCode::ModelDeleteFailed => "The imported model could not be deleted",
+            SettingsErrorCode::KitSourcePickerUnavailable => {
+                "The file dialog could not be completed. Try again."
+            }
+            SettingsErrorCode::KitImportFailed => "The kit could not be imported",
+            SettingsErrorCode::KitUnavailable => "Import a kit before testing keys",
             SettingsErrorCode::DiagnosticsExportFailed => "Diagnostics could not be exported",
             SettingsErrorCode::SoftwareInfoCopyFailed => "Software information could not be copied",
             SettingsErrorCode::ExternalLinkOpenFailed => "The link could not be opened",

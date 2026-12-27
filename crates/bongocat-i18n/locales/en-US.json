@@ -10,6 +10,9 @@
     "model_library": {
       "title": "Model library"
     },
+    "kit": {
+      "title": "Picture kits"
+    },
     "model_behavior": {
       "title": "Model behavior"
     },
@@ -93,6 +96,59 @@
     "logs": {
       "title": "Application logs",
       "action": "Open"
+    }
+  },
+  "kit": {
+    "description": "Import a picture kit folder or a .bckit archive, check its pose pictures, and test keys in the box below.",
+    "clear": "Clear kit",
+    "active_hint": "Shown in the model window. Clear the kit to return to the Live2D model.",
+    "import": {
+      "folder": "Import folder",
+      "archive": "Import .bckit"
+    },
+    "empty": {
+      "title": "No picture kit imported",
+      "body": "Choose a kit folder with kit.json and its pose pictures, or one .bckit archive. The kit stays in this session and nothing is written to disk."
+    },
+    "size_guide": "Pose pictures must share one canvas size. 1024 × 1024 PNG with transparency is recommended; 512 × 512 is the minimum.",
+    "summary": {
+      "author": "by %{author}",
+      "canvas": "%{width} × %{height} px canvas",
+      "files": "%{count} files",
+      "keyboard": "Keyboard: %{keys} keys"
+    },
+    "warnings": {
+      "title": "Art notes (the kit is usable)",
+      "low_resolution": "%{file}: %{width} × %{height} is below the recommended resolution",
+      "missing_alpha_channel": "%{file}: no alpha channel",
+      "fully_opaque": "%{file}: every pixel is opaque"
+    },
+    "preview": {
+      "title": "Pose preview"
+    },
+    "pose": {
+      "idle": "Idle",
+      "left_paw": "Left paw",
+      "right_paw": "Right paw",
+      "both_paws": "Both paws"
+    },
+    "test_box": {
+      "title": "Test box",
+      "hint": "Press a key or mouse button to see its pose.",
+      "key_w": "W",
+      "key_a": "A",
+      "key_s": "S",
+      "key_d": "D",
+      "key_l": "L",
+      "key_enter": "Enter",
+      "key_shift": "Shift",
+      "key_control": "Ctrl",
+      "key_space": "Space",
+      "mouse_left": "Mouse left",
+      "mouse_right": "Mouse right",
+      "wheel_up": "Wheel up",
+      "wheel_down": "Wheel down",
+      "release_all": "Release all"
     }
   },
   "models": {
@@ -321,6 +377,22 @@
       "model_import_failed": "Model could not be imported",
       "built_in_model_cannot_be_deleted": "Built-in models cannot be deleted",
       "model_delete_failed": "The imported model could not be deleted",
+      "kit": {
+        "source_unreadable": "The chosen folder or file cannot be read",
+        "manifest_invalid": "kit.json is missing or not valid",
+        "manifest_unsupported_version": "This kit uses a format version this app does not support",
+        "field_invalid": "A kit field is outside the allowed range",
+        "picture_missing": "The kit is missing a pose picture",
+        "picture_invalid": "A pose picture is not a readable PNG",
+        "picture_too_large": "A pose picture is too large",
+        "picture_size_mismatch": "Pose pictures do not share one canvas size",
+        "package_too_large": "The kit is too large",
+        "unsafe_path": "The kit contains an unsafe path",
+        "link_unsupported": "The kit contains a symbolic link",
+        "archive_invalid": "The kit archive is damaged or not a ZIP file",
+        "archive_duplicate_entry": "The kit archive contains the same file twice",
+        "unsupported_format": "This kit format is not supported"
+      },
       "diagnostics_export_failed": "Diagnostics could not be exported",
       "software_info_copy_failed": "Software information could not be copied",
       "external_link_open_failed": "The link could not be opened",
@@ -331,7 +403,10 @@
       "dock_icon_update_failed": "Could not update the Dock icon.",
       "window_hide_failed": "Settings window could not be hidden",
       "window_layout_save_failed": "The window layout could not be saved",
-      "application_shutdown_failed": "BongoCat could not close completely"
+      "application_shutdown_failed": "BongoCat could not close completely",
+      "kit_import_failed": "The kit could not be imported",
+      "kit_unavailable": "Import a kit before testing keys",
+      "kit_source_picker_unavailable": "The file dialog could not be completed. Try again."
     }
   },
   "settings": {

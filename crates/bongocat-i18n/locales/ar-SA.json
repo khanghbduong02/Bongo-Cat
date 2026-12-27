@@ -10,6 +10,9 @@
     "model_library": {
       "title": "مكتبة النماذج"
     },
+    "kit": {
+      "title": "أطقم الصور"
+    },
     "model_behavior": {
       "title": "سلوك النموذج"
     },
@@ -93,6 +96,59 @@
     "logs": {
       "title": "سجلات التطبيق",
       "action": "فتح"
+    }
+  },
+  "kit": {
+    "description": "استورد مجلد طقم صور أو أرشيف ‎.bckit، وافحص صور الأوضاع، وجرّب المفاتيح في مربع الاختبار أدناه.",
+    "clear": "مسح الطقم",
+    "active_hint": "يُعرض في نافذة النموذج. امسح الطقم للعودة إلى نموذج Live2D.",
+    "import": {
+      "folder": "استيراد مجلد",
+      "archive": "استيراد ‎.bckit"
+    },
+    "empty": {
+      "title": "لم يتم استيراد طقم صور",
+      "body": "اختر مجلد طقم يحتوي على kit.json وصور الأوضاع، أو أرشيف ‎.bckit واحدًا. يبقى الطقم في هذه الجلسة ولا يُكتب شيء على القرص."
+    },
+    "size_guide": "يجب أن تتشارك صور الأوضاع مقاس لوحة واحدًا. يُنصح باستخدام PNG شفاف بحجم 1024 × 1024، والحد الأدنى 512 × 512.",
+    "summary": {
+      "author": "بواسطة %{author}",
+      "canvas": "اللوحة %{width} × %{height} بكسل",
+      "files": "%{count} ملفات",
+      "keyboard": "لوحة المفاتيح: %{keys} مفتاحًا"
+    },
+    "warnings": {
+      "title": "ملاحظات فنية (الطقم صالح للاستخدام)",
+      "low_resolution": "%{file}: %{width} × %{height} أقل من الدقة الموصى بها",
+      "missing_alpha_channel": "%{file}: لا توجد قناة شفافية",
+      "fully_opaque": "%{file}: كل البكسلات معتمة"
+    },
+    "preview": {
+      "title": "معاينة الوضع"
+    },
+    "pose": {
+      "idle": "خامل",
+      "left_paw": "الكف الأيسر",
+      "right_paw": "الكف الأيمن",
+      "both_paws": "الكفان معًا"
+    },
+    "test_box": {
+      "title": "مربع الاختبار",
+      "hint": "اضغط مفتاحًا أو زر فأرة لرؤية وضعه.",
+      "key_w": "W",
+      "key_a": "A",
+      "key_s": "S",
+      "key_d": "D",
+      "key_l": "L",
+      "key_enter": "إدخال",
+      "key_shift": "Shift",
+      "key_control": "Ctrl",
+      "key_space": "مسافة",
+      "mouse_left": "زر الفأرة الأيسر",
+      "mouse_right": "زر الفأرة الأيمن",
+      "wheel_up": "عجلة لأعلى",
+      "wheel_down": "عجلة لأسفل",
+      "release_all": "إفلات الكل"
     }
   },
   "models": {
@@ -321,6 +377,22 @@
       "model_import_failed": "تعذّر استيراد النموذج",
       "built_in_model_cannot_be_deleted": "لا يمكن حذف النماذج المدمجة",
       "model_delete_failed": "تعذّر حذف النموذج المستورد",
+      "kit": {
+        "source_unreadable": "تعذّرت قراءة المجلد أو الملف المختار",
+        "manifest_invalid": "ملف kit.json مفقود أو غير صالح",
+        "manifest_unsupported_version": "يستخدم هذا الطقم إصدار تنسيق لا يدعمه هذا التطبيق",
+        "field_invalid": "أحد حقول الطقم خارج النطاق المسموح",
+        "picture_missing": "الطقم ينقصه صورة وضع",
+        "picture_invalid": "صورة الوضع ليست PNG قابلة للقراءة",
+        "picture_too_large": "صورة الوضع كبيرة جدًا",
+        "picture_size_mismatch": "صور الأوضاع لا تتشارك مقاس لوحة واحدًا",
+        "package_too_large": "الطقم كبير جدًا",
+        "unsafe_path": "يحتوي الطقم على مسار غير آمن",
+        "link_unsupported": "يحتوي الطقم على رابط رمزي",
+        "archive_invalid": "أرشيف الطقم تالف أو ليس ملف ZIP",
+        "archive_duplicate_entry": "أرشيف الطقم يحتوي على الملف نفسه مرتين",
+        "unsupported_format": "تنسيق الطقم هذا غير مدعوم"
+      },
       "diagnostics_export_failed": "تعذّر تصدير بيانات التشخيص",
       "software_info_copy_failed": "تعذّر نسخ معلومات البرنامج",
       "external_link_open_failed": "تعذّر فتح الرابط",
@@ -331,7 +403,10 @@
       "dock_icon_update_failed": "تعذّر تحديث أيقونة Dock.",
       "window_hide_failed": "تعذّر إخفاء نافذة الإعدادات",
       "window_layout_save_failed": "تعذّر حفظ تخطيط النافذة",
-      "application_shutdown_failed": "تعذّر إغلاق BongoCat بالكامل"
+      "application_shutdown_failed": "تعذّر إغلاق BongoCat بالكامل",
+      "kit_import_failed": "تعذّر استيراد الطقم",
+      "kit_unavailable": "استورد طقمًا قبل تجربة المفاتيح",
+      "kit_source_picker_unavailable": "تعذّر إكمال مربع الحوار. حاول مرة أخرى."
     }
   },
   "settings": {

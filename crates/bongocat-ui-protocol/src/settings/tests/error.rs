@@ -36,6 +36,19 @@ fn settings_error_codes_are_stable_and_unique() {
 }
 
 #[test]
+fn kit_import_failures_keep_their_problem_family() {
+    let failure = SettingsKitFailure::PictureMissing;
+    let error = SettingsError::kit(failure);
+    assert_eq!(error.code(), SettingsErrorCode::KitImportFailed);
+    assert_eq!(error.kit_failure(), Some(failure));
+    assert_eq!(error.to_string(), "The kit could not be imported");
+    assert_eq!(
+        SettingsError::new(SettingsErrorCode::KitUnavailable).kit_failure(),
+        None
+    );
+}
+
+#[test]
 fn config_write_errors_are_actionable_and_anonymous() {
     for (code, expected) in [
         (

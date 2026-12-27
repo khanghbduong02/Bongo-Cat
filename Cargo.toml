@@ -7,6 +7,7 @@ members = [
     "crates/bongocat-input",
     "crates/bongocat-kit",
     "crates/bongocat-kit-render",
+    "crates/bongocat-kit-session",
     "crates/bongocat-ui-protocol",
     "crates/bongocat-live2d-playback",
     "crates/bongocat-live2d-render",
@@ -94,6 +95,7 @@ bongocat-config = { path = "crates/bongocat-config" }
 bongocat-input = { path = "crates/bongocat-input" }
 bongocat-kit = { path = "crates/bongocat-kit" }
 bongocat-kit-render = { path = "crates/bongocat-kit-render" }
+bongocat-kit-session = { path = "crates/bongocat-kit-session" }
 bongocat-ui-protocol = { path = "crates/bongocat-ui-protocol" }
 bongocat-live2d-playback = { path = "crates/bongocat-live2d-playback" }
 bongocat-live2d-render = { path = "crates/bongocat-live2d-render" }

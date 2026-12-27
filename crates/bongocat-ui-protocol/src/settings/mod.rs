@@ -12,6 +12,7 @@ mod command;
 mod endpoint;
 mod error;
 mod input_diagnostics;
+mod kit;
 mod logging;
 mod model_catalog;
 mod model_diagnostic;
@@ -46,6 +47,10 @@ pub use error::{SettingsError, SettingsErrorCode};
 pub use input_diagnostics::{
     SettingsDiagnosticsExportStatus, SettingsInputCapability, SettingsInputDiagnostics,
     SettingsInputServiceStatus,
+};
+pub use kit::{
+    SettingsKitFailure, SettingsKitInfo, SettingsKitKeyboardSize, SettingsKitPose,
+    SettingsKitPreview, SettingsKitSnapshot, SettingsKitTestInput, SettingsKitWarning,
 };
 pub use logging::{SettingsLanguage, SettingsLogLevel, SettingsLogging};
 pub use model_catalog::{

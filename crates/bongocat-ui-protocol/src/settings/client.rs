@@ -588,6 +588,25 @@ impl SettingsClient {
             .await
     }
 
+    pub async fn import_kit(&self, source: PathBuf) -> Result<SettingsSnapshot, SettingsError> {
+        self.request(|reply| SettingsCommand::ImportKit { source, reply })
+            .await
+    }
+
+    pub async fn set_kit_preview_inputs(
+        &self,
+        inputs: Vec<SettingsKitTestInput>,
+    ) -> Result<SettingsSnapshot, SettingsError> {
+        self.request(|reply| SettingsCommand::SetKitPreviewInputs { inputs, reply })
+            .await
+    }
+
+    /// Clear the active kit and return the model window to the Live2D model.
+    pub async fn clear_kit(&self) -> Result<SettingsSnapshot, SettingsError> {
+        self.request(|reply| SettingsCommand::ClearKit { reply })
+            .await
+    }
+
     pub async fn open_logs_location(&self) -> Result<SettingsSnapshot, SettingsError> {
         self.request(|reply| SettingsCommand::OpenLogsLocation { reply })
             .await
@@ -1022,6 +1041,22 @@ impl SettingsClient {
 
     pub fn export_diagnostics_blocking(&self) -> Result<SettingsSnapshot, SettingsError> {
         self.request_blocking(|reply| SettingsCommand::ExportDiagnostics { reply })
+    }
+
+    pub fn import_kit_blocking(&self, source: PathBuf) -> Result<SettingsSnapshot, SettingsError> {
+        self.request_blocking(|reply| SettingsCommand::ImportKit { source, reply })
+    }
+
+    pub fn set_kit_preview_inputs_blocking(
+        &self,
+        inputs: Vec<SettingsKitTestInput>,
+    ) -> Result<SettingsSnapshot, SettingsError> {
+        self.request_blocking(|reply| SettingsCommand::SetKitPreviewInputs { inputs, reply })
+    }
+
+    /// Clear the active kit and return the model window to the Live2D model.
+    pub fn clear_kit_blocking(&self) -> Result<SettingsSnapshot, SettingsError> {
+        self.request_blocking(|reply| SettingsCommand::ClearKit { reply })
     }
 
     pub fn open_logs_location_blocking(&self) -> Result<SettingsSnapshot, SettingsError> {

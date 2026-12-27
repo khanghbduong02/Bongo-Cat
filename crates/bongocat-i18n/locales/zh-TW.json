@@ -10,6 +10,9 @@
     "model_library": {
       "title": "模型庫"
     },
+    "kit": {
+      "title": "圖片素材"
+    },
     "model_behavior": {
       "title": "模型行為"
     },
@@ -93,6 +96,59 @@
     "logs": {
       "title": "軟體記錄檔",
       "action": "開啟"
+    }
+  },
+  "kit": {
+    "description": "匯入圖片素材資料夾或 .bckit 壓縮檔，檢視姿勢圖片，並在下方測試框中試按按鍵。",
+    "clear": "清除素材",
+    "active_hint": "已在模型視窗中顯示。清除素材即可回到 Live2D 模型。",
+    "import": {
+      "folder": "匯入資料夾",
+      "archive": "匯入 .bckit"
+    },
+    "empty": {
+      "title": "尚未匯入圖片素材",
+      "body": "選擇含 kit.json 和姿勢圖片的素材資料夾，或一個 .bckit 壓縮檔。素材僅保留於本次工作階段，不會寫入磁碟。"
+    },
+    "size_guide": "所有姿勢圖片必須使用同一畫布尺寸。建議使用含透明通道的 1024 × 1024 PNG，最低為 512 × 512。",
+    "summary": {
+      "author": "作者：%{author}",
+      "canvas": "畫布 %{width} × %{height} 像素",
+      "files": "%{count} 個檔案",
+      "keyboard": "鍵盤：%{keys} 個鍵"
+    },
+    "warnings": {
+      "title": "美術提示（素材仍可使用）",
+      "low_resolution": "%{file}：%{width} × %{height} 低於建議解析度",
+      "missing_alpha_channel": "%{file}：沒有透明通道",
+      "fully_opaque": "%{file}：所有像素均不透明"
+    },
+    "preview": {
+      "title": "姿勢預覽"
+    },
+    "pose": {
+      "idle": "待機",
+      "left_paw": "左爪",
+      "right_paw": "右爪",
+      "both_paws": "雙爪"
+    },
+    "test_box": {
+      "title": "測試框",
+      "hint": "按鍵或滑鼠按鈕即可查看對應姿勢。",
+      "key_w": "W",
+      "key_a": "A",
+      "key_s": "S",
+      "key_d": "D",
+      "key_l": "L",
+      "key_enter": "Enter",
+      "key_shift": "Shift",
+      "key_control": "Ctrl",
+      "key_space": "空白鍵",
+      "mouse_left": "滑鼠左鍵",
+      "mouse_right": "滑鼠右鍵",
+      "wheel_up": "滾輪向上",
+      "wheel_down": "滾輪向下",
+      "release_all": "全部放開"
     }
   },
   "models": {
@@ -321,6 +377,22 @@
       "model_import_failed": "無法匯入模型",
       "built_in_model_cannot_be_deleted": "無法刪除內建模型",
       "model_delete_failed": "無法刪除已匯入模型",
+      "kit": {
+        "source_unreadable": "無法讀取所選資料夾或檔案",
+        "manifest_invalid": "缺少 kit.json 或 kit.json 無效",
+        "manifest_unsupported_version": "此素材使用的格式版本不受目前應用程式支援",
+        "field_invalid": "素材欄位超出允許範圍",
+        "picture_missing": "素材缺少姿勢圖片",
+        "picture_invalid": "姿勢圖片不是可讀取的 PNG",
+        "picture_too_large": "姿勢圖片過大",
+        "picture_size_mismatch": "姿勢圖片的畫布尺寸不一致",
+        "package_too_large": "素材過大",
+        "unsafe_path": "素材包含不安全的路徑",
+        "link_unsupported": "素材包含符號連結",
+        "archive_invalid": "素材壓縮檔已損壞或不是 ZIP 檔案",
+        "archive_duplicate_entry": "素材壓縮檔包含重複檔案",
+        "unsupported_format": "不支援此素材格式"
+      },
       "diagnostics_export_failed": "無法匯出診斷資訊",
       "software_info_copy_failed": "無法複製軟體資訊",
       "external_link_open_failed": "無法開啟連結",
@@ -331,7 +403,10 @@
       "dock_icon_update_failed": "無法更新 Dock 圖示。",
       "window_hide_failed": "無法隱藏設定視窗",
       "window_layout_save_failed": "無法儲存視窗版面配置",
-      "application_shutdown_failed": "BongoCat 未能完全關閉"
+      "application_shutdown_failed": "BongoCat 未能完全關閉",
+      "kit_import_failed": "無法匯入圖片素材",
+      "kit_unavailable": "請先匯入素材再測試按鍵",
+      "kit_source_picker_unavailable": "無法完成檔案選擇。請重試。"
     }
   },
   "settings": {

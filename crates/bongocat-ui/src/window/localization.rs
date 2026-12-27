@@ -1,7 +1,7 @@
 use super::plugins_host::{PluginCardView, PluginFailure, PluginFailureReport};
 use super::{
     BehaviorKind, BehaviorOrdinal, SettingsBuildInfo, SettingsError, SettingsErrorCode,
-    SettingsLanguage, SettingsModelOrigin,
+    SettingsKitFailure, SettingsLanguage, SettingsModelOrigin,
 };
 use bongocat_plugin_service::PluginCommandError;
 use gpui_kit::SharedString;
@@ -72,7 +72,41 @@ pub(super) fn shortcut_behavior_name(
     }
 }
 
+/// The one notification message for a refused kit import.
+///
+/// Every `bongocat-kit` diagnostic arrives as one of these problem families,
+/// so the notification names what is wrong with the chosen kit instead of
+/// repeating a generic failure. The keys are spelled out in full because the
+/// i18n source scan only sees literals.
+pub(super) fn kit_failure_message(
+    language: SettingsLanguage,
+    failure: SettingsKitFailure,
+) -> &'static str {
+    let key = match failure {
+        SettingsKitFailure::SourceUnreadable => "errors.settings.kit.source_unreadable",
+        SettingsKitFailure::ManifestInvalid => "errors.settings.kit.manifest_invalid",
+        SettingsKitFailure::ManifestUnsupportedVersion => {
+            "errors.settings.kit.manifest_unsupported_version"
+        }
+        SettingsKitFailure::FieldInvalid => "errors.settings.kit.field_invalid",
+        SettingsKitFailure::PictureMissing => "errors.settings.kit.picture_missing",
+        SettingsKitFailure::PictureInvalid => "errors.settings.kit.picture_invalid",
+        SettingsKitFailure::PictureTooLarge => "errors.settings.kit.picture_too_large",
+        SettingsKitFailure::PictureSizeMismatch => "errors.settings.kit.picture_size_mismatch",
+        SettingsKitFailure::PackageTooLarge => "errors.settings.kit.package_too_large",
+        SettingsKitFailure::UnsafePath => "errors.settings.kit.unsafe_path",
+        SettingsKitFailure::LinkUnsupported => "errors.settings.kit.link_unsupported",
+        SettingsKitFailure::ArchiveInvalid => "errors.settings.kit.archive_invalid",
+        SettingsKitFailure::ArchiveDuplicateEntry => "errors.settings.kit.archive_duplicate_entry",
+        SettingsKitFailure::UnsupportedFormat => "errors.settings.kit.unsupported_format",
+    };
+    bongocat_i18n::text(language.catalog_locale(), key)
+}
+
 pub(super) fn settings_error(language: SettingsLanguage, error: SettingsError) -> &'static str {
+    if let Some(failure) = error.kit_failure() {
+        return kit_failure_message(language, failure);
+    }
     // The enum names are stable protocol identifiers; these presentation paths deliberately use
     // the terms shown to the user. The key is spelled out in full rather than assembled from a suffix.
     // The source scan in
@@ -127,6 +161,11 @@ pub(super) fn settings_error(language: SettingsLanguage, error: SettingsError) -
         }
         SettingsErrorCode::ModelNotFound => "errors.settings.model_not_found",
         SettingsErrorCode::ModelDeleteFailed => "errors.settings.model_delete_failed",
+        SettingsErrorCode::KitSourcePickerUnavailable => {
+            "errors.settings.kit_source_picker_unavailable"
+        }
+        SettingsErrorCode::KitImportFailed => "errors.settings.kit_import_failed",
+        SettingsErrorCode::KitUnavailable => "errors.settings.kit_unavailable",
         SettingsErrorCode::DiagnosticsExportFailed => "errors.settings.diagnostics_export_failed",
         SettingsErrorCode::SoftwareInfoCopyFailed => "errors.settings.software_info_copy_failed",
         SettingsErrorCode::ExternalLinkOpenFailed => "errors.settings.external_link_open_failed",

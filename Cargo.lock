@@ -802,6 +802,9 @@ dependencies = [
  "bongocat-config",
  "bongocat-i18n",
  "bongocat-input",
+ "bongocat-kit",
+ "bongocat-kit-render",
+ "bongocat-kit-session",
  "bongocat-live2d",
  "bongocat-live2d-render",
  "bongocat-log",
@@ -915,6 +918,18 @@ dependencies = [
  "serde_json",
  "tempfile",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "bongocat-kit-session"
+version = "2.4.1"
+dependencies = [
+ "bongocat-input",
+ "bongocat-kit",
+ "bongocat-ui-protocol",
+ "image",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]
