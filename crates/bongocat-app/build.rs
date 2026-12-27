@@ -47,8 +47,18 @@ fn main() {
             .expect("Cargo must provide CARGO_PKG_VERSION_MINOR to the build script");
         let version_patch = std::env::var("CARGO_PKG_VERSION_PATCH")
             .expect("Cargo must provide CARGO_PKG_VERSION_PATCH to the build script");
+        // GNU windres hands its -D values to the preprocessor through a shell, and
+        // that shell drops plain double quotes. VERSION would then expand to bare
+        // text and the VALUE lines fail with a syntax error. Escaped quotes survive
+        // the shell and still define a string literal. rc.exe gets its arguments
+        // directly and takes the plain form.
+        let version_definition = if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("gnu") {
+            format!("VERSION=\\\"{version}\\\"")
+        } else {
+            format!("VERSION=\"{version}\"")
+        };
         let version_parameters = [
-            format!("VERSION=\"{version}\""),
+            version_definition,
             format!("VERSION_MAJOR={version_major}"),
             format!("VERSION_MINOR={version_minor}"),
             format!("VERSION_PATCH={version_patch}"),
