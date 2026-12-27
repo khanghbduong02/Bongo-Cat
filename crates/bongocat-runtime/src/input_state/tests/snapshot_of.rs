@@ -69,6 +69,22 @@ fn the_pressed_modifier_projection_keeps_the_two_sides_apart() {
     assert_eq!(state.snapshot().pressed_key_count, 1);
 }
 
+/// The held-control list carries every pressed control, so a picture kit can
+/// light exact key zones, and empties when the control is released.
+#[test]
+fn the_pressed_controls_list_tracks_each_held_control_until_release() {
+    let mut state = InputState::default();
+    assert!(state.snapshot().pressed_controls.is_empty());
+    let mouse_left = InputControl::Mouse(MouseButton::Left);
+    state.apply(edge(0, 0, A, InputEdge::Down));
+    state.apply(edge(1, 1, mouse_left, InputEdge::Down));
+    assert_eq!(state.snapshot().pressed_controls, vec![A, mouse_left]);
+    state.apply(edge(2, 2, A, InputEdge::Up));
+    assert_eq!(state.snapshot().pressed_controls, vec![mouse_left]);
+    state.force_reset(InputResetReason::SessionLock);
+    assert!(state.snapshot().pressed_controls.is_empty());
+}
+
 /// A reset has to clear the projection for the same reason it clears the pressed
 /// set: a modifier left "held" after a lock, a sleep or a device removal would
 /// keep the overlay reachable with no key under the user's fingers.

@@ -29,6 +29,7 @@ impl InputState {
             ..InputSnapshot::default()
         };
         for control in self.pressed.keys() {
+            snapshot.pressed_controls.push(*control);
             match control {
                 InputControl::Key(key) => {
                     snapshot.pressed_key_count += 1;

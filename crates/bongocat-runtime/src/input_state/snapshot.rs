@@ -22,6 +22,13 @@ pub struct InputSnapshot {
     /// consumer that watches for one configured key does not have to take a copy
     /// of the pressed set or depend on which model is loaded.
     pub pressed_modifiers: PressedModifiers,
+    /// Every control that is held right now, in the runtime's stable order.
+    ///
+    /// The counts and modifiers answer overview questions; the picture kit
+    /// renderer needs the held set itself to light the matching key and mouse
+    /// zones and to pick a paw pose. The model projection is unaffected: it
+    /// still filters and maps the pressed set on its own.
+    pub pressed_controls: Vec<InputControl>,
     pub connected_gamepad_count: usize,
     pub last_reset_reason: Option<InputResetReason>,
     pub last_input_sequence: Option<u64>,
