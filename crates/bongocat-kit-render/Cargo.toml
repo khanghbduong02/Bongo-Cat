@@ -1,0 +1,22 @@
+[package]
+name = "bongocat-kit-render"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+bongocat-input.workspace = true
+bongocat-kit.workspace = true
+fontdue = "=0.9.4"
+image.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

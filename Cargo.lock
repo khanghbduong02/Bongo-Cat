@@ -905,6 +905,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "bongocat-kit-render"
+version = "2.4.1"
+dependencies = [
+ "bongocat-input",
+ "bongocat-kit",
+ "fontdue",
+ "image",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "bongocat-live2d"
 version = "2.4.1"
 dependencies = [
