@@ -5,6 +5,7 @@ members = [
     "crates/bongocat-audio",
     "crates/bongocat-i18n",
     "crates/bongocat-input",
+    "crates/bongocat-kit",
     "crates/bongocat-ui-protocol",
     "crates/bongocat-live2d-playback",
     "crates/bongocat-live2d-render",
@@ -90,6 +91,7 @@ zip = { version = "=9.0.2", default-features = false, features = ["deflate-flate
 
 bongocat-config = { path = "crates/bongocat-config" }
 bongocat-input = { path = "crates/bongocat-input" }
+bongocat-kit = { path = "crates/bongocat-kit" }
 bongocat-ui-protocol = { path = "crates/bongocat-ui-protocol" }
 bongocat-live2d-playback = { path = "crates/bongocat-live2d-playback" }
 bongocat-live2d-render = { path = "crates/bongocat-live2d-render" }

@@ -892,6 +892,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "bongocat-kit"
+version = "2.4.1"
+dependencies = [
+ "bongocat-input",
+ "image",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "zip 9.0.2",
+]
+
+[[package]]
 name = "bongocat-live2d"
 version = "2.4.1"
 dependencies = [
