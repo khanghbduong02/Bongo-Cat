@@ -14,6 +14,9 @@ pub use installation::InstallationLayout;
 mod model_source_picker;
 pub use model_source_picker::{ModelSourcePickerError, ModelSourcePickerOutcome};
 
+mod kit_source_picker;
+pub use kit_source_picker::{KitSourcePickerError, KitSourcePickerOutcome};
+
 mod directory_opener;
 pub use directory_opener::{DirectoryOpenError, open_directory};
 
@@ -129,6 +132,20 @@ pub fn pick_model_cover(
     on_complete: impl FnOnce(Result<ModelSourcePickerOutcome, ModelSourcePickerError>) + Send + 'static,
 ) -> Result<(), ModelSourcePickerError> {
     model_source_picker::pick_model_cover(on_complete)
+}
+
+/// Let the user choose a picture kit folder to import.
+pub fn pick_kit_folder(
+    on_complete: impl FnOnce(Result<KitSourcePickerOutcome, KitSourcePickerError>) + Send + 'static,
+) -> Result<(), KitSourcePickerError> {
+    kit_source_picker::pick_kit_folder(on_complete)
+}
+
+/// Let the user choose one `.bckit` picture kit archive to import.
+pub fn pick_kit_archive(
+    on_complete: impl FnOnce(Result<KitSourcePickerOutcome, KitSourcePickerError>) + Send + 'static,
+) -> Result<(), KitSourcePickerError> {
+    kit_source_picker::pick_kit_archive(on_complete)
 }
 
 pub fn startup_item_state(

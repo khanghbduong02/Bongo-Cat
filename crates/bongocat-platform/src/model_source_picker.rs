@@ -31,6 +31,21 @@ use objc2_app_kit::NSApplication;
 /// settings service validates the selected bytes themselves.
 const COVER_EXTENSIONS: [&str; 1] = ["png"];
 
+/// What a picker dialog lets the user choose.
+///
+/// One dialog implementation serves the model folder, cover image, kit folder
+/// and kit archive pickers: platform differences live in how the dialog is
+/// opened, not in what is being chosen. A file target adds a convenience filter
+/// to the dialog; the bytes behind a selected file are still judged later.
+#[derive(Clone, Copy)]
+pub(crate) enum PickerTarget {
+    Folder,
+    File {
+        title: &'static str,
+        extensions: &'static [&'static str],
+    },
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ModelSourcePickerOutcome {
     Selected(PathBuf),
@@ -90,9 +105,13 @@ where
         .map_err(|_| ModelSourcePickerError::BackendUnavailable)
 }
 
-/// Let the user choose the model folder to import.
+/// Open the native picker for one target and validate the shape of what came
+/// back.
 #[cfg(target_os = "macos")]
-pub(crate) fn pick_model_folder<F>(on_complete: F) -> Result<(), ModelSourcePickerError>
+pub(crate) fn pick_path<F>(
+    target: PickerTarget,
+    on_complete: F,
+) -> Result<(), ModelSourcePickerError>
 where
     F: FnOnce(Result<ModelSourcePickerOutcome, ModelSourcePickerError>) + Send + 'static,
 {
@@ -103,76 +122,88 @@ where
         return Err(ModelSourcePickerError::BackendUnavailable);
     }
 
-    let task = autoreleasepool(|_| {
-        rfd::AsyncFileDialog::new()
-            .set_can_create_directories(false)
-            .pick_folder()
-    });
+    match target {
+        PickerTarget::Folder => {
+            let task = autoreleasepool(|_| {
+                rfd::AsyncFileDialog::new()
+                    .set_can_create_directories(false)
+                    .pick_folder()
+            });
+            spawn_picker_worker(on_complete, move || {
+                // `rfd` maps both cancellation and backend failure to `None`; cancellation is the
+                // only outcome the public API can represent without inventing information.
+                match async_io::block_on(task) {
+                    Some(handle) => validate_selected_folder(handle.path().to_path_buf()),
+                    None => Ok(ModelSourcePickerOutcome::Cancelled),
+                }
+            })
+        }
+        PickerTarget::File { title, extensions } => {
+            let task = autoreleasepool(|_| {
+                rfd::AsyncFileDialog::new()
+                    .set_can_create_directories(false)
+                    .add_filter(title, extensions)
+                    .pick_file()
+            });
+            spawn_picker_worker(on_complete, move || match async_io::block_on(task) {
+                Some(handle) => validate_selected_file(handle.path().to_path_buf()),
+                None => Ok(ModelSourcePickerOutcome::Cancelled),
+            })
+        }
+    }
+}
+
+/// Open the native picker for one target and validate the shape of what came
+/// back.
+#[cfg(target_os = "windows")]
+pub(crate) fn pick_path<F>(
+    target: PickerTarget,
+    on_complete: F,
+) -> Result<(), ModelSourcePickerError>
+where
+    F: FnOnce(Result<ModelSourcePickerOutcome, ModelSourcePickerError>) + Send + 'static,
+{
     spawn_picker_worker(on_complete, move || {
-        // `rfd` maps both cancellation and backend failure to `None`; cancellation is the only
-        // outcome the public API can represent without inventing information.
-        match async_io::block_on(task) {
-            Some(handle) => validate_selected_folder(handle.path().to_path_buf()),
+        // The Windows backend runs the common item dialog on this dedicated worker's STA.
+        let picked = match target {
+            PickerTarget::Folder => rfd::FileDialog::new()
+                .set_can_create_directories(false)
+                .pick_folder(),
+            PickerTarget::File { title, extensions } => rfd::FileDialog::new()
+                .set_can_create_directories(false)
+                .add_filter(title, extensions)
+                .pick_file(),
+        };
+        match picked {
+            Some(path) => match target {
+                PickerTarget::Folder => validate_selected_folder(path),
+                PickerTarget::File { .. } => validate_selected_file(path),
+            },
             None => Ok(ModelSourcePickerOutcome::Cancelled),
         }
     })
 }
 
 /// Let the user choose the model folder to import.
-#[cfg(target_os = "windows")]
 pub(crate) fn pick_model_folder<F>(on_complete: F) -> Result<(), ModelSourcePickerError>
 where
     F: FnOnce(Result<ModelSourcePickerOutcome, ModelSourcePickerError>) + Send + 'static,
 {
-    spawn_picker_worker(on_complete, || {
-        // The Windows backend runs the common item dialog on this dedicated worker's STA.
-        match rfd::FileDialog::new()
-            .set_can_create_directories(false)
-            .pick_folder()
-        {
-            Some(path) => validate_selected_folder(path),
-            None => Ok(ModelSourcePickerOutcome::Cancelled),
-        }
-    })
+    pick_path(PickerTarget::Folder, on_complete)
 }
 
-#[cfg(target_os = "macos")]
+/// Let the user choose the cover image to import.
 pub(crate) fn pick_model_cover<F>(on_complete: F) -> Result<(), ModelSourcePickerError>
 where
     F: FnOnce(Result<ModelSourcePickerOutcome, ModelSourcePickerError>) + Send + 'static,
 {
-    let mtm = MainThreadMarker::new().ok_or(ModelSourcePickerError::WrongThread)?;
-    if !asynchronous_sheet_is_available(mtm) {
-        return Err(ModelSourcePickerError::BackendUnavailable);
-    }
-
-    let task = autoreleasepool(|_| {
-        rfd::AsyncFileDialog::new()
-            .set_can_create_directories(false)
-            .add_filter("Cover image", &COVER_EXTENSIONS)
-            .pick_file()
-    });
-    spawn_picker_worker(on_complete, move || match async_io::block_on(task) {
-        Some(handle) => validate_selected_image(handle.path().to_path_buf()),
-        None => Ok(ModelSourcePickerOutcome::Cancelled),
-    })
-}
-
-#[cfg(target_os = "windows")]
-pub(crate) fn pick_model_cover<F>(on_complete: F) -> Result<(), ModelSourcePickerError>
-where
-    F: FnOnce(Result<ModelSourcePickerOutcome, ModelSourcePickerError>) + Send + 'static,
-{
-    spawn_picker_worker(on_complete, || {
-        match rfd::FileDialog::new()
-            .set_can_create_directories(false)
-            .add_filter("Cover image", &COVER_EXTENSIONS)
-            .pick_file()
-        {
-            Some(path) => validate_selected_image(path),
-            None => Ok(ModelSourcePickerOutcome::Cancelled),
-        }
-    })
+    pick_path(
+        PickerTarget::File {
+            title: "Cover image",
+            extensions: &COVER_EXTENSIONS,
+        },
+        on_complete,
+    )
 }
 
 /// Validate a selected model folder.
@@ -191,12 +222,11 @@ pub(crate) fn validate_selected_folder(
     Ok(ModelSourcePickerOutcome::Selected(canonical))
 }
 
-/// Validate a selected cover image.
+/// Validate a selected regular file.
 ///
-/// "A real regular file" is all the dialog layer claims, for the same reason as
-/// the source picker: whether the bytes are a usable PNG is the settings
-/// service's judgement, and it reports one stable code when they are not.
-pub(crate) fn validate_selected_image(
+/// The cover picker and the kit archive picker share this boundary: the file
+/// must exist as a real file, and what its bytes mean is decided further in.
+fn validate_selected_file(
     selected: PathBuf,
 ) -> Result<ModelSourcePickerOutcome, ModelSourcePickerError> {
     let canonical = canonicalize_selection(&selected)?;
@@ -250,7 +280,7 @@ mod tests {
         let cover = root.path().join("cover.png");
         fs::write(&cover, b"\x89PNG\r\n\x1a\n").expect("selected cover");
         assert_eq!(
-            validate_selected_image(cover.clone()).expect("valid selected cover"),
+            validate_selected_file(cover.clone()).expect("valid selected cover"),
             ModelSourcePickerOutcome::Selected(cover.canonicalize().expect("canonical cover"))
         );
         // Whether the bytes are a usable PNG is the settings service's judgement
@@ -258,10 +288,10 @@ mod tests {
         // valid selection.
         let plain = root.path().join("not-an-image.bin");
         fs::write(&plain, b"payload").expect("selected plain file");
-        assert!(validate_selected_image(plain).is_ok());
+        assert!(validate_selected_file(plain).is_ok());
         // A directory is not a regular file, so it never passes this check.
         assert_eq!(
-            validate_selected_image(root.path().to_owned()).expect_err("directory as cover"),
+            validate_selected_file(root.path().to_owned()).expect_err("directory as cover"),
             ModelSourcePickerError::SelectionInvalid
         );
     }
