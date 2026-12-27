@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 bongocat-input.workspace = true
+bongocat-kit-render.workspace = true
 bongocat-model.workspace = true
 bongocat-platform.workspace = true
 bongocat-plugin-hud.workspace = true
@@ -46,6 +47,10 @@ windows = { version = "=0.62.2", features = [
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_WindowsAndMessaging",
 ] }
+
+[dev-dependencies]
+bongocat-kit.workspace = true
+serde_json.workspace = true
 
 [lints.clippy]
 dbg_macro = "deny"

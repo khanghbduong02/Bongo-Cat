@@ -1010,6 +1010,8 @@ version = "2.4.1"
 dependencies = [
  "block2 0.6.2",
  "bongocat-input",
+ "bongocat-kit",
+ "bongocat-kit-render",
  "bongocat-model",
  "bongocat-platform",
  "bongocat-plugin-hud",
@@ -1023,6 +1025,7 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "objc2-quartz-core 0.3.2",
  "raw-window-handle",
+ "serde_json",
  "thiserror 2.0.21",
  "windows 0.62.2",
 ]

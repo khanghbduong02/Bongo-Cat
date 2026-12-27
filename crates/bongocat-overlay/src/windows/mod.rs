@@ -51,6 +51,7 @@ use crate::{
     validate_frame_smoke, validate_model_generation_advance,
 };
 use bongocat_input::PressedModifiers;
+use bongocat_kit_render::{PictureBitmap, PictureKitHandle, PictureRenderer, pressed_kit_inputs};
 use bongocat_model::{CommittedModel, ModelId, ModelPackageLimits, PresetModelCatalog};
 use bongocat_platform::{
     PlatformInputDiagnostics, PlatformInputError, PlatformInputServiceStatus, WindowsInputService,

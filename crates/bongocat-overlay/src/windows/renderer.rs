@@ -93,6 +93,9 @@ pub(crate) struct Renderer {
     pub(crate) model_generation: u64,
     pub(crate) resources: Arc<RenderResources>,
     pub(crate) model: GpuModel,
+    /// The active picture kit, drawn in place of the Live2D model. `None` when
+    /// no kit is active, which is the Live2D-only path.
+    pub(crate) picture_layer: Option<PictureLayer>,
     pub(crate) width: u32,
     pub(crate) height: u32,
     pub(crate) corner_radius_percent: u8,
@@ -216,6 +219,7 @@ impl Renderer {
             model_generation: frame.model_generation,
             resources: Arc::clone(&frame.resources),
             model,
+            picture_layer: None,
             width: window.width,
             height: window.height,
             corner_radius_percent: if options.window_mode {
@@ -451,7 +455,20 @@ impl Renderer {
             self.height as f32,
             self.model.mirror_horizontal,
         );
-        for mesh in &self.model.meshes {
+        // A picture kit replaces the Live2D model: masks, background, meshes and
+        // key overlays stay untouched and one picture quad is drawn instead.
+        let picture_mode = self.picture_layer.is_some();
+        let meshes: &[Mesh] = if picture_mode {
+            &[]
+        } else {
+            &self.model.meshes
+        };
+        let active_keys: &[KeyOverlay] = if picture_mode {
+            &[]
+        } else {
+            &self.model.active_keys
+        };
+        for mesh in meshes {
             let Some(mask_target) = &mesh.mask_target else {
                 continue;
             };
@@ -510,7 +527,7 @@ impl Renderer {
             self.context
                 .PSSetShader(&self.pipelines.fragment_shader, None);
         }
-        if let Some(background) = &self.model.background {
+        if !picture_mode && let Some(background) = &self.model.background {
             let uniforms = Uniforms {
                 scale_offset,
                 multiply_color: [1.0; 4],
@@ -557,7 +574,7 @@ impl Renderer {
                 self.context.DrawIndexed(6, 0, 0);
             }
         }
-        for mesh in &self.model.meshes {
+        for mesh in meshes {
             if !mesh.visible || mesh.opacity <= 0.0 {
                 continue;
             }
@@ -589,7 +606,7 @@ impl Renderer {
         }
         // Key overlays are the topmost layer so pressed-key imagery remains
         // visible above both the background and Live2D model drawables.
-        for overlay in &self.model.active_keys {
+        for overlay in active_keys {
             let Some(texture) = self.model.key_textures.get(&overlay.asset_id) else {
                 continue;
             };
@@ -640,6 +657,60 @@ impl Renderer {
                     0,
                     Some(&[
                         Some(texture.shader_resource.clone()),
+                        Some(self.model.empty_mask.shader_resource.clone()),
+                    ]),
+                );
+                self.context.DrawIndexed(6, 0, 0);
+            }
+        }
+        // A picture kit is drawn in the model's place with the model shader, so
+        // the window corner radius and aspect fit apply to it as well.
+        if let Some(picture) = &self.picture_layer {
+            let uniforms = Uniforms {
+                scale_offset: model_transform(
+                    picture.bounds,
+                    self.width as f32,
+                    self.height as f32,
+                    false,
+                ),
+                multiply_color: [1.0; 4],
+                screen_color: [0.0; 4],
+                mask_settings: [0.0; 4],
+                corner_radius: self.corner_radius,
+                opacity: 1.0,
+                padding: [0.0; 3],
+            };
+            unsafe {
+                self.context.RSSetState(&self.pipelines.rasterizer);
+                self.context
+                    .OMSetBlendState(&self.pipelines.normal_blend, None, u32::MAX);
+                self.context.UpdateSubresource(
+                    &self.pipelines.constant_buffer,
+                    0,
+                    None,
+                    std::ptr::from_ref(&uniforms).cast(),
+                    0,
+                    0,
+                );
+                let vertex_buffer = Some(picture.vertex_buffer.clone());
+                let stride = size_of::<bongocat_render::Vertex>() as u32;
+                let offset = 0_u32;
+                self.context.IASetVertexBuffers(
+                    0,
+                    1,
+                    Some(&raw const vertex_buffer),
+                    Some(&raw const stride),
+                    Some(&raw const offset),
+                );
+                self.context.IASetIndexBuffer(
+                    &self.model.background_index_buffer,
+                    DXGI_FORMAT_R16_UINT,
+                    0,
+                );
+                self.context.PSSetShaderResources(
+                    0,
+                    Some(&[
+                        Some(picture.shader_resource.clone()),
                         Some(self.model.empty_mask.shader_resource.clone()),
                     ]),
                 );

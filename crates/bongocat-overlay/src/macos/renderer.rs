@@ -24,6 +24,9 @@ pub(crate) struct NativeOverlay {
     pub(crate) model_generation: u64,
     pub(crate) resources: Arc<RenderResources>,
     pub(crate) model: GpuModel,
+    /// The active picture kit, drawn in place of the Live2D model. `None` when
+    /// no kit is active, which is the Live2D-only path.
+    pub(crate) picture_layer: Option<PictureLayer>,
     pub(crate) presentation: OverlayPresentationState,
     pub(crate) corner_radius_percent: u8,
     /// Window alpha currently applied to the panel, including the hover fade.
@@ -177,6 +180,7 @@ impl NativeOverlay {
             model_generation: frame.model_generation,
             resources: Arc::clone(&frame.resources),
             model,
+            picture_layer: None,
             presentation: OverlayPresentationState::default(),
             corner_radius_percent: options.corner_radius_percent,
             applied_alpha: f64::from(options.opacity_percent) / 100.0,
@@ -412,7 +416,20 @@ impl NativeOverlay {
             drawable.texture().width() as f32,
             drawable.texture().height() as f32,
         );
-        for mesh in &self.model.meshes {
+        // A picture kit replaces the Live2D model: masks, background, meshes and
+        // key overlays stay untouched and one picture quad is drawn instead.
+        let picture_mode = self.picture_layer.is_some();
+        let meshes: &[Mesh] = if picture_mode {
+            &[]
+        } else {
+            &self.model.meshes
+        };
+        let active_keys: &[KeyOverlay] = if picture_mode {
+            &[]
+        } else {
+            &self.model.active_keys
+        };
+        for mesh in meshes {
             let Some(mask_texture) = &mesh.mask_texture else {
                 continue;
             };
@@ -474,7 +491,7 @@ impl NativeOverlay {
 
         let encoder = command_buffer.new_render_command_encoder(pass);
         encoder.set_front_facing_winding(MTLWinding::CounterClockwise);
-        if let Some(background) = &self.model.background {
+        if !picture_mode && let Some(background) = &self.model.background {
             encoder.set_cull_mode(MTLCullMode::None);
             let uniforms = Uniforms {
                 scale_offset,
@@ -508,7 +525,7 @@ impl NativeOverlay {
                 0,
             );
         }
-        for mesh in &self.model.meshes {
+        for mesh in meshes {
             if !mesh.visible || mesh.opacity <= 0.0 {
                 continue;
             }
@@ -562,7 +579,7 @@ impl NativeOverlay {
         }
         // Key overlays are the topmost layer so pressed-key imagery remains
         // visible above both the background and Live2D model drawables.
-        for overlay in &self.model.active_keys {
+        for overlay in active_keys {
             let Some(texture) = self.model.key_textures.get(&overlay.asset_id) else {
                 continue;
             };
@@ -596,6 +613,47 @@ impl NativeOverlay {
                 std::ptr::from_ref(&uniforms).cast(),
             );
             encoder.set_fragment_texture(0, Some(texture));
+            encoder.set_fragment_texture(1, Some(&self.model.empty_mask));
+            encoder.set_fragment_sampler_state(0, Some(&self.sampler));
+            encoder.draw_indexed_primitives(
+                MTLPrimitiveType::Triangle,
+                6,
+                MTLIndexType::UInt16,
+                &self.model.background_index_buffer,
+                0,
+            );
+        }
+        // A picture kit is drawn in the model's place with the model shader, so
+        // the window corner radius and aspect fit apply to it as well.
+        if let Some(picture) = &self.picture_layer {
+            encoder.set_cull_mode(MTLCullMode::None);
+            let uniforms = Uniforms {
+                scale_offset: model_transform(
+                    picture.bounds,
+                    drawable.texture().width() as f32,
+                    drawable.texture().height() as f32,
+                    false,
+                ),
+                multiply_color: [1.0; 4],
+                screen_color: [0.0; 4],
+                mask_settings: [0.0; 4],
+                corner_radius,
+                opacity: 1.0,
+                padding: [0.0; 3],
+            };
+            encoder.set_render_pipeline_state(&self.pipelines.normal);
+            encoder.set_vertex_buffer(0, Some(&picture.vertex_buffer), 0);
+            encoder.set_vertex_bytes(
+                1,
+                size_of::<Uniforms>() as u64,
+                std::ptr::from_ref(&uniforms).cast(),
+            );
+            encoder.set_fragment_bytes(
+                1,
+                size_of::<Uniforms>() as u64,
+                std::ptr::from_ref(&uniforms).cast(),
+            );
+            encoder.set_fragment_texture(0, Some(&picture.texture));
             encoder.set_fragment_texture(1, Some(&self.model.empty_mask));
             encoder.set_fragment_sampler_state(0, Some(&self.sampler));
             encoder.draw_indexed_primitives(

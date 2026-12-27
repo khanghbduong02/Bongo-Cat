@@ -489,6 +489,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let cursor_producer = application.cursor_producer();
     let gamepad_axis_producer = application.gamepad_axis_producer();
     let render_consumer = application.take_render_consumer()?;
+    let picture_kits = application.picture_kit_handle();
     let expect_visible_frame = true;
     let frame_runtime_client = runtime_client.clone();
     let frame_source_shutdown = FrameSourceShutdown::default();
@@ -561,6 +562,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .as_ref()
                     .map(|handles| handles.viewport_reporter.clone()),
             },
+            picture_kits,
         ) {
             Ok(overlay) => overlay,
             Err(error) => {

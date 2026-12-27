@@ -54,6 +54,69 @@ pub(crate) struct PluginLayer {
     pub(crate) transform: [f32; 4],
 }
 
+/// The picture kit layer's GPU resources: one premultiplied RGBA texture and the
+/// quad it fills in model space.
+///
+/// The texture and the quad are created together because the quad's aspect comes
+/// from the bitmap it was uploaded with, so a new picture replaces both. The
+/// layer lives on the renderer rather than on the GPU model, which keeps it on
+/// screen when the model generation advances underneath it.
+pub(crate) struct PictureLayer {
+    pub(crate) _texture: ID3D11Texture2D,
+    pub(crate) shader_resource: ID3D11ShaderResourceView,
+    pub(crate) vertex_buffer: ID3D11Buffer,
+    pub(crate) bounds: ModelBounds,
+}
+
+/// The model-space bounds one picture bitmap fills, preserving its aspect.
+pub(crate) fn picture_bounds(bitmap: &PictureBitmap) -> ModelBounds {
+    ModelBounds::from_canvas(CanvasInfo {
+        width: bitmap.width as f32,
+        height: bitmap.height as f32,
+        origin_x: 0.0,
+        origin_y: 0.0,
+        pixels_per_unit: 1.0,
+    })
+}
+
+impl Renderer {
+    /// Upload or clear the picture kit layer.
+    ///
+    /// A cleared layer returns the renderer to drawing the Live2D model on the
+    /// next frame. The bitmap is already premultiplied RGBA8, matching the
+    /// format the model textures use.
+    pub(crate) unsafe fn set_picture(
+        &mut self,
+        bitmap: Option<&PictureBitmap>,
+    ) -> WindowsResult<()> {
+        let Some(bitmap) = bitmap.filter(|bitmap| !bitmap.is_empty()) else {
+            self.picture_layer = None;
+            return Ok(());
+        };
+        let texture = unsafe {
+            create_texture_resource(
+                &self.device,
+                bitmap.width,
+                bitmap.height,
+                MODEL_TEXTURE_FORMAT,
+                bitmap.pixels.as_ptr(),
+                bitmap.width.saturating_mul(4),
+            )
+        }?;
+        let bounds = picture_bounds(bitmap);
+        let vertices = quad_vertices(bounds);
+        let vertex_buffer =
+            unsafe { create_buffer(&self.device, &vertices, D3D11_BIND_VERTEX_BUFFER.0 as u32) }?;
+        self.picture_layer = Some(PictureLayer {
+            _texture: texture._texture,
+            shader_resource: texture.shader_resource,
+            vertex_buffer,
+            bounds,
+        });
+        Ok(())
+    }
+}
+
 /// Draw one plugin layer into a window, against the window's live buffer size.
 ///
 /// The layer and the window size are read together so a caller cannot upload a

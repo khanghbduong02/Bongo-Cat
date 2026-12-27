@@ -44,6 +44,82 @@ pub(crate) struct PluginLayer {
     pub(crate) transform: [f32; 4],
 }
 
+/// The picture kit layer's GPU resources: one premultiplied RGBA texture and the
+/// quad it fills in model space.
+///
+/// The texture and the quad are created together because the quad's aspect comes
+/// from the bitmap it was uploaded with, so a new picture replaces both. The
+/// layer lives on the overlay rather than on the GPU model, which keeps it on
+/// screen when the model generation advances underneath it.
+pub(crate) struct PictureLayer {
+    pub(crate) texture: Texture,
+    pub(crate) vertex_buffer: Buffer,
+    pub(crate) bounds: ModelBounds,
+}
+
+/// The model-space bounds one picture bitmap fills, preserving its aspect.
+pub(crate) fn picture_bounds(bitmap: &PictureBitmap) -> ModelBounds {
+    ModelBounds::from_canvas(CanvasInfo {
+        width: bitmap.width as f32,
+        height: bitmap.height as f32,
+        origin_x: 0.0,
+        origin_y: 0.0,
+        pixels_per_unit: 1.0,
+    })
+}
+
+/// Upload one picture bitmap as a premultiplied RGBA texture.
+pub(crate) fn create_picture_texture(device: &Device, bitmap: &PictureBitmap) -> Texture {
+    let descriptor = TextureDescriptor::new();
+    descriptor.set_texture_type(MTLTextureType::D2);
+    descriptor.set_pixel_format(MODEL_TEXTURE_FORMAT);
+    descriptor.set_width(u64::from(bitmap.width));
+    descriptor.set_height(u64::from(bitmap.height));
+    descriptor.set_storage_mode(MTLStorageMode::Shared);
+    descriptor.set_usage(MTLTextureUsage::ShaderRead);
+    let texture = device.new_texture(&descriptor);
+    texture.replace_region(
+        MTLRegion {
+            origin: MTLOrigin { x: 0, y: 0, z: 0 },
+            size: MTLSize {
+                width: u64::from(bitmap.width),
+                height: u64::from(bitmap.height),
+                depth: 1,
+            },
+        },
+        0,
+        bitmap.pixels.as_ptr().cast(),
+        u64::from(bitmap.width) * 4,
+    );
+    texture
+}
+
+impl NativeOverlay {
+    /// Upload or clear the picture kit layer.
+    ///
+    /// A cleared layer returns the overlay to drawing the Live2D model on the
+    /// next frame. The bitmap is already premultiplied RGBA8, matching the
+    /// format the model textures use.
+    pub(crate) fn set_picture(&mut self, bitmap: Option<&PictureBitmap>) {
+        let Some(bitmap) = bitmap.filter(|bitmap| !bitmap.is_empty()) else {
+            self.picture_layer = None;
+            return;
+        };
+        let bounds = picture_bounds(bitmap);
+        let vertices = quad_vertices(bounds);
+        let vertex_buffer = self.device.new_buffer_with_data(
+            vertices.as_ptr().cast(),
+            std::mem::size_of_val(&vertices) as u64,
+            MTLResourceOptions::StorageModeShared,
+        );
+        self.picture_layer = Some(PictureLayer {
+            texture: create_picture_texture(&self.device, bitmap),
+            vertex_buffer,
+            bounds,
+        });
+    }
+}
+
 /// Draw one plugin layer into a window, against the window's live drawable size.
 ///
 /// The layer and the drawable are read together so a caller cannot upload a

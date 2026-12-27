@@ -7,6 +7,7 @@
 use super::*;
 
 mod geometry;
+mod picture;
 mod pipelines;
 mod renderer;
 mod session;

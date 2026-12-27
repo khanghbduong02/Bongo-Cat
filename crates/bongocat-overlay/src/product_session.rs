@@ -7,6 +7,7 @@
 //! become granted by asking again.
 
 use super::*;
+use bongocat_kit_render::PictureKitHandle;
 use bongocat_plugin_hud::{HudConsumer, HudViewportReporter};
 
 impl HasWindowHandle for ProductOverlaySession {
@@ -113,9 +114,11 @@ impl ProductOverlaySession {
                 hud_interaction_sender: None,
                 hud_viewport_reporter: None,
             },
+            PictureKitHandle::default(),
         )
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn start_with_interaction_sinks(
         runtime_client: RuntimeClient,
         input_producer: InputProducer,
@@ -124,6 +127,7 @@ impl ProductOverlaySession {
         render_consumer: RenderConsumer,
         options: OverlaySessionOptions,
         interaction_sinks: OverlayInteractionSinks,
+        picture_kits: PictureKitHandle,
     ) -> Result<Self, OverlayError> {
         #[cfg(target_os = "macos")]
         {
@@ -135,6 +139,7 @@ impl ProductOverlaySession {
                 render_consumer,
                 options,
                 interaction_sinks,
+                picture_kits,
             )
             .map(|inner| Self { inner })
         }
@@ -149,6 +154,7 @@ impl ProductOverlaySession {
                 render_consumer,
                 options,
                 interaction_sinks,
+                picture_kits,
             )
             .map(|inner| Self { inner })
         }

@@ -45,6 +45,13 @@ pub(crate) struct ProductOverlaySession {
     /// vanished every time the model changed would be the same flash the user
     /// sees when the layer is cleared.
     pub(crate) hud_layer: OverlayPluginLayer,
+    /// The active picture kit as application state publishes it, and the frame
+    /// cache that turns it into the bitmap drawn in place of the live model.
+    pub(crate) picture_kits: PictureKitHandle,
+    pub(crate) picture_renderer: PictureRenderer,
+    /// The pose canvas the panel aspect was last matched to for a picture, or
+    /// `None` while the panel follows the model canvas.
+    pub(crate) applied_picture_canvas: Option<(u32, u32)>,
     pub(crate) right_button_monitor: Option<RightButtonMonitor>,
     pub(crate) hover: PointerHoverHide,
     /// Inactivity hide shares the session's frame tick and the hover hide's
@@ -60,6 +67,7 @@ pub(crate) struct ProductOverlaySession {
 }
 
 impl ProductOverlaySession {
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn start(
         runtime_client: RuntimeClient,
         input_producer: InputProducer,
@@ -68,6 +76,7 @@ impl ProductOverlaySession {
         render_consumer: RenderConsumer,
         options: OverlaySessionOptions,
         interaction_sinks: OverlayInteractionSinks,
+        picture_kits: PictureKitHandle,
     ) -> Result<Self, OverlayError> {
         let OverlayInteractionSinks {
             context_menu_sender,
@@ -175,6 +184,9 @@ impl ProductOverlaySession {
             hud_interaction_sender,
             hud_viewport_reporter,
             hud_layer: OverlayPluginLayer::default(),
+            picture_kits,
+            picture_renderer: PictureRenderer::new(),
+            applied_picture_canvas: None,
             right_button_monitor: context_menu_monitor,
             hover: PointerHoverHide::default(),
             idle: IdleHide::default(),
@@ -261,6 +273,7 @@ impl ProductOverlaySession {
                     self.frames_presented = self.frames_presented.saturating_add(1);
                 }
                 self.overlay = replacement;
+                self.applied_picture_canvas = None;
                 let mtm = MainThreadMarker::new().ok_or_else(|| {
                     OverlayError::new("macOS overlay settings update lost the main thread")
                 })?;
@@ -289,6 +302,7 @@ impl ProductOverlaySession {
         // the frame is drawn, and the window's own size is reported at the same
         // point so the next composed layer matches it.
         self.take_plugin_layer()?;
+        self.update_picture_layer(&runtime_snapshot)?;
         if self.options.keep_inside_screen {
             let mtm = MainThreadMarker::new().ok_or_else(|| {
                 OverlayError::new("macOS overlay placement check lost the main thread")
@@ -456,6 +470,7 @@ impl ProductOverlaySession {
                 self.last_frame = frame.clone();
                 self.previous_snapshot = frame.snapshot;
                 self.overlay = replacement;
+                self.applied_picture_canvas = None;
                 let mtm = MainThreadMarker::new().ok_or_else(|| {
                     OverlayError::new("macOS overlay model update lost the main thread")
                 })?;
@@ -599,6 +614,45 @@ impl ProductOverlaySession {
         Ok(())
     }
 
+    /// Refresh the picture kit layer from the active kit and held controls.
+    ///
+    /// The active kit comes from application state through the shared handle
+    /// and the pressed set from the runtime snapshot. The frame cache reports
+    /// when the bitmap changed, so the texture is uploaded only on a kit import,
+    /// a pose change or a key or mouse edge. The panel also takes the kit's
+    /// canvas aspect while a picture is active and returns to the model canvas
+    /// when the picture is cleared.
+    fn update_picture_layer(
+        &mut self,
+        runtime_snapshot: &bongocat_runtime::RuntimeSnapshot,
+    ) -> Result<(), OverlayError> {
+        let pressed = pressed_kit_inputs(
+            &runtime_snapshot.input.pressed_controls,
+            runtime_snapshot.model_settings.ignore_keyboard,
+            runtime_snapshot.model_settings.ignore_gamepad,
+        );
+        let kit = self.picture_kits.current();
+        if self.picture_renderer.update(kit, &pressed) {
+            self.overlay
+                .set_picture(self.picture_renderer.bitmap().map(|bitmap| bitmap.as_ref()));
+        }
+        let canvas = self.picture_renderer.canvas_size();
+        if canvas != self.applied_picture_canvas {
+            let target = canvas.map_or(self.last_frame.snapshot.canvas, |(width, height)| {
+                CanvasInfo {
+                    width: width as f32,
+                    height: height as f32,
+                    origin_x: 0.0,
+                    origin_y: 0.0,
+                    pixels_per_unit: 1.0,
+                }
+            });
+            self.overlay.resize_for_model(target)?;
+            self.applied_picture_canvas = canvas;
+        }
+        Ok(())
+    }
+
     /// Create a native window that already carries the current hover fade.
     ///
     /// A replacement window is created with the configured opacity, so a
@@ -613,6 +667,9 @@ impl ProductOverlaySession {
         bounds: Option<OverlayWindowBounds>,
     ) -> Result<NativeOverlay, OverlayError> {
         let mut overlay = NativeOverlay::create(mtm, frame, options, bounds)?;
+        if let Some(bitmap) = self.picture_renderer.bitmap() {
+            overlay.set_picture(Some(bitmap.as_ref()));
+        }
         let alpha =
             f64::from(options.opacity_percent) / 100.0 * self.hover.visible() * self.idle.visible();
         overlay.apply_presentation(
