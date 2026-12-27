@@ -415,6 +415,12 @@ impl SettingsView {
             pending_model_reveal: BTreeSet::new(),
             completed_model_cover_captures: BTreeSet::new(),
             syncing_component_inputs: false,
+            kit_preview_image: None,
+            kit_test_inputs: BTreeSet::new(),
+            kit_import_pending: false,
+            kit_clear_pending: false,
+            kit_preview_inflight: false,
+            kit_preview_dirty: false,
         }
     }
 }

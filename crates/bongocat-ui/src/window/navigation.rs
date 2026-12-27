@@ -14,6 +14,7 @@ pub(super) enum SettingsNavigationPage {
     #[default]
     Appearance,
     ModelLibrary,
+    Kit,
     ModelBehavior,
     ModelWindow,
     InputInteraction,
@@ -73,19 +74,21 @@ impl SettingsNavigationPage {
         match self {
             Self::Appearance => 0,
             Self::ModelLibrary => 1,
-            Self::ModelBehavior => 2,
-            Self::ModelWindow => 3,
-            Self::InputInteraction => 4,
-            Self::Shortcuts => 5,
-            Self::AppSystem => 7,
-            Self::Plugins => 6,
-            Self::About => 8,
+            Self::Kit => 2,
+            Self::ModelBehavior => 3,
+            Self::ModelWindow => 4,
+            Self::InputInteraction => 5,
+            Self::Shortcuts => 6,
+            Self::Plugins => 7,
+            Self::AppSystem => 8,
+            Self::About => 9,
         }
     }
 
-    pub(super) const ALL: [Self; 9] = [
+    pub(super) const ALL: [Self; 10] = [
         Self::Appearance,
         Self::ModelLibrary,
+        Self::Kit,
         Self::ModelBehavior,
         Self::ModelWindow,
         Self::InputInteraction,
@@ -99,6 +102,7 @@ impl SettingsNavigationPage {
         match self {
             Self::Appearance => "navigation.appearance.title",
             Self::ModelLibrary => "navigation.model_library.title",
+            Self::Kit => "navigation.kit.title",
             Self::ModelBehavior => "navigation.model_behavior.title",
             Self::ModelWindow => "navigation.model_window.title",
             Self::InputInteraction => "navigation.input_interaction.title",
@@ -117,6 +121,7 @@ impl SettingsNavigationPage {
         match self {
             Self::Appearance => IconName::Settings,
             Self::ModelLibrary => IconName::Cat,
+            Self::Kit => IconName::Palette,
             Self::ModelBehavior => IconName::SlidersHorizontal,
             Self::ModelWindow => IconName::AppWindow,
             Self::InputInteraction => IconName::MousePointer2,
@@ -157,6 +162,7 @@ impl SettingsNavigationPage {
         match self {
             Self::Appearance => &["General", "通用"],
             Self::ModelLibrary => &["Models", "Model management", "模型", "模型管理"],
+            Self::Kit => &["Kit", "Kits", "Skins", "Picture kit", "图片素材", "素材"],
             Self::ModelBehavior => &[
                 "Models",
                 "Model management",
@@ -218,7 +224,7 @@ mod tests {
 
         memory.select(SettingsNavigationPage::ModelBehavior);
         let recreated_window_memory = memory.clone();
-        assert_eq!(recreated_window_memory.page_index(), 2);
+        assert_eq!(recreated_window_memory.page_index(), 3);
     }
 
     #[test]
@@ -228,6 +234,7 @@ mod tests {
             [
                 SettingsNavigationPage::Appearance,
                 SettingsNavigationPage::ModelLibrary,
+                SettingsNavigationPage::Kit,
                 SettingsNavigationPage::ModelBehavior,
                 SettingsNavigationPage::ModelWindow,
                 SettingsNavigationPage::InputInteraction,

@@ -19,6 +19,7 @@ mod copy;
 mod dropdown;
 mod external_link;
 mod hold_modifier;
+mod kit_page_render;
 mod model_actions;
 mod model_drag_overlay;
 mod model_editor_render;

@@ -1608,6 +1608,29 @@ impl Render for SettingsView {
             })
             .keywords(model_library_keywords),
         );
+        let kit_keywords =
+            SettingsNavigationPage::Kit.search_keywords(language, std::iter::empty());
+        let kit_group = SettingGroup::new().variant(GroupBoxVariant::Normal).item(
+            SettingItem::render({
+                let view = view_entity.clone();
+                move |_: &RenderOptions, window: &mut Window, app: &mut App| {
+                    let snapshot = view.read(app).snapshot.clone();
+                    let tokens = Tokens::from_theme(app);
+                    view.update(app, move |view, cx| {
+                        kit_page::content(view, window, cx, snapshot.as_ref(), tokens)
+                    })
+                    .into_any_element()
+                }
+            })
+            .keywords(kit_keywords),
+        );
+        let picture_kit_page = SettingPage::new(SettingsNavigationPage::Kit.title(language))
+            .icon(SettingsNavigationPage::Kit.icon())
+            .title_suffix(page_reporter(
+                SettingsNavigationPage::Kit,
+                navigation_memory.clone(),
+            ))
+            .group(kit_group);
         let model_library_page =
             SettingPage::new(SettingsNavigationPage::ModelLibrary.title(language))
                 .icon(SettingsNavigationPage::ModelLibrary.icon())
@@ -1706,6 +1729,7 @@ impl Render for SettingsView {
             .pages(vec![
                 appearance_page,
                 model_library_page,
+                picture_kit_page,
                 model_behavior_page,
                 overlay_page,
                 input_interaction_page,
@@ -1777,6 +1801,6 @@ mod tests {
     fn page_reporter_updates_the_process_navigation_memory() {
         let memory = SettingsNavigationMemory::new();
         report_navigation_page(SettingsNavigationPage::ModelBehavior, &memory);
-        assert_eq!(memory.page_index(), 2);
+        assert_eq!(memory.page_index(), 3);
     }
 }

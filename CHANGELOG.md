@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### ✨ Features
+
+- Added "Settings → Picture kits" to import a picture kit folder or a `.bckit` archive, preview its poses in a test box, show the imported kit in the model window, and clear it to return to the Live2D model.
+
 ## 2.4.1 - 2026-10-28
 
 ### 🎨 Interface

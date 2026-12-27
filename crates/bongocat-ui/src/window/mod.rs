@@ -7,6 +7,7 @@
 use crate::{
     ModifierKey, SettingsBuildInfo, SettingsClient, SettingsCursorSettings, SettingsError,
     SettingsErrorCode, SettingsGamepadAutoSwitch, SettingsGamepadAxisSettings, SettingsKitFailure,
+    SettingsKitPose, SettingsKitSnapshot, SettingsKitTestInput, SettingsKitWarning,
     SettingsLanguage, SettingsLogLevel, SettingsLogging, SettingsModelAvailability,
     SettingsModelBehavior, SettingsModelBehaviorBinding, SettingsModelBehaviorName,
     SettingsModelDiagnostic, SettingsModelEntry, SettingsModelImportMonitor,
@@ -20,8 +21,8 @@ use crate::{
 };
 use bongocat_config::ShortcutChord;
 use bongocat_platform::{
-    ModelSourcePickerError, ModelSourcePickerOutcome, pick_model_cover, pick_model_folder,
-    validate_model_folder,
+    KitSourcePickerError, KitSourcePickerOutcome, ModelSourcePickerError, ModelSourcePickerOutcome,
+    pick_kit_archive, pick_kit_folder, pick_model_cover, pick_model_folder, validate_model_folder,
 };
 use gpui_kit::component::{
     ActiveTheme, Disableable, Icon, IndexPath, Root, Theme, ThemeMode, ThemeStyled, WindowExt,
@@ -53,6 +54,7 @@ use std::{
     path::Path,
     path::PathBuf,
     rc::Rc,
+    sync::Arc,
     time::{Duration, Instant},
 };
 
@@ -75,6 +77,8 @@ mod edit;
 mod hold_modifier;
 use hold_modifier::hold_modifier_row;
 mod import;
+mod kit_actions;
+mod kit_page;
 mod model_import_card;
 mod model_mver_dialog;
 mod model_selection;
@@ -375,6 +379,21 @@ pub struct SettingsView {
     /// is what keeps the gate from waiting on a signal that already happened.
     pub(crate) completed_model_cover_captures: BTreeSet<ModelRowKey>,
     pub(crate) syncing_component_inputs: bool,
+    /// The decoded PNG of the imported kit's current pose, keyed by the
+    /// preview revision so a pose that did not change keeps its sprite entry.
+    pub(crate) kit_preview_image: Option<(u64, Arc<gpui_kit::Image>)>,
+    /// The test box's desired pressed set. It moves on click before the worker
+    /// answers, so a quick second press builds on the first instead of on the
+    /// snapshot the first reply has not yet replaced.
+    pub(crate) kit_test_inputs: BTreeSet<SettingsKitTestInput>,
+    /// Whether a kit import command (or its picker) is in flight.
+    pub(crate) kit_import_pending: bool,
+    /// Whether a clear-kit command is in flight.
+    pub(crate) kit_clear_pending: bool,
+    /// Whether a preview-input command is in flight, and whether the local
+    /// pressed set moved again while it was out.
+    pub(crate) kit_preview_inflight: bool,
+    pub(crate) kit_preview_dirty: bool,
 }
 
 #[derive(Clone)]
