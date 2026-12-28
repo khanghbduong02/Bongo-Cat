@@ -33,7 +33,6 @@ pub enum PoseRole {
 }
 
 impl PoseRole {
-    pub const REQUIRED: [Self; 4] = [Self::Idle, Self::LeftPaw, Self::RightPaw, Self::BothPaws];
     pub const ALL: [Self; 6] = [
         Self::Idle,
         Self::LeftPaw,

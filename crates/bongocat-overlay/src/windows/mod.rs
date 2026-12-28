@@ -48,7 +48,7 @@ use crate::{
     idle::{IdleHide, IdleObservation},
     placement::{OverlayPlacementConstraint, bounds_inside_screens, correction_for_screens},
     resize_drag::{ResizeBase, ResizeDrag, ResizeOutcome},
-    validate_frame_smoke, validate_model_generation_advance,
+    validate_frame_smoke, validate_model_generation_advance, window_canvas,
 };
 use bongocat_input::PressedModifiers;
 use bongocat_kit_render::{PictureBitmap, PictureKitHandle, PictureRenderer, pressed_kit_inputs};

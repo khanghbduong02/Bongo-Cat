@@ -57,14 +57,6 @@ pub enum KeyboardSize {
 }
 
 impl KeyboardSize {
-    pub const ALL: [Self; 5] = [
-        Self::Sixty,
-        Self::SixtyFive,
-        Self::SeventyFive,
-        Self::Tenkeyless,
-        Self::Full,
-    ];
-
     pub const fn name(self) -> &'static str {
         match self {
             Self::Sixty => "60",
@@ -172,10 +164,6 @@ impl KeyboardLayout {
             validate_png_reference(picture)?;
         }
         Ok(())
-    }
-
-    pub const fn supports_function_row(&self) -> bool {
-        self.size.supports_function_row()
     }
 
     fn shows(&self, placement: &KeyPlacement) -> bool {

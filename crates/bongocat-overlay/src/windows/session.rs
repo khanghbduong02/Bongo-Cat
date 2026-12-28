@@ -854,15 +854,7 @@ impl ProductOverlaySession {
         }
         let canvas = self.picture_renderer.canvas_size();
         if canvas != self.applied_picture_canvas {
-            let target = canvas.map_or(self.last_frame.snapshot.canvas, |(width, height)| {
-                CanvasInfo {
-                    width: width as f32,
-                    height: height as f32,
-                    origin_x: 0.0,
-                    origin_y: 0.0,
-                    pixels_per_unit: 1.0,
-                }
-            });
+            let target = window_canvas(canvas, self.last_frame.snapshot.canvas);
             self.overlay.resize_for_model(target)?;
             self.applied_picture_canvas = canvas;
         }

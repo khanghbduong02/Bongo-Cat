@@ -32,8 +32,6 @@ use crate::schema::{KitManifest, PoseRole, manifest_to_json, parse_manifest_json
 
 /// Name of the manifest entry at the root of a kit folder or archive.
 pub const KIT_ENTRY_FILE: &str = "kit.json";
-/// File extension for a single-file kit archive, without the dot.
-pub const KIT_ARCHIVE_EXTENSION: &str = "bckit";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct KitLimits {
@@ -103,17 +101,6 @@ impl Kit {
             )?;
         let manifest = parse_manifest_json(&manifest_bytes, limits)?;
         let references = manifest.referenced_files();
-        if references.len() + 1 > limits.maximum_file_count {
-            return Err(KitError::new(
-                KitDiagnostic::KitFileCountExceeded,
-                None,
-                format!(
-                    "kit references {} files; the limit is {}",
-                    references.len() + 1,
-                    limits.maximum_file_count
-                ),
-            ));
-        }
         let mut files = BTreeMap::new();
         let mut total = manifest_bytes.len() as u64;
         files.insert(KIT_ENTRY_FILE.to_owned(), manifest_bytes);
@@ -318,7 +305,7 @@ impl Kit {
             }
             entries.insert(name, data);
         }
-        let Some(manifest_bytes) = entries.get(KIT_ENTRY_FILE).cloned() else {
+        let Some(manifest_bytes) = entries.remove(KIT_ENTRY_FILE) else {
             return Err(KitError::new(
                 KitDiagnostic::KitReferenceMissing,
                 Some(KIT_ENTRY_FILE),
@@ -329,22 +316,23 @@ impl Kit {
         let mut files = BTreeMap::new();
         files.insert(KIT_ENTRY_FILE.to_owned(), manifest_bytes);
         for reference in manifest.referenced_files() {
-            let Some(bytes) = entries.get(&reference) else {
+            let Some(bytes) = entries.remove(&reference) else {
                 return Err(KitError::new(
                     KitDiagnostic::KitReferenceMissing,
                     Some(&reference),
                     "the kit archive does not contain this referenced file",
                 ));
             };
-            files.insert(reference, bytes.clone());
+            files.insert(reference, bytes);
         }
         Self::from_partial_files(manifest, files, limits)
     }
 
     /// Validate the manifest's pictures and build the stored kit.
     ///
-    /// `files` must already hold `kit.json` and every referenced picture; the
-    /// folder and archive readers differ only in how they got those bytes.
+    /// `files` must already hold `kit.json` and every referenced picture, and
+    /// nothing else; the folder and archive readers differ only in how they got
+    /// those bytes. The map becomes the kit's file store instead of being copied.
     fn from_partial_files(
         manifest: KitManifest,
         files: BTreeMap<String, Vec<u8>>,
@@ -352,16 +340,17 @@ impl Kit {
     ) -> Result<Self, KitError> {
         let references = manifest.referenced_files();
         let mut images = BTreeMap::new();
-        let mut stored = BTreeMap::new();
-        let manifest_bytes = files.get(KIT_ENTRY_FILE).cloned().ok_or_else(|| {
-            KitError::new(
-                KitDiagnostic::KitReferenceMissing,
-                Some(KIT_ENTRY_FILE),
-                "the kit does not contain kit.json",
-            )
-        })?;
-        let mut total = manifest_bytes.len() as u64;
-        stored.insert(KIT_ENTRY_FILE.to_owned(), manifest_bytes);
+        let manifest_len = files
+            .get(KIT_ENTRY_FILE)
+            .ok_or_else(|| {
+                KitError::new(
+                    KitDiagnostic::KitReferenceMissing,
+                    Some(KIT_ENTRY_FILE),
+                    "the kit does not contain kit.json",
+                )
+            })?
+            .len() as u64;
+        let mut total = manifest_len;
         for reference in &references {
             let Some(bytes) = files.get(reference) else {
                 return Err(KitError::new(
@@ -384,7 +373,6 @@ impl Kit {
             let info = inspect_png(bytes, limits.maximum_image_dimension, reference)?;
             images.insert(reference.clone(), info);
             total = total.saturating_add(bytes.len() as u64);
-            stored.insert(reference.clone(), bytes.clone());
         }
         if total > limits.maximum_package_bytes {
             return Err(KitError::new(
@@ -396,13 +384,13 @@ impl Kit {
                 ),
             ));
         }
-        if stored.len() > limits.maximum_file_count {
+        if files.len() > limits.maximum_file_count {
             return Err(KitError::new(
                 KitDiagnostic::KitFileCountExceeded,
                 None,
                 format!(
                     "kit has {} files; the limit is {}",
-                    stored.len(),
+                    files.len(),
                     limits.maximum_file_count
                 ),
             ));
@@ -465,7 +453,7 @@ impl Kit {
         }
         Ok(Self {
             manifest,
-            files: stored,
+            files,
             images,
             warnings,
         })

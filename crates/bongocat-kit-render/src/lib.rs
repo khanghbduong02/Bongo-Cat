@@ -171,56 +171,63 @@ impl PictureRenderer {
             self.rejected = None;
             return self.active.take().is_some();
         };
-        if let Some(active) = self.active.as_ref()
-            && Arc::ptr_eq(&active.kit, &kit)
-        {
-            if active.pressed == *pressed {
+        let same_kit = self
+            .active
+            .as_ref()
+            .is_some_and(|active| Arc::ptr_eq(&active.kit, &kit));
+        if !same_kit {
+            if self
+                .rejected
+                .as_ref()
+                .is_some_and(|rejected| Arc::ptr_eq(rejected, &kit))
+            {
                 return false;
             }
-            let snapshot = active.prepared.snapshot(pressed);
-            let pose = snapshot.pose;
-            let bitmap = Arc::new(render_picture(
-                &snapshot,
-                self.font.get_or_insert_with(PictureFont::platform).as_ref(),
-            ));
-            let active = self
-                .active
-                .as_mut()
-                .expect("the active picture was just read");
-            active.pose = pose;
-            active.pressed = pressed.clone();
-            active.bitmap = bitmap;
+            let prepared = match PreparedPicture::new(&kit) {
+                Ok(prepared) => prepared,
+                Err(_) => {
+                    self.rejected = Some(kit);
+                    return self.active.take().is_some();
+                }
+            };
+            self.rejected = None;
+            let snapshot = prepared.snapshot(pressed);
+            let bitmap = self.render(&snapshot);
+            self.active = Some(ActivePicture {
+                kit,
+                prepared,
+                pose: snapshot.pose,
+                pressed: pressed.clone(),
+                bitmap,
+            });
             return true;
         }
-        if self
-            .rejected
-            .as_ref()
-            .is_some_and(|rejected| Arc::ptr_eq(rejected, &kit))
-        {
+        let active = self.active.as_ref().expect("checked above");
+        if active.pressed == *pressed {
             return false;
         }
-        let prepared = match PreparedPicture::new(&kit) {
-            Ok(prepared) => prepared,
-            Err(_) => {
-                self.rejected = Some(kit);
-                return self.active.take().is_some();
-            }
-        };
-        self.rejected = None;
-        let snapshot = prepared.snapshot(pressed);
-        let pose = snapshot.pose;
-        let bitmap = Arc::new(render_picture(
-            &snapshot,
-            self.font.get_or_insert_with(PictureFont::platform).as_ref(),
-        ));
-        self.active = Some(ActivePicture {
-            kit,
-            prepared,
-            pose,
-            pressed: pressed.clone(),
-            bitmap,
-        });
+        let snapshot = active.prepared.snapshot(pressed);
+        let bitmap = self.render(&snapshot);
+        let active = self.active.as_mut().expect("checked above");
+        active.pose = snapshot.pose;
+        active.pressed = pressed.clone();
+        active.bitmap = bitmap;
         true
+    }
+
+    /// Rasterize one snapshot, loading the platform text face only when the
+    /// frame has key labels to draw.
+    fn render(&mut self, snapshot: &PictureSnapshot) -> Arc<PictureBitmap> {
+        let labels = snapshot
+            .layers
+            .iter()
+            .any(|layer| matches!(layer, PictureLayer::Label { .. }));
+        let font = if labels {
+            self.font.get_or_insert_with(PictureFont::platform).as_ref()
+        } else {
+            None
+        };
+        Arc::new(render_picture(snapshot, font))
     }
 
     /// The frame the overlay draws, or `None` when no picture is active.

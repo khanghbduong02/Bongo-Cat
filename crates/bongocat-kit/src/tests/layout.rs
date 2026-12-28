@@ -189,7 +189,10 @@ fn hiding_rows_keeps_the_board_box_and_key_positions() {
 fn key_names_round_trip_and_hid_usages_match_the_runtime() {
     for &key in KeyCode::ALL {
         assert_eq!(KeyCode::from_name(key.name()), Some(key));
-        assert_eq!(key.physical_key().hid_usage(), key.hid_usage());
+        assert_eq!(
+            bongocat_input::PhysicalKey::from_hid_usage(key.hid_usage()).hid_usage(),
+            key.hid_usage()
+        );
     }
     assert_eq!(KeyCode::KeyW.hid_usage(), 0x1a);
     assert_eq!(KeyCode::F1.hid_usage(), 0x3a);

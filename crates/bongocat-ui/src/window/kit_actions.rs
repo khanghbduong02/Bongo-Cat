@@ -13,6 +13,14 @@ fn kit_source_picker_error(_error: KitSourcePickerError) -> SettingsError {
     SettingsError::new(SettingsErrorCode::KitSourcePickerUnavailable)
 }
 
+fn snapshot_kit_inputs(snapshot: &SettingsSnapshot) -> BTreeSet<SettingsKitTestInput> {
+    snapshot
+        .kit
+        .as_ref()
+        .map(|kit| kit.preview.pressed.iter().copied().collect())
+        .unwrap_or_default()
+}
+
 impl SettingsView {
     /// Pull the page-local preview image and test-box state in line with the
     /// snapshot, except for a pressed set that is already being sent.
@@ -43,12 +51,22 @@ impl SettingsView {
         }
     }
 
+    /// Whether a kit is loaded and no kit command is already in flight.
+    fn kit_controls_ready(&self) -> bool {
+        !self.kit_import_pending
+            && !self.kit_clear_pending
+            && self
+                .snapshot
+                .as_ref()
+                .and_then(|snapshot| snapshot.kit.as_ref())
+                .is_some()
+    }
+
     fn sync_kit_test_inputs_from_snapshot(&mut self) {
         self.kit_test_inputs = self
             .snapshot
             .as_ref()
-            .and_then(|snapshot| snapshot.kit.as_ref())
-            .map(|kit| kit.preview.pressed.iter().copied().collect())
+            .map(snapshot_kit_inputs)
             .unwrap_or_default();
     }
 
@@ -65,11 +83,7 @@ impl SettingsView {
             return false;
         }
         if reset_inputs {
-            self.kit_test_inputs = snapshot
-                .kit
-                .as_ref()
-                .map(|kit| kit.preview.pressed.iter().copied().collect())
-                .unwrap_or_default();
+            self.kit_test_inputs = snapshot_kit_inputs(&snapshot);
         }
         self.snapshot = Some(snapshot);
         true
@@ -163,14 +177,7 @@ impl SettingsView {
     /// Ask the worker to clear the active kit. The model window returns to the
     /// Live2D model once the worker applies the command.
     pub(super) fn clear_kit(&mut self, cx: &mut Context<Self>) {
-        if self.kit_clear_pending
-            || self.kit_import_pending
-            || self
-                .snapshot
-                .as_ref()
-                .and_then(|snapshot| snapshot.kit.as_ref())
-                .is_none()
-        {
+        if !self.kit_controls_ready() {
             return;
         }
         // A preview change that was waiting for the in-flight preview reply is
@@ -216,14 +223,7 @@ impl SettingsView {
         input: SettingsKitTestInput,
         cx: &mut Context<Self>,
     ) {
-        if self.kit_import_pending
-            || self.kit_clear_pending
-            || self
-                .snapshot
-                .as_ref()
-                .and_then(|snapshot| snapshot.kit.as_ref())
-                .is_none()
-        {
+        if !self.kit_controls_ready() {
             return;
         }
         let mut next = self.kit_test_inputs.clone();
@@ -234,15 +234,7 @@ impl SettingsView {
     }
 
     pub(super) fn release_kit_test_inputs(&mut self, cx: &mut Context<Self>) {
-        if self.kit_import_pending
-            || self.kit_clear_pending
-            || self
-                .snapshot
-                .as_ref()
-                .and_then(|snapshot| snapshot.kit.as_ref())
-                .is_none()
-            || self.kit_test_inputs.is_empty()
-        {
+        if !self.kit_controls_ready() || self.kit_test_inputs.is_empty() {
             return;
         }
         self.set_kit_test_inputs(BTreeSet::new(), cx);

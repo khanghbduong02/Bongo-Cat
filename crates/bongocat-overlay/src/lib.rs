@@ -39,9 +39,7 @@ use bongocat_input::{
 };
 use bongocat_platform::PlatformInputError;
 use bongocat_render::BlendMode;
-#[cfg(any(target_os = "macos", test))]
-use bongocat_render::CanvasInfo;
-use bongocat_render::{RenderConsumer, RenderTransportDiagnostics};
+use bongocat_render::{CanvasInfo, RenderConsumer, RenderTransportDiagnostics};
 use bongocat_runtime::{
     DEFAULT_HIDE_ON_IDLE_DELAY_SECONDS, OverlaySettings, RuntimeClient, hover_hide_delay_ms,
     idle_hide_delay_ms,

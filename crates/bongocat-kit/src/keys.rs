@@ -7,7 +7,6 @@
 //! one table and a test pins that the 104 keys of a full keyboard appear exactly
 //! once.
 
-use bongocat_input::PhysicalKey;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::fmt;
 
@@ -52,10 +51,6 @@ macro_rules! define_key_codes {
                     .iter()
                     .copied()
                     .find(|key| key.hid_usage() == usage)
-            }
-
-            pub const fn physical_key(self) -> PhysicalKey {
-                PhysicalKey::from_hid_usage(self.hid_usage())
             }
         }
     };

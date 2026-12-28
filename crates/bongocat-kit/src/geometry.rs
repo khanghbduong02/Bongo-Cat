@@ -47,10 +47,6 @@ impl NormalizedRect {
         self.y + self.height / 2.0
     }
 
-    pub fn contains(self, x: f32, y: f32) -> bool {
-        x >= self.x && x <= self.right() && y >= self.y && y <= self.bottom()
-    }
-
     /// Whether two rectangles share interior area.
     ///
     /// Touching edges do not count: key cells sit edge to edge in the unit

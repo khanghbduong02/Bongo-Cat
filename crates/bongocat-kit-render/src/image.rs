@@ -31,7 +31,7 @@ impl PictureImage {
     }
 
     /// Build a picture from straight-alpha RGBA8 bytes.
-    pub fn from_straight_rgba(width: u32, height: u32, pixels: &[u8]) -> Option<Self> {
+    fn from_straight_rgba(width: u32, height: u32, pixels: &[u8]) -> Option<Self> {
         let expected = usize::try_from(width)
             .ok()?
             .checked_mul(usize::try_from(height).ok()?)?
@@ -52,11 +52,6 @@ impl PictureImage {
             height,
             pixels: Arc::from(premultiplied),
         })
-    }
-
-    /// The premultiplied RGBA8 pixels, row-major.
-    pub fn pixels(&self) -> &[u8] {
-        &self.pixels
     }
 
     /// A copy reduced to fit within `max_width` × `max_height`.

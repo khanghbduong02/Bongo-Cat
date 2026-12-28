@@ -104,22 +104,49 @@ pub struct PictureSnapshot {
     pub layers: Vec<PictureLayer>,
 }
 
-struct PreparedKeyboard {
+/// Which of the two input layers a prepared input is. Keyboard caps follow
+/// the key shape and key color; mouse zones follow the board radius and mouse
+/// color.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum InputKind {
+    Keyboard,
+    Mouse,
+}
+
+/// One visible input layer: its placed rectangle, its zones and an optional
+/// creator picture. The keyboard uses key caps and labels; the mouse uses the
+/// fixed five-zone template.
+struct PreparedInput {
+    kind: InputKind,
     rect: NormalizedRect,
     zones: Vec<PreparedZone>,
     picture: Option<Arc<PictureImage>>,
 }
 
+/// One drawable zone of an input layer, with the rule that lights it.
 struct PreparedZone {
-    key: KeyCode,
-    label: &'static str,
     rect: NormalizedRect,
+    label: Option<&'static str>,
+    activation: ZoneActivation,
 }
 
-struct PreparedMouse {
-    rect: NormalizedRect,
-    zones: [bongocat_kit::MouseZoneRect; 5],
-    picture: Option<Arc<PictureImage>>,
+/// Which pressed input lights a zone.
+enum ZoneActivation {
+    Key(KeyCode),
+    Mouse(MouseZone),
+}
+
+impl ZoneActivation {
+    fn is_pressed(&self, pressed: &BTreeSet<KitInput>) -> bool {
+        match self {
+            Self::Key(key) => pressed.contains(&KitInput::Key(*key)),
+            Self::Mouse(zone) => pressed.iter().any(|input| match input {
+                KitInput::Mouse(button) => mouse_zone_for_button(*button) == Some(*zone),
+                KitInput::Wheel(_) => *zone == MouseZone::Wheel,
+                KitInput::Key(_) | KitInput::Gamepad(_) => false,
+            }),
+        }
+    }
 }
 
 /// A validated kit decoded and laid out for drawing.
@@ -128,8 +155,8 @@ pub struct PreparedPicture {
     height: u32,
     canvas: (u32, u32),
     pose_images: [Arc<PictureImage>; 4],
-    keyboard: Option<PreparedKeyboard>,
-    mouse: Option<PreparedMouse>,
+    keyboard: Option<PreparedInput>,
+    mouse: Option<PreparedInput>,
     mapping: KeyMapping,
     keyboard_size: KeyboardSize,
     style: InputStyle,
@@ -157,6 +184,21 @@ fn load_kit_image(kit: &Kit, reference: &str) -> Result<Arc<PictureImage>, Pictu
     Ok(Arc::new(PictureImage::from_png(bytes)?))
 }
 
+/// Decode a creator's custom input picture, sized to the board it is drawn on.
+fn load_custom_picture(
+    kit: &Kit,
+    reference: Option<&str>,
+    board: PixelRect,
+) -> Result<Option<Arc<PictureImage>>, PictureRenderError> {
+    reference
+        .map(|reference| {
+            load_kit_image(kit, reference).map(|image| {
+                image.downscaled_to(pixel_extent(board.width), pixel_extent(board.height))
+            })
+        })
+        .transpose()
+}
+
 fn scale_rect(rect: NormalizedRect, size_percent: u16) -> NormalizedRect {
     let scale = f32::from(size_percent) / 100.0;
     let width = rect.width * scale;
@@ -179,6 +221,11 @@ fn with_alpha(color: Rgba, alpha: u8) -> Rgba {
     Rgba::with_alpha(color.r, color.g, color.b, alpha)
 }
 
+/// A straight color at `factor` of its own alpha.
+fn faded(color: Rgba, factor: f32) -> Rgba {
+    with_alpha(color, color_alpha(color.a, factor))
+}
+
 impl PreparedPicture {
     /// Decode a validated kit and lay its parts out once.
     pub fn new(kit: &Kit) -> Result<Self, PictureRenderError> {
@@ -197,57 +244,51 @@ impl PreparedPicture {
             .expect("four required poses were just collected");
         let manifest = kit.manifest();
         let style = manifest.input.style.clone();
+        let render_area = PixelRect::new(0.0, 0.0, width as f32, height as f32);
         let keyboard = if manifest.input.keyboard.visible {
             let rect = scale_rect(kit.keyboard_rect(), style.size_percent);
-            let board =
-                normalized_pixels(rect, PixelRect::new(0.0, 0.0, width as f32, height as f32));
-            let picture = manifest
-                .input
-                .keyboard
-                .custom_picture
-                .as_deref()
-                .map(|reference| {
-                    load_kit_image(kit, reference).map(|image| {
-                        image.downscaled_to(pixel_extent(board.width), pixel_extent(board.height))
-                    })
-                })
-                .transpose()?;
-            Some(PreparedKeyboard {
+            let board = normalized_pixels(rect, render_area);
+            Some(PreparedInput {
+                kind: InputKind::Keyboard,
                 rect,
                 zones: kit
                     .keyboard_geometry()
                     .zones()
                     .iter()
                     .map(|zone| PreparedZone {
-                        key: zone.key,
-                        label: zone.label,
                         rect: zone.rect,
+                        label: Some(zone.label),
+                        activation: ZoneActivation::Key(zone.key),
                     })
                     .collect(),
-                picture,
+                picture: load_custom_picture(
+                    kit,
+                    manifest.input.keyboard.custom_picture.as_deref(),
+                    board,
+                )?,
             })
         } else {
             None
         };
         let mouse = if manifest.input.mouse.visible {
             let rect = scale_rect(kit.mouse_rect(), style.size_percent);
-            let board =
-                normalized_pixels(rect, PixelRect::new(0.0, 0.0, width as f32, height as f32));
-            let picture = manifest
-                .input
-                .mouse
-                .custom_picture
-                .as_deref()
-                .map(|reference| {
-                    load_kit_image(kit, reference).map(|image| {
-                        image.downscaled_to(pixel_extent(board.width), pixel_extent(board.height))
-                    })
-                })
-                .transpose()?;
-            Some(PreparedMouse {
+            let board = normalized_pixels(rect, render_area);
+            Some(PreparedInput {
+                kind: InputKind::Mouse,
                 rect,
-                zones: mouse_template(),
-                picture,
+                zones: mouse_template()
+                    .into_iter()
+                    .map(|zone| PreparedZone {
+                        rect: zone.rect,
+                        label: None,
+                        activation: ZoneActivation::Mouse(zone.zone),
+                    })
+                    .collect(),
+                picture: load_custom_picture(
+                    kit,
+                    manifest.input.mouse.custom_picture.as_deref(),
+                    board,
+                )?,
             })
         } else {
             None
@@ -290,12 +331,17 @@ impl PreparedPicture {
             )
         };
         let opacity = f32::from(self.style.opacity_percent) / 100.0;
+        // Keyboard first, then mouse; every pass below keeps that order.
+        let inputs = [&self.keyboard, &self.mouse];
         let mut layers = Vec::new();
 
         // Input base: a creator's own picture, or the product's board and caps.
-        if let Some(keyboard) = &self.keyboard {
-            let board = to_pixels(keyboard.rect);
-            if let Some(picture) = &keyboard.picture {
+        for input in inputs {
+            let Some(input) = input else {
+                continue;
+            };
+            let board = to_pixels(input.rect);
+            if let Some(picture) = &input.picture {
                 layers.push(PictureLayer::Image {
                     image: Arc::clone(picture),
                     rect: board,
@@ -303,44 +349,13 @@ impl PreparedPicture {
                 });
             } else {
                 self.push_board(&mut layers, board, opacity);
-                for zone in &keyboard.zones {
-                    let cell = key_cell(zone.rect, board);
-                    let inner = key_inner(cell, self.style.key_gap_percent);
-                    let color = with_alpha(
-                        self.style.key_color,
-                        color_alpha(self.style.key_color.a, opacity),
-                    );
+                let color = faded(self.cap_color(input.kind), opacity);
+                for zone in &input.zones {
+                    let inner = self.zone_inner(zone.rect, board);
                     if color.a > 0 && inner.width > 0.0 && inner.height > 0.0 {
                         layers.push(PictureLayer::RoundedRect {
                             rect: inner,
-                            radius: self.key_radius(inner),
-                            color,
-                        });
-                    }
-                }
-            }
-        }
-        if let Some(mouse) = &self.mouse {
-            let board = to_pixels(mouse.rect);
-            if let Some(picture) = &mouse.picture {
-                layers.push(PictureLayer::Image {
-                    image: Arc::clone(picture),
-                    rect: board,
-                    opacity,
-                });
-            } else {
-                self.push_board(&mut layers, board, opacity);
-                for zone in &mouse.zones {
-                    let cell = normalized_pixels(zone.rect, board);
-                    let inner = key_inner(cell, self.style.key_gap_percent);
-                    let color = with_alpha(
-                        self.style.mouse_color,
-                        color_alpha(self.style.mouse_color.a, opacity),
-                    );
-                    if color.a > 0 && inner.width > 0.0 && inner.height > 0.0 {
-                        layers.push(PictureLayer::RoundedRect {
-                            rect: inner,
-                            radius: self.mouse_radius(inner),
+                            radius: self.cap_radius(input.kind, inner),
                             color,
                         });
                     }
@@ -356,85 +371,46 @@ impl PreparedPicture {
         });
 
         // Zone tints over a creator's own input pictures.
-        if let Some(keyboard) = &self.keyboard
-            && keyboard.picture.is_some()
-        {
-            let board = to_pixels(keyboard.rect);
-            let color = with_alpha(
-                self.style.key_color,
-                color_alpha(self.style.key_color.a, opacity * ZONE_TINT_OPACITY),
-            );
-            if color.a > 0 {
-                for zone in &keyboard.zones {
-                    let inner = key_inner(key_cell(zone.rect, board), self.style.key_gap_percent);
-                    layers.push(PictureLayer::RoundedRect {
-                        rect: inner,
-                        radius: self.key_radius(inner),
-                        color,
-                    });
-                }
+        for input in inputs {
+            let Some(input) = input else {
+                continue;
+            };
+            if input.picture.is_none() {
+                continue;
             }
-        }
-        if let Some(mouse) = &self.mouse
-            && mouse.picture.is_some()
-        {
-            let board = to_pixels(mouse.rect);
-            let color = with_alpha(
-                self.style.mouse_color,
-                color_alpha(self.style.mouse_color.a, opacity * ZONE_TINT_OPACITY),
-            );
-            if color.a > 0 {
-                for zone in &mouse.zones {
-                    let inner = key_inner(
-                        normalized_pixels(zone.rect, board),
-                        self.style.key_gap_percent,
-                    );
-                    layers.push(PictureLayer::RoundedRect {
-                        rect: inner,
-                        radius: self.mouse_radius(inner),
-                        color,
-                    });
-                }
+            let board = to_pixels(input.rect);
+            let color = faded(self.cap_color(input.kind), opacity * ZONE_TINT_OPACITY);
+            if color.a == 0 {
+                continue;
+            }
+            for zone in &input.zones {
+                let inner = self.zone_inner(zone.rect, board);
+                layers.push(PictureLayer::RoundedRect {
+                    rect: inner,
+                    radius: self.cap_radius(input.kind, inner),
+                    color,
+                });
             }
         }
 
         // Pressed glow: keys and mouse zones under a held control.
         let glow_strength = f32::from(self.style.glow_strength) / 100.0;
-        let glow_color = with_alpha(
-            self.style.glow_color,
-            color_alpha(self.style.glow_color.a, opacity * glow_strength),
-        );
+        let glow_color = faded(self.style.glow_color, opacity * glow_strength);
         if glow_color.a > 0 {
-            if let Some(keyboard) = &self.keyboard {
-                let board = to_pixels(keyboard.rect);
-                for zone in &keyboard.zones {
-                    if !pressed.contains(&KitInput::Key(zone.key)) {
+            for input in inputs {
+                let Some(input) = input else {
+                    continue;
+                };
+                let board = to_pixels(input.rect);
+                for zone in &input.zones {
+                    if !zone.activation.is_pressed(pressed) {
                         continue;
                     }
-                    let inner = key_inner(key_cell(zone.rect, board), self.style.key_gap_percent);
+                    let inner = self.zone_inner(zone.rect, board);
                     let spread = inner.width.min(inner.height) * 0.5 * glow_strength;
                     layers.push(PictureLayer::RoundedRect {
                         rect: inner.expand(spread),
-                        radius: self.key_radius(inner) + spread,
-                        color: glow_color,
-                    });
-                }
-            }
-            if let Some(mouse) = &self.mouse {
-                let board = to_pixels(mouse.rect);
-                let lit = lit_mouse_zones(pressed);
-                for zone in &mouse.zones {
-                    if !lit.contains(&zone.zone) {
-                        continue;
-                    }
-                    let inner = key_inner(
-                        normalized_pixels(zone.rect, board),
-                        self.style.key_gap_percent,
-                    );
-                    let spread = inner.width.min(inner.height) * 0.5 * glow_strength;
-                    layers.push(PictureLayer::RoundedRect {
-                        rect: inner.expand(spread),
-                        radius: self.mouse_radius(inner) + spread,
+                        radius: self.cap_radius(input.kind, inner) + spread,
                         color: glow_color,
                     });
                 }
@@ -445,17 +421,16 @@ impl PreparedPicture {
         if self.show_key_labels
             && let Some(keyboard) = &self.keyboard
         {
-            let color = with_alpha(
-                self.style.label_color,
-                color_alpha(self.style.label_color.a, opacity),
-            );
+            let color = faded(self.style.label_color, opacity);
             if color.a > 0 {
                 let board = to_pixels(keyboard.rect);
                 for zone in &keyboard.zones {
-                    let inner = key_inner(key_cell(zone.rect, board), self.style.key_gap_percent);
+                    let Some(text) = zone.label else {
+                        continue;
+                    };
                     layers.push(PictureLayer::Label {
-                        text: zone.label,
-                        rect: inner,
+                        text,
+                        rect: self.zone_inner(zone.rect, board),
                         color,
                     });
                 }
@@ -470,23 +445,32 @@ impl PreparedPicture {
         }
     }
 
+    fn cap_color(&self, kind: InputKind) -> Rgba {
+        match kind {
+            InputKind::Keyboard => self.style.key_color,
+            InputKind::Mouse => self.style.mouse_color,
+        }
+    }
+
+    fn zone_inner(&self, zone: NormalizedRect, board: PixelRect) -> PixelRect {
+        let cell = normalized_pixels(zone, board);
+        let gap = cell.width.min(cell.height) * f32::from(self.style.key_gap_percent) / 100.0;
+        cell.inset(gap / 2.0)
+    }
+
     fn push_board(&self, layers: &mut Vec<PictureLayer>, board: PixelRect, opacity: f32) {
-        let color = with_alpha(
-            self.style.background_color,
-            color_alpha(self.style.background_color.a, opacity),
-        );
+        let color = faded(self.style.background_color, opacity);
         if color.a == 0 {
             return;
         }
-        let radius = self.board_radius(board);
         layers.push(PictureLayer::RoundedRect {
             rect: board,
-            radius,
+            radius: self.round_radius(board),
             color,
         });
     }
 
-    fn board_radius(&self, rect: PixelRect) -> f32 {
+    fn round_radius(&self, rect: PixelRect) -> f32 {
         rect.width.min(rect.height) * f32::from(self.style.corner_roundness_percent) / 200.0
     }
 
@@ -499,8 +483,11 @@ impl PreparedPicture {
         }
     }
 
-    fn mouse_radius(&self, rect: PixelRect) -> f32 {
-        rect.width.min(rect.height) * f32::from(self.style.corner_roundness_percent) / 200.0
+    fn cap_radius(&self, kind: InputKind, rect: PixelRect) -> f32 {
+        match kind {
+            InputKind::Keyboard => self.key_radius(rect),
+            InputKind::Mouse => self.round_radius(rect),
+        }
     }
 }
 
@@ -524,30 +511,4 @@ fn normalized_pixels(rect: NormalizedRect, area: PixelRect) -> PixelRect {
         rect.width * area.width,
         rect.height * area.height,
     )
-}
-
-fn key_cell(rect: NormalizedRect, board: PixelRect) -> PixelRect {
-    normalized_pixels(rect, board)
-}
-
-fn key_inner(cell: PixelRect, gap_percent: u8) -> PixelRect {
-    let gap = cell.width.min(cell.height) * f32::from(gap_percent) / 100.0;
-    cell.inset(gap / 2.0)
-}
-
-fn lit_mouse_zones(pressed: &BTreeSet<KitInput>) -> Vec<MouseZone> {
-    let mut lit = Vec::new();
-    for input in pressed {
-        let zone = match input {
-            KitInput::Mouse(button) => mouse_zone_for_button(*button),
-            KitInput::Wheel(_) => Some(MouseZone::Wheel),
-            KitInput::Key(_) | KitInput::Gamepad(_) => None,
-        };
-        if let Some(zone) = zone
-            && !lit.contains(&zone)
-        {
-            lit.push(zone);
-        }
-    }
-    lit
 }

@@ -26,6 +26,21 @@ pub(crate) fn model_switch_window_bounds(
     }
 }
 
+/// The canvas the overlay window follows: the active picture's pose canvas
+/// while a picture is drawn, otherwise the live model canvas.
+pub(crate) fn window_canvas(
+    picture_canvas: Option<(u32, u32)>,
+    model_canvas: CanvasInfo,
+) -> CanvasInfo {
+    picture_canvas.map_or(model_canvas, |(width, height)| CanvasInfo {
+        width: width as f32,
+        height: height as f32,
+        origin_x: 0.0,
+        origin_y: 0.0,
+        pixels_per_unit: 1.0,
+    })
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct OverlaySessionOptions {
     pub window_mode: bool,

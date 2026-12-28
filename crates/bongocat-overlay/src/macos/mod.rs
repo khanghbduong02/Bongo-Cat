@@ -45,7 +45,7 @@ use crate::{
     model_switch_window_bounds, model_window_dimensions,
     placement::{OverlayPlacementConstraint, bounds_inside_screens, correction_for_screens},
     resize_drag::{ResizeBase, ResizeDrag, ResizeOutcome},
-    validate_frame_smoke, validate_model_generation_advance,
+    validate_frame_smoke, validate_model_generation_advance, window_canvas,
 };
 use block2::RcBlock;
 use bongocat_input::PressedModifiers;
