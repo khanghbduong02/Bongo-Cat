@@ -5,8 +5,10 @@ use crate::cover::CapturedFrame;
 use bongocat_kit::{Kit, KitManifest, PoseSet};
 use bongocat_kit_render::PictureBitmap;
 use image::ImageEncoder as _;
+use std::path::PathBuf;
 
 const PICTURE_COLOR: [u8; 4] = [7, 199, 73, 255];
+const SECONDARY_COLOR: [u8; 4] = [61, 33, 207, 255];
 
 fn solid_bitmap(width: u32, height: u32, color: [u8; 4]) -> PictureBitmap {
     let mut pixels = Vec::with_capacity((width * height * 4) as usize);
@@ -35,7 +37,15 @@ fn write_kit_folder(root: &Path) {
     let manifest_bytes = serde_json::to_vec_pretty(&manifest).expect("encode manifest");
     std::fs::write(root.join("kit.json").as_path(), manifest_bytes.as_slice())
         .expect("write kit.json");
-    let mut picture = image::RgbaImage::from_pixel(64, 32, image::Rgba(PICTURE_COLOR));
+    // A second visible colour and the transparent corner let the frame smoke
+    // check accept the picture when a replacement window is drawn verified.
+    let mut picture = image::RgbaImage::from_fn(64, 32, |x, _| {
+        image::Rgba(if x < 32 {
+            PICTURE_COLOR
+        } else {
+            SECONDARY_COLOR
+        })
+    });
     picture.put_pixel(0, 0, image::Rgba([0, 0, 0, 0]));
     let mut bytes = Vec::new();
     image::codecs::png::PngEncoder::new(&mut bytes)
@@ -45,6 +55,83 @@ fn write_kit_folder(root: &Path) {
         let file = poses.join(format!("{name}.png"));
         std::fs::write(file.as_path(), bytes.as_slice()).expect("write pose picture");
     }
+}
+
+fn temporary_kit_folder(prefix: &str) -> PathBuf {
+    std::env::temp_dir().join(format!(
+        "{prefix}-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|elapsed| elapsed.as_nanos())
+            .unwrap_or(0)
+    ))
+}
+
+fn hidden_picture_session() -> (RuntimeOwner, PresetModelCatalog, ProductOverlaySession) {
+    let catalog = PresetModelCatalog::open(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../resources/models"),
+        ModelPackageLimits::default(),
+    )
+    .unwrap();
+    let (runtime, consumer) = RuntimeOwner::start_with_rendering(false, 64);
+    let client = runtime.client();
+    client.wait_for_revision(1, RUNTIME_TIMEOUT).unwrap();
+    let sequence = client
+        .send(RuntimeCommand::SetOverlayVisible(false))
+        .unwrap();
+    client.wait_for_command(sequence, RUNTIME_TIMEOUT).unwrap();
+    let model = catalog.load(&ModelId::parse("standard").unwrap()).unwrap();
+    let (token, frame) = prepare_switch_frame(
+        &client,
+        &consumer,
+        Arc::new(model),
+        Arc::new(preview_input_bindings("standard")),
+    )
+    .unwrap();
+    let apartment = ComApartment::initialize().unwrap();
+    let options = OverlaySessionOptions::default();
+    let mut overlay = NativeOverlay::create(
+        &frame,
+        options,
+        Some(OverlayWindowBounds::new(100, 100, 720, 308)),
+        None,
+        None,
+    )
+    .unwrap();
+    overlay.draw_capturing(true).unwrap();
+    report_model_commit(&client, &consumer, token, ModelCommitOutcome::Prepared).unwrap();
+    let session = ProductOverlaySession {
+        overlay,
+        runtime_client: client,
+        render_consumer: consumer,
+        _com_apartment: apartment,
+        input_service: None,
+        input_start_error: None,
+        input_diagnostics: None,
+        input_stopped: true,
+        frames_presented: 0,
+        dynamic_snapshots: 0,
+        model_commit_rejections: 0,
+        previous_snapshot: Arc::clone(&frame.snapshot),
+        options,
+        last_frame: frame,
+        retry_backoff: FrameRetryBackoff::default(),
+        context_menu_sender: None,
+        resize_sender: None,
+        hud_consumer: None,
+        hud_interaction_sender: None,
+        hud_viewport_reporter: None,
+        hud_layer: OverlayPluginLayer::default(),
+        picture_kits: PictureKitHandle::default(),
+        picture_renderer: PictureRenderer::with_font(None),
+        applied_picture_canvas: None,
+        hover: PointerHoverHide::default(),
+        idle: IdleHide::default(),
+        placement: OverlayPlacementConstraint::default(),
+        session_started: Instant::now(),
+    };
+    (runtime, catalog, session)
 }
 
 fn count_color(frame: &CapturedFrame, color: [u8; 4]) -> usize {
@@ -131,82 +218,13 @@ fn a_picture_bitmap_is_drawn_in_place_of_the_model_and_cleared_back() {
 
 #[test]
 fn clearing_the_active_kit_handle_returns_the_session_to_the_model() {
-    let catalog = PresetModelCatalog::open(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../resources/models"),
-        ModelPackageLimits::default(),
-    )
-    .unwrap();
-    let (runtime, consumer) = RuntimeOwner::start_with_rendering(false, 64);
-    let client = runtime.client();
-    client.wait_for_revision(1, RUNTIME_TIMEOUT).unwrap();
-    let sequence = client
-        .send(RuntimeCommand::SetOverlayVisible(false))
-        .unwrap();
-    client.wait_for_command(sequence, RUNTIME_TIMEOUT).unwrap();
-    let model = catalog.load(&ModelId::parse("standard").unwrap()).unwrap();
-    let (token, frame) = prepare_switch_frame(
-        &client,
-        &consumer,
-        Arc::new(model),
-        Arc::new(preview_input_bindings("standard")),
-    )
-    .unwrap();
-    let apartment = ComApartment::initialize().unwrap();
-    let options = OverlaySessionOptions::default();
-    let mut overlay = NativeOverlay::create(
-        &frame,
-        options,
-        Some(OverlayWindowBounds::new(100, 100, 720, 308)),
-        None,
-        None,
-    )
-    .unwrap();
-    overlay.draw_capturing(true).unwrap();
-    report_model_commit(&client, &consumer, token, ModelCommitOutcome::Prepared).unwrap();
-    let picture_kits = PictureKitHandle::default();
-    let mut session = ProductOverlaySession {
-        overlay,
-        runtime_client: client.clone(),
-        render_consumer: consumer,
-        _com_apartment: apartment,
-        input_service: None,
-        input_start_error: None,
-        input_diagnostics: None,
-        input_stopped: true,
-        frames_presented: 0,
-        dynamic_snapshots: 0,
-        model_commit_rejections: 0,
-        previous_snapshot: Arc::clone(&frame.snapshot),
-        options,
-        last_frame: frame,
-        retry_backoff: FrameRetryBackoff::default(),
-        context_menu_sender: None,
-        resize_sender: None,
-        hud_consumer: None,
-        hud_interaction_sender: None,
-        hud_viewport_reporter: None,
-        hud_layer: OverlayPluginLayer::default(),
-        picture_kits: picture_kits.clone(),
-        picture_renderer: PictureRenderer::with_font(None),
-        applied_picture_canvas: None,
-        hover: PointerHoverHide::default(),
-        idle: IdleHide::default(),
-        placement: OverlayPlacementConstraint::default(),
-        session_started: Instant::now(),
-    };
+    let (runtime, _, mut session) = hidden_picture_session();
     let model_bounds = session.window_bounds().unwrap();
 
-    let base = std::env::temp_dir().join(format!(
-        "bongocat-overlay-kit-{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|elapsed| elapsed.as_nanos())
-            .unwrap_or(0)
-    ));
+    let base = temporary_kit_folder("bongocat-overlay-kit");
     write_kit_folder(&base);
     let kit = Kit::from_folder(&base).expect("valid kit");
-    picture_kits.publish(Some(Arc::new(kit)));
+    session.picture_kits.publish(Some(Arc::new(kit)));
     session.tick().unwrap();
     assert_eq!(session.applied_picture_canvas, Some((64, 32)));
     assert!(
@@ -219,7 +237,7 @@ fn clearing_the_active_kit_handle_returns_the_session_to_the_model() {
         "the window takes the picture canvas aspect"
     );
 
-    picture_kits.publish(None);
+    session.picture_kits.publish(None);
     session.tick().unwrap();
     assert_eq!(session.applied_picture_canvas, None);
     assert!(
@@ -237,6 +255,93 @@ fn clearing_the_active_kit_handle_returns_the_session_to_the_model() {
         count_color(&restored, PICTURE_COLOR),
         0,
         "the cleared handle draws the Live2D model again"
+    );
+
+    runtime.shutdown(RUNTIME_TIMEOUT).unwrap();
+    session.finish_after_runtime_shutdown().unwrap();
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+#[test]
+fn switching_the_model_keeps_the_picture_canvas_and_layer_on_the_replacement_window() {
+    let (runtime, catalog, mut session) = hidden_picture_session();
+    let base = temporary_kit_folder("bongocat-overlay-model-switch-kit");
+    write_kit_folder(&base);
+    let kit = Kit::from_folder(&base).expect("valid kit");
+    session.picture_kits.publish(Some(Arc::new(kit)));
+    session.tick().unwrap();
+    let picture_bounds = session.window_bounds().unwrap();
+    assert_eq!(session.applied_picture_canvas, Some((64, 32)));
+    assert_eq!(
+        (picture_bounds.width, picture_bounds.height),
+        (720, 360),
+        "the window starts at the 2:1 picture canvas aspect"
+    );
+    let picture_hwnd = session.overlay.window.hwnd;
+    let picture_generation = session.overlay.renderer.model_generation;
+
+    let next_model = catalog.load(&ModelId::parse("keyboard").unwrap()).unwrap();
+    let client = session.runtime_client.clone();
+    let sequence = client
+        .send(RuntimeCommand::ActivateModelWithBindings {
+            model: Arc::new(next_model),
+            input_bindings: Arc::new(preview_input_bindings("keyboard")),
+        })
+        .unwrap();
+    let prepared = client
+        .wait_for_model_preparation(sequence, RUNTIME_TIMEOUT)
+        .unwrap();
+    assert!(
+        prepared
+            .pending_model
+            .as_ref()
+            .is_some_and(|pending| pending.token.command_sequence == sequence),
+        "the runtime prepared the next model"
+    );
+    session.tick().unwrap();
+    client.wait_for_command(sequence, RUNTIME_TIMEOUT).unwrap();
+    assert_ne!(
+        session.overlay.window.hwnd, picture_hwnd,
+        "the model switch replaces the window"
+    );
+    assert!(
+        session.overlay.renderer.model_generation > picture_generation,
+        "the replacement window carries the new model generation"
+    );
+    assert_ne!(
+        crate::model_window_height_for_width(session.last_frame.snapshot.canvas, 720),
+        picture_bounds.height,
+        "the new model has a different canvas aspect than the picture"
+    );
+    assert_eq!(
+        session.window_bounds().unwrap(),
+        picture_bounds,
+        "the replacement window keeps the picture canvas aspect"
+    );
+    assert_eq!(session.applied_picture_canvas, Some((64, 32)));
+    assert!(
+        session.overlay.renderer.picture_layer.is_some(),
+        "the replacement window keeps the picture layer uploaded"
+    );
+    let captured = session.overlay.draw_capturing(true).unwrap();
+    assert!(
+        count_color(&captured, PICTURE_COLOR) > 0,
+        "the replacement window draws the picture"
+    );
+    assert!(
+        count_color(&captured, SECONDARY_COLOR) > 0,
+        "the replacement window draws the whole picture"
+    );
+
+    session.tick().unwrap();
+    assert_eq!(
+        session.window_bounds().unwrap(),
+        picture_bounds,
+        "the next tick keeps the picture canvas aspect"
+    );
+    assert!(
+        session.overlay.renderer.picture_layer.is_some(),
+        "the next tick keeps the picture layer uploaded"
     );
 
     runtime.shutdown(RUNTIME_TIMEOUT).unwrap();

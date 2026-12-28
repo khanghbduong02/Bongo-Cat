@@ -33,14 +33,33 @@ impl NativeOverlay {
         context_menu_sender: Option<SyncSender<OverlayContextMenuRequest>>,
         resize_sender: Option<SyncSender<OverlayResizeOutcome>>,
     ) -> Result<Self, OverlayError> {
-        validate_options(options)?;
-        let window = OverlayWindow::create(
-            options,
+        Self::create_with_canvas(
+            frame,
             frame.snapshot.canvas,
+            options,
             bounds,
             context_menu_sender,
             resize_sender,
-        )?;
+        )
+    }
+
+    /// Create an overlay whose native window uses `canvas` for its aspect.
+    ///
+    /// A replacement window for a model switch normally follows the frame's
+    /// model canvas. An active picture kit passes its pose canvas instead so
+    /// the replacement keeps the picture aspect before the first frame is
+    /// drawn.
+    fn create_with_canvas(
+        frame: &RenderFrame,
+        canvas: CanvasInfo,
+        options: OverlaySessionOptions,
+        bounds: Option<OverlayWindowBounds>,
+        context_menu_sender: Option<SyncSender<OverlayContextMenuRequest>>,
+        resize_sender: Option<SyncSender<OverlayResizeOutcome>>,
+    ) -> Result<Self, OverlayError> {
+        validate_options(options)?;
+        let window =
+            OverlayWindow::create(options, canvas, bounds, context_menu_sender, resize_sender)?;
         let renderer = Renderer::create(&window, frame, options)?;
         Ok(Self {
             renderer,
@@ -432,7 +451,7 @@ impl ProductOverlaySession {
                     self.frames_presented = self.frames_presented.saturating_add(1);
                 }
                 self.overlay = replacement;
-                self.applied_picture_canvas = None;
+                self.applied_picture_canvas = self.picture_renderer.canvas_size();
             } else {
                 if next_options.window_mode {
                     self.overlay.renderer.window_background_color =
@@ -584,7 +603,7 @@ impl ProductOverlaySession {
                 self.last_frame = frame.clone();
                 self.previous_snapshot = frame.snapshot;
                 self.overlay = replacement;
-                self.applied_picture_canvas = None;
+                self.applied_picture_canvas = self.picture_renderer.canvas_size();
                 self.frames_presented = self.frames_presented.saturating_add(1);
                 return Ok(if overlay_visible {
                     OverlayTickOutcome::Presented
@@ -597,8 +616,8 @@ impl ProductOverlaySession {
                     if switched {
                         // A picture kit keeps its own canvas aspect across a model
                         // switch; only a Live2D frame sizes the window to the
-                        // model canvas. The picture is re-applied to the new
-                        // window by the next tick when the window is replaced.
+                        // model canvas. A replacement window gets the picture
+                        // layer from create_overlay.
                         if self.picture_renderer.canvas_size().is_none() {
                             self.overlay.resize_for_model(frame.snapshot.canvas)?;
                         }
@@ -875,8 +894,15 @@ impl ProductOverlaySession {
         context_menu_sender: Option<SyncSender<OverlayContextMenuRequest>>,
         resize_sender: Option<SyncSender<OverlayResizeOutcome>>,
     ) -> Result<NativeOverlay, OverlayError> {
-        let mut overlay =
-            NativeOverlay::create(frame, options, bounds, context_menu_sender, resize_sender)?;
+        let canvas = window_canvas(self.picture_renderer.canvas_size(), frame.snapshot.canvas);
+        let mut overlay = NativeOverlay::create_with_canvas(
+            frame,
+            canvas,
+            options,
+            bounds,
+            context_menu_sender,
+            resize_sender,
+        )?;
         if let Some(bitmap) = self.picture_renderer.bitmap() {
             // SAFETY: the replacement renderer owns its device on this owner
             // thread, and the bitmap is copied into it before the borrow ends.
