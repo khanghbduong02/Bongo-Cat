@@ -142,6 +142,53 @@ fn count_color(frame: &CapturedFrame, color: [u8; 4]) -> usize {
         .count()
 }
 
+fn activate_picture_kit(session: &mut ProductOverlaySession, prefix: &str) -> PathBuf {
+    let base = temporary_kit_folder(prefix);
+    write_kit_folder(&base);
+    let kit = Kit::from_folder(&base).expect("valid kit");
+    session.picture_kits.publish(Some(Arc::new(kit)));
+    session.tick().unwrap();
+    base
+}
+
+/// Check that a replacement window kept the active picture's aspect and layer,
+/// and that the next tick keeps both.
+fn assert_keeps_picture_replacement(
+    session: &mut ProductOverlaySession,
+    picture_bounds: OverlayWindowBounds,
+) {
+    assert_eq!(
+        session.window_bounds().unwrap(),
+        picture_bounds,
+        "the replacement window keeps the picture canvas aspect"
+    );
+    assert_eq!(session.applied_picture_canvas, Some((64, 32)));
+    assert!(
+        session.overlay.renderer.picture_layer.is_some(),
+        "the replacement window keeps the picture layer uploaded"
+    );
+    let captured = session.overlay.draw_capturing(true).unwrap();
+    assert!(
+        count_color(&captured, PICTURE_COLOR) > 0,
+        "the replacement window draws the picture"
+    );
+    assert!(
+        count_color(&captured, SECONDARY_COLOR) > 0,
+        "the replacement window draws the whole picture"
+    );
+
+    session.tick().unwrap();
+    assert_eq!(
+        session.window_bounds().unwrap(),
+        picture_bounds,
+        "the next tick keeps the picture canvas aspect"
+    );
+    assert!(
+        session.overlay.renderer.picture_layer.is_some(),
+        "the next tick keeps the picture layer uploaded"
+    );
+}
+
 #[test]
 fn a_picture_bitmap_is_drawn_in_place_of_the_model_and_cleared_back() {
     let catalog = PresetModelCatalog::open(
@@ -221,11 +268,7 @@ fn clearing_the_active_kit_handle_returns_the_session_to_the_model() {
     let (runtime, _, mut session) = hidden_picture_session();
     let model_bounds = session.window_bounds().unwrap();
 
-    let base = temporary_kit_folder("bongocat-overlay-kit");
-    write_kit_folder(&base);
-    let kit = Kit::from_folder(&base).expect("valid kit");
-    session.picture_kits.publish(Some(Arc::new(kit)));
-    session.tick().unwrap();
+    let base = activate_picture_kit(&mut session, "bongocat-overlay-kit");
     assert_eq!(session.applied_picture_canvas, Some((64, 32)));
     assert!(
         session.overlay.renderer.picture_layer.is_some(),
@@ -265,11 +308,7 @@ fn clearing_the_active_kit_handle_returns_the_session_to_the_model() {
 #[test]
 fn switching_the_model_keeps_the_picture_canvas_and_layer_on_the_replacement_window() {
     let (runtime, catalog, mut session) = hidden_picture_session();
-    let base = temporary_kit_folder("bongocat-overlay-model-switch-kit");
-    write_kit_folder(&base);
-    let kit = Kit::from_folder(&base).expect("valid kit");
-    session.picture_kits.publish(Some(Arc::new(kit)));
-    session.tick().unwrap();
+    let base = activate_picture_kit(&mut session, "bongocat-overlay-model-switch-kit");
     let picture_bounds = session.window_bounds().unwrap();
     assert_eq!(session.applied_picture_canvas, Some((64, 32)));
     assert_eq!(
@@ -313,36 +352,73 @@ fn switching_the_model_keeps_the_picture_canvas_and_layer_on_the_replacement_win
         picture_bounds.height,
         "the new model has a different canvas aspect than the picture"
     );
-    assert_eq!(
-        session.window_bounds().unwrap(),
-        picture_bounds,
-        "the replacement window keeps the picture canvas aspect"
-    );
-    assert_eq!(session.applied_picture_canvas, Some((64, 32)));
-    assert!(
-        session.overlay.renderer.picture_layer.is_some(),
-        "the replacement window keeps the picture layer uploaded"
-    );
-    let captured = session.overlay.draw_capturing(true).unwrap();
-    assert!(
-        count_color(&captured, PICTURE_COLOR) > 0,
-        "the replacement window draws the picture"
-    );
-    assert!(
-        count_color(&captured, SECONDARY_COLOR) > 0,
-        "the replacement window draws the whole picture"
-    );
+    assert_keeps_picture_replacement(&mut session, picture_bounds);
 
-    session.tick().unwrap();
+    runtime.shutdown(RUNTIME_TIMEOUT).unwrap();
+    session.finish_after_runtime_shutdown().unwrap();
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+#[test]
+fn toggling_window_mode_keeps_the_picture_canvas_and_layer_on_the_replacement_window() {
+    let (runtime, _, mut session) = hidden_picture_session();
+    let base = activate_picture_kit(&mut session, "bongocat-overlay-window-mode-kit");
+    let picture_bounds = session.window_bounds().unwrap();
+    assert_eq!(session.applied_picture_canvas, Some((64, 32)));
     assert_eq!(
-        session.window_bounds().unwrap(),
-        picture_bounds,
-        "the next tick keeps the picture canvas aspect"
+        (picture_bounds.width, picture_bounds.height),
+        (720, 360),
+        "the window starts at the 2:1 picture canvas aspect"
     );
-    assert!(
-        session.overlay.renderer.picture_layer.is_some(),
-        "the next tick keeps the picture layer uploaded"
+    assert_ne!(
+        crate::model_window_height_for_width(session.last_frame.snapshot.canvas, 720),
+        picture_bounds.height,
+        "the model has a different canvas aspect than the picture"
     );
+    let client = session.runtime_client.clone();
+
+    for window_mode in [true, false] {
+        let settings = bongocat_runtime::OverlaySettings {
+            window_mode,
+            ..Default::default()
+        };
+        let next_options = session.options.with_runtime_settings(settings);
+        let candidate = session
+            .create_overlay(
+                &session.last_frame,
+                next_options,
+                Some(picture_bounds),
+                None,
+                None,
+            )
+            .expect("window mode replacement window");
+        assert_eq!(
+            candidate.window.bounds().unwrap(),
+            picture_bounds,
+            "the new window is created with the picture canvas aspect"
+        );
+        assert!(
+            candidate.renderer.picture_layer.is_some(),
+            "the new window gets the picture layer on creation"
+        );
+        drop(candidate);
+
+        let previous_hwnd = session.overlay.window.hwnd;
+        let sequence = client
+            .send(RuntimeCommand::SetOverlaySettings(settings))
+            .unwrap();
+        client.wait_for_command(sequence, RUNTIME_TIMEOUT).unwrap();
+        session.tick().unwrap();
+        assert_ne!(
+            session.overlay.window.hwnd, previous_hwnd,
+            "the window mode change replaces the window"
+        );
+        assert_eq!(
+            session.options.window_mode, window_mode,
+            "the session applies the new window mode"
+        );
+        assert_keeps_picture_replacement(&mut session, picture_bounds);
+    }
 
     runtime.shutdown(RUNTIME_TIMEOUT).unwrap();
     session.finish_after_runtime_shutdown().unwrap();
