@@ -42,13 +42,20 @@ WinEvent hook, new dependency or second policy owner:
 
 ## Validation and Limits
 
-A Windows regression creates two topmost windows, repeatedly places a simulated
-foreground window above the model without clearing either style bit, and checks
-that the guard restores actual order without changing bounds or keyboard focus.
-An additional popup remains above the model when the foreground window is
-already below it. The disabled guard and existing demotion tests remain covered.
-Tests deliberately avoid SetForegroundWindow so they do not depend on foreground
-activation permission or steal focus from the user running tests.
+user32 silently ignores `SetWindowPos` band changes when the calling process has
+no SetForegroundWindow permission, and topmost tests running in parallel in one
+process can interfere the same way. A test that reads back `WS_EX_TOPMOST` or
+the desktop order therefore depends on the environment and is flaky in full
+suite and parallel runs. The automatic tests instead check the guard decision
+(`guard_reasserts_topmost`) for each input row: a demoted window is re-asserted,
+a foreground topmost window above the model is re-asserted, a window already on
+top with the foreground below it is left alone, and a disabled guard is inert.
+They also check that the live window's stored setting follows every transition
+and that the guard keeps its bounds and the desktop foreground window. Tests
+deliberately avoid SetForegroundWindow so they do not depend on foreground
+activation permission or steal focus from the user running tests. The user32
+wiring (`SetWindowPos` band changes, the `EnumWindows` order walk) and actual
+same-band ordering are checked only by manual Windows acceptance.
 
 These native tests can be compiled but not executed on macOS. Windows acceptance
 must cover browser fullscreen transitions, repeated page changes, Alt-Tab,

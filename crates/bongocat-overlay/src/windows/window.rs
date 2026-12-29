@@ -412,12 +412,12 @@ impl OverlayWindow {
 
     pub(super) fn ensure_topmost_above(&self, foreground: HWND) -> Result<(), OverlayError> {
         self.assert_owner_thread();
-        if !self.is_always_on_top() {
-            return Ok(());
-        }
+        let always_on_top = self.is_always_on_top();
         // A fullscreen browser can enter the topmost band without clearing our
         // WS_EX_TOPMOST bit. Band membership alone says nothing about their order.
-        if !self.is_topmost() || window_is_above(foreground, self.hwnd) {
+        // The desktop Z order is only read while the setting asks for the band.
+        let foreground_above = always_on_top && window_is_above(foreground, self.hwnd);
+        if guard_reasserts_topmost(always_on_top, self.is_topmost(), foreground_above) {
             self.apply_z_order(HWND_TOPMOST)?;
         }
         Ok(())
@@ -531,6 +531,21 @@ impl OverlayWindow {
         }
         Ok(())
     }
+}
+
+/// Whether the topmost guard must put the window back into the topmost band.
+///
+/// The guard repairs two states: a window whose `WS_EX_TOPMOST` bit was cleared
+/// behind the setting's back, and a window that kept the bit while a foreground
+/// topmost window moved ahead of it (`foreground_above`). A disabled guard is
+/// inert whatever the band or the foreground window says, and a window already
+/// on top with the foreground below it is left where it is.
+pub(crate) const fn guard_reasserts_topmost(
+    always_on_top: bool,
+    is_topmost: bool,
+    foreground_above: bool,
+) -> bool {
+    always_on_top && (!is_topmost || foreground_above)
 }
 
 pub(super) fn window_is_above(candidate: HWND, model: HWND) -> bool {
