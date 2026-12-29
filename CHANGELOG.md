@@ -8,6 +8,10 @@
 - Added "OBS browser source" on the Picture kits page to start a local transparent page for OBS Studio, copy its address with one click, and stop it when you are done.
 - Added the static download website under `website/`, showing the real Bongo Cat animation (breath, eye blink, typing the account name `khanghbduong02` after a fixed `github.com/` prefix with the model's own key images, moving the mouse back and forth and clicking Open GitHub, rendered from the bundled Live2D model), plus a release-checked Windows x64 portable download.
 
+### 🔧 Maintenance
+
+- Changed the source code, feedback, update, plugin catalog and release links to point at this repository instead of the original project, and removed the Homebrew tap and model gallery links from generated release notes.
+
 ## 2.4.1 - 2026-10-28
 
 ### 🎨 Interface
