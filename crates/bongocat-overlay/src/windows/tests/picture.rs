@@ -1,4 +1,4 @@
-//! Drawing a picture kit bitmap in the model's place and clearing it back.
+//! Drawing a picture kit in the model window and keeping it across replacement windows.
 
 use super::*;
 use crate::cover::CapturedFrame;
@@ -9,6 +9,8 @@ use std::path::PathBuf;
 
 const PICTURE_COLOR: [u8; 4] = [7, 199, 73, 255];
 const SECONDARY_COLOR: [u8; 4] = [61, 33, 207, 255];
+/// The default window-mode background colour as an opaque captured pixel.
+const WINDOW_BACKGROUND_COLOR: [u8; 4] = [0, 255, 0, 255];
 
 fn solid_bitmap(width: u32, height: u32, color: [u8; 4]) -> PictureBitmap {
     let mut pixels = Vec::with_capacity((width * height * 4) as usize);
@@ -153,9 +155,13 @@ fn activate_picture_kit(session: &mut ProductOverlaySession, prefix: &str) -> Pa
 
 /// Check that a replacement window kept the active picture's aspect and layer,
 /// and that the next tick keeps both.
+///
+/// `background` is the opaque window-mode background colour the frame must
+/// draw, or `None` when the replacement is a transparent popup window.
 fn assert_keeps_picture_replacement(
     session: &mut ProductOverlaySession,
     picture_bounds: OverlayWindowBounds,
+    background: Option<[u8; 4]>,
 ) {
     assert_eq!(
         session.window_bounds().unwrap(),
@@ -168,6 +174,25 @@ fn assert_keeps_picture_replacement(
         "the replacement window keeps the picture layer uploaded"
     );
     let captured = session.overlay.draw_capturing(true).unwrap();
+    if let Some(background) = background {
+        assert!(
+            captured
+                .pixels()
+                .chunks_exact(4)
+                .all(|pixel| pixel[3] == u8::MAX),
+            "the window-mode replacement draws an opaque frame"
+        );
+        assert!(
+            count_color(&captured, background) > 0,
+            "the window-mode replacement draws the opaque background colour"
+        );
+    } else {
+        assert_eq!(
+            count_color(&captured, WINDOW_BACKGROUND_COLOR),
+            0,
+            "a popup replacement does not draw the window-mode background"
+        );
+    }
     assert!(
         count_color(&captured, PICTURE_COLOR) > 0,
         "the replacement window draws the picture"
@@ -352,7 +377,7 @@ fn switching_the_model_keeps_the_picture_canvas_and_layer_on_the_replacement_win
         picture_bounds.height,
         "the new model has a different canvas aspect than the picture"
     );
-    assert_keeps_picture_replacement(&mut session, picture_bounds);
+    assert_keeps_picture_replacement(&mut session, picture_bounds, None);
 
     runtime.shutdown(RUNTIME_TIMEOUT).unwrap();
     session.finish_after_runtime_shutdown().unwrap();
@@ -417,7 +442,11 @@ fn toggling_window_mode_keeps_the_picture_canvas_and_layer_on_the_replacement_wi
             session.options.window_mode, window_mode,
             "the session applies the new window mode"
         );
-        assert_keeps_picture_replacement(&mut session, picture_bounds);
+        assert_keeps_picture_replacement(
+            &mut session,
+            picture_bounds,
+            window_mode.then_some(WINDOW_BACKGROUND_COLOR),
+        );
     }
 
     runtime.shutdown(RUNTIME_TIMEOUT).unwrap();
