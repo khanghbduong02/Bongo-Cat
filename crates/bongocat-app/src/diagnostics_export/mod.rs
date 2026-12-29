@@ -541,6 +541,7 @@ mod tests {
                 error: None,
             },
             kit: None,
+            kit_stream: bongocat_ui_protocol::SettingsKitStream::default(),
         };
 
         let status = export_diagnostics_file(

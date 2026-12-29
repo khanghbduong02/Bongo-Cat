@@ -8,6 +8,7 @@
 
 use super::*;
 use bongocat_kit_render::PictureKitHandle;
+use bongocat_kit_stream::KitStreamFrameSlot;
 use bongocat_plugin_hud::{HudConsumer, HudViewportReporter};
 
 impl HasWindowHandle for ProductOverlaySession {
@@ -92,34 +93,14 @@ pub struct OverlayInteractionSinks {
 }
 
 impl ProductOverlaySession {
-    pub fn start(
-        runtime_client: RuntimeClient,
-        input_producer: InputProducer,
-        cursor_producer: CursorProducer,
-        gamepad_axis_producer: GamepadAxisProducer,
-        render_consumer: RenderConsumer,
-        options: OverlaySessionOptions,
-    ) -> Result<Self, OverlayError> {
-        Self::start_with_interaction_sinks(
-            runtime_client,
-            input_producer,
-            cursor_producer,
-            gamepad_axis_producer,
-            render_consumer,
-            options,
-            OverlayInteractionSinks {
-                context_menu_sender: None,
-                resize_sender: None,
-                hud_consumer: None,
-                hud_interaction_sender: None,
-                hud_viewport_reporter: None,
-            },
-            PictureKitHandle::default(),
-        )
-    }
-
+    /// Start the overlay session.
+    ///
+    /// `picture_kits` is the active picture kit handle, and `stream_frames` is
+    /// the slot the session publishes every picture frame into, so a local OBS
+    /// browser source can serve the same picture the window draws. Pass
+    /// [`KitStreamFrameSlot::default`] when no output consumes the frames.
     #[allow(clippy::too_many_arguments)]
-    pub fn start_with_interaction_sinks(
+    pub fn start(
         runtime_client: RuntimeClient,
         input_producer: InputProducer,
         cursor_producer: CursorProducer,
@@ -128,6 +109,7 @@ impl ProductOverlaySession {
         options: OverlaySessionOptions,
         interaction_sinks: OverlayInteractionSinks,
         picture_kits: PictureKitHandle,
+        stream_frames: KitStreamFrameSlot,
     ) -> Result<Self, OverlayError> {
         #[cfg(target_os = "macos")]
         {
@@ -140,6 +122,7 @@ impl ProductOverlaySession {
                 options,
                 interaction_sinks,
                 picture_kits,
+                stream_frames,
             )
             .map(|inner| Self { inner })
         }
@@ -155,6 +138,7 @@ impl ProductOverlaySession {
                 options,
                 interaction_sinks,
                 picture_kits,
+                stream_frames,
             )
             .map(|inner| Self { inner })
         }

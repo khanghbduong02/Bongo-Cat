@@ -314,6 +314,7 @@ pub(super) fn snapshot(
             .or_else(|| configured_model_key(application)),
         model_catalog,
         kit: application.kit_snapshot(),
+        kit_stream: application.kit_stream_snapshot(),
     }
 }
 

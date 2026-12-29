@@ -30,6 +30,7 @@ fn environments_have_identical_shape_and_disjoint_roots() {
             &layout.config,
             &layout.window_state,
             &layout.models,
+            &layout.kits,
             &layout.backups,
             &layout.logs,
             &layout.updates,

@@ -10,6 +10,7 @@ publish.workspace = true
 [dependencies]
 bongocat-input.workspace = true
 bongocat-kit-render.workspace = true
+bongocat-kit-stream.workspace = true
 bongocat-model.workspace = true
 bongocat-platform.workspace = true
 bongocat-plugin-hud.workspace = true

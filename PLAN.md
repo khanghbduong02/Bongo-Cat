@@ -351,12 +351,174 @@ picture capture test; one unrelated window z-order test
 (`a_demoted_model_window_returns_to_the_topmost_band`) flakes in parallel runs
 on this desktop and passes alone. The macOS overlay changes were not compiled
 here. Mouse wheel pulses and per-gamepad identity are not wired to the overlay
-picture inputs yet; kit state stays session-only, and the Settings clear
-control or a restart returns the model window to Live2D.
+picture inputs yet. At that step kit state was session-only; the editor and
+persistence work below keeps the active kit across restarts.
+
+### Completed: kit editor, persistence and export
+
+- `bongocat-kit`: `Kit::with_input(InputConfig)` rebuilds a validated kit with
+  edited style, layout, mouse, mapping and key-label settings, re-running the
+  range, picture-reference and canvas-bounds checks; kit files now hold picture
+  bytes in `Arc<[u8]>` so edited copies share them.
+- `bongocat-kit-session`: `KitSession::update_input(&SettingsKitEdit)` applies a
+  typed patch. A theme change resets the style to that theme's preset; the
+  test-box pressed set survives; pose picture and revision follow layout or
+  split-line changes; a no-op patch reports `changed: false`; a refused patch
+  keeps the kit and pose and returns `KitEditFailed` with the diagnostic code as
+  log reason. The snapshot carries the current editor values.
+- Protocol: `SettingsKitEditor`, `SettingsKitEdit` and its style, keyboard and
+  mouse patches, theme/key-shape/keyboard-size/placement types, snapshot field
+  `editor`, commands `UpdateKit` and `ExportKit` with blocking and async client
+  methods, and stable error codes `KitEditFailed` and `KitExportFailed`.
+- Persistence and restore: `StorageLayout` gains `kits/`; `Application` writes
+  `kits/active.bckit` atomically after each successful import or edit, removes it
+  on clear, and restores it at startup into `KitSession` and `PictureKitHandle`
+  before the overlay starts. A missing or corrupt saved kit is logged and does
+  not block startup; a failed write is logged and does not undo the in-memory
+  change.
+- Export: platform save dialog `pick_kit_export_path` (absolute path, existing
+  folder, `.bckit` appended when no extension); `Application::export_kit` writes
+  the deterministic archive atomically and maps failures to
+  `KitUnavailable`/`KitExportFailed`; the page shows a success notification.
+- Settings UI: new `window/kit_editor.rs` plus Picture kits page changes for an
+  Export `.bckit` button and three editor sections: Input style (theme, key
+  shape, five color pickers, glow, key gap, corner roundness, opacity, size),
+  Keyboard and mouse (size, visible switches, function/number row, gaming
+  cluster, key labels, keyboard and mouse x/y/width), Paw split (split line
+  slider 10-90%, Keep WASD on the left paw). Slider and color changes are
+  debounced; release, switches and buttons flush at once; one edit is in flight
+  with a merged pending patch; a refused edit reverts the controls and reports
+  through the global error notification. New keys in all nine catalogs.
+- Decision record: `docs/adr/0105-kit-editor-persistence-and-export.md`.
+- Tests run here with the standard GNU link workaround: `bongocat-kit` 42,
+  `bongocat-kit-session` 3 unit + 4 editor + 3 kit, `bongocat-ui-protocol` 51,
+  `bongocat-config` 82, `bongocat-i18n` 14; `bongocat-ui` lib 271 including kit
+  page editor, refusal revert and export tests; `bongocat-app` lib 176
+  including persist, export, restart restore, clear and corrupt archive tests;
+  locale validation 425 keys in 9 locales; clippy `-D warnings` clean.
+
+Not verified here: the native save dialog click-through, a visible on-screen
+session of the editor, the macOS build, and the platform save-destination test
+binary (compile-checked only). The editor kept existing custom keyboard and
+mouse pictures and per-key mapping overrides at this point; the custom picture
+picker was added later (see below). There is one active kit (no named kit
+library).
+
+### Completed: OBS browser source output
+
+- New crate `crates/bongocat-kit-stream` (no `unsafe`, depends on
+  `bongocat-kit-render` and `image`): `KitStreamFrameSlot` holds the latest
+  frame and moves a revision only on a real change; `KitStreamServer::start`
+  binds `127.0.0.1:0` on one bounded worker thread, serves a self-contained
+  transparent page at `/`, a revision counter at `/revision` (polled every
+  60 ms) and a cached PNG per revision at `/frame.png?rev=N` (premultiplied
+  RGBA8 converted to straight alpha). Limits: 8 KiB request cap, at most 8
+  connection threads, a   1.5 s request-head deadline (500 ms per read) and a 2 s write timeout, a
+  loopback `Host` check (`127.0.0.1` or `localhost` on the bound port, else
+  `404`), no CORS header, no logging; `Drop` stops, wakes, joins the worker and the bounded connection threads. `url()` reports
+  `http://127.0.0.1:<port>/`.
+- Overlay: Windows and macOS picture sessions publish the current bitmap into
+  a `KitStreamFrameSlot` on the same trigger as the texture upload and publish
+  `None` when the picture clears or is absent. `ProductOverlaySession::start`
+  takes the picture kit handle and the slot shared with the server.
+- Protocol and application: top-level `SettingsSnapshot::kit_stream`
+  (`SettingsKitStream { enabled, url }`), command `SetKitStreamOutput` with
+  blocking and async client methods, error codes `KitStreamFailed` and
+  `KitStreamCopyFailed`; `Application` owns the frame slot and optional server,
+  `set_kit_stream_output` starts or stops it (repeat calls are no-ops, start
+  failure logs once and answers `KitStreamFailed`), `kit_stream_snapshot`
+  reports the URL only while running, and shutdown drops the server. `main.rs`
+  passes the shared slot to `ProductOverlaySession::start`. State is
+  session-only.
+- Settings UI: "OBS browser source" section on the Picture kits page with
+  Start/Stop, the URL and Copy while running; copy uses the platform clipboard
+  helper and shows a success toast; errors use the global notification. New
+  keys in all nine catalogs.
+- Decision record: `docs/adr/0106-obs-browser-source-stream.md`.
+- Tests run here: `bongocat-kit-stream` 6 (page, revision moves, PNG alpha,
+  clear, HEAD/405/404, oversized, stalled and slow-drip clients, drop frees the
+  port and distinct ports); Windows overlay picture tests 6 including the
+  published frame slot; protocol 54; UI lib 276 including the stream section
+  tests; app lib 178 including enable/serve, repeat no-op, disable closes the
+  port, restart and shutdown; locale validation 441 keys in 9 locales; clippy
+  and fmt clean.
+
+Not verified here: OBS Studio itself (Browser Source added by hand), a visible
+real-input streaming session, and the macOS overlay source changes (not
+compiled). The browser source serves picture kits; Live2D models keep using
+OBS window capture.
+
+### Completed: custom keyboard and mouse pictures
+
+- `bongocat-kit`: `InputPictureLayer { Keyboard, Mouse }`;
+  `Kit::with_input_picture(layer, Option<&[u8]>)` stores a PNG at
+  `input/keyboard.png` or `input/mouse.png` (numeric suffix when the path is
+  taken, current reference reused on replacement, shared references kept) and
+  removes the file on `None`. It runs the import PNG, dimension, layer-bounds
+  and package checks. Six tests in `src/tests/pictures.rs`.
+- `bongocat-kit-session`: `KitSession::set_input_picture(layer,
+  Option<&Path>)` reads the chosen file with the import size bound, refuses
+  missing files, folders and oversized files, keeps the active kit and
+  revision on refusal, answers `changed: false` for an identical picture or
+  removing an absent one, and projects `keyboard_custom_picture` and
+  `mouse_custom_picture` in the editor snapshot.
+- Protocol, platform and app: `SettingsKitPictureLayer`, the
+  `SetKitInputPicture` command with async and blocking client methods,
+  `pick_kit_picture` PNG open dialog, and
+  `Application::set_kit_input_picture`, which persists the active kit and
+  publishes it to the overlay; worker operation `kit_input_picture`.
+- Picture kits page: a "Custom pictures" subgroup with Choose and Remove per
+  layer; one picture change runs at a time, and editor controls and Export
+  wait while it runs. Export is disabled while an editor edit is unsettled and
+  a refused import flushes a queued edit, so no edit is dropped. New keys in
+  all nine catalogs (441 keys total).
+- Decision record: `docs/adr/0107-custom-input-pictures.md`.
+- Stream server hardening: `KitStreamServer` handles each connection on its
+  own short-lived thread with at most 8 at once, a 1.5 s total request-head
+  deadline (500 ms per read) and a 2 s write timeout; a stalled or slow-drip
+  client does not delay `/revision`, and `Drop` joins the bounded connection
+  threads.
+- Tests run here: `bongocat-kit` 48, `bongocat-kit-session` 3 unit + 6 editor +
+  3 kit, `bongocat-ui-protocol` 54, `bongocat-kit-stream` 6, `bongocat-ui` lib
+  276, `bongocat-app` lib 178, locale validation 9 x 441 keys; clippy
+  `-D warnings` and fmt clean.
+
+Not verified here: clicking through the native PNG open dialog, a visible
+on-screen session with a custom picture, and the macOS build.
+
+### Download website
+
+- `website/` is a static, dependency-free download page (no external fonts,
+  scripts or analytics; CSP in `website/vercel.json`), with `release.json`
+  facts and a generated Windows x64 portable zip under `website/download/`.
+  `website/README.md` covers Vercel deployment and package rebuild steps.
+- The hero and the OBS illustration show the real cat, not an icon mock:
+  `website/assets/bongo-cat.webp` is a 6 s transparent loop (breath, eye
+  blink, A/S/D presses with the model's own key images, mouse click) and
+  `website/assets/bongo-cat-idle.png` is the still poster that `app.js` swaps
+  in for `prefers-reduced-motion: reduce`. Both are rendered from the bundled
+  `standard` Live2D model by `tools/render_bongo_cat_animation.py` (Cubism Core
+  DLL plus a CPU rasterizer; see `website/README.md`).
+- Local package build for this round: `bongocat-app` release build with the
+  GNU toolchain, thin LTO and 16 codegen units, plus
+  `--config 'profile.release.package.gpui-pre-windows.debug-assertions=true'`
+  because this machine has no `fxc.exe` (that crate then compiles its shaders
+  at runtime). Zip contents: `bongocat-app.exe`, `Live2DCubismCore.dll`,
+  `resources/models`, `licenses/`, `README.txt`. The release executable ran
+  `--run-seconds 4 --settings-window-smoke` with exit code 0 from the staged
+  folder. The package and zip were rebuilt after the custom picture work;
+  `README.txt` and the site FAQ now name the real app-data folder
+  (`%APPDATA%\com.ayangweb.bongo-cat`, `development` or `production`
+  subfolder).
+- Not done here: Vercel login and deployment (no credentials on this machine),
+  and the Cubism attribution/redistribution review required before public
+  distribution (AGENTS.md sections 3.1 and 6). macOS packages and signed
+  installers still come from the release pipeline.
 
 ### Next
 
-1. Kit editor screen in GPUI: persistence and restore of the selected kit,
-   style and layout controls, split line, save/export.
-2. OBS output and real streamer test round (section 7 exit check).
+1. Real streamer test round (section 7 exit check: new user makes a custom cat in
+   under 5 minutes; style change in under 2 minutes).
+2. Deploy `website/` to Vercel and complete the Cubism redistribution review
+   before public download links go live.
 3. Stage C AI helper.

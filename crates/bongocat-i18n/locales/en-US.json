@@ -99,7 +99,7 @@
     }
   },
   "kit": {
-    "description": "Import a picture kit folder or a .bckit archive, check its pose pictures, and test keys in the box below.",
+    "description": "Import a picture kit folder or a .bckit archive, edit its input style and layout, check its pose pictures, and test keys in the box below.",
     "clear": "Clear kit",
     "active_hint": "Shown in the model window. Clear the kit to return to the Live2D model.",
     "import": {
@@ -108,7 +108,7 @@
     },
     "empty": {
       "title": "No picture kit imported",
-      "body": "Choose a kit folder with kit.json and its pose pictures, or one .bckit archive. The kit stays in this session and nothing is written to disk."
+      "body": "Choose a kit folder with kit.json and its pose pictures, or one .bckit archive. The kit is saved and shown again next time you start the app."
     },
     "size_guide": "Pose pictures must share one canvas size. 1024 × 1024 PNG with transparency is recommended; 512 × 512 is the minimum.",
     "summary": {
@@ -149,6 +149,88 @@
       "wheel_up": "Wheel up",
       "wheel_down": "Wheel down",
       "release_all": "Release all"
+    },
+    "export": {
+      "action": "Export .bckit",
+      "success": "Kit exported"
+    },
+    "stream": {
+      "title": "OBS browser source",
+      "description": "Serve the active picture kit on a local page with a transparent background for an OBS Studio Browser Source. Live2D models keep using window capture.",
+      "start": "Start local output",
+      "stop": "Stop local output",
+      "url_label": "Browser source URL",
+      "url_hint": "Add this address as a Browser Source in OBS Studio. Keep this output running while OBS captures it.",
+      "copy": "Copy URL",
+      "copy_success": "Stream URL copied"
+    },
+    "editor": {
+      "style": {
+        "title": "Input style",
+        "theme": "Theme",
+        "key_shape": "Key shape"
+      },
+      "color": {
+        "key": "Key color",
+        "glow": "Glow color",
+        "label": "Label color",
+        "mouse": "Mouse color",
+        "background": "Background color"
+      },
+      "glow_strength": "Glow strength",
+      "key_gap": "Key gap",
+      "corner_roundness": "Corner roundness",
+      "opacity": "Opacity",
+      "size": "Size",
+      "layout": {
+        "title": "Keyboard and mouse"
+      },
+      "keyboard_size": "Keyboard size",
+      "keyboard_visible": "Show keyboard",
+      "mouse_visible": "Show mouse",
+      "show_function_row": "Show function row",
+      "show_number_row": "Show number row",
+      "gaming_cluster": "Gaming cluster (WASD)",
+      "show_key_labels": "Show key labels",
+      "keyboard_x": "Keyboard horizontal position",
+      "keyboard_y": "Keyboard vertical position",
+      "keyboard_width": "Keyboard width",
+      "mouse_x": "Mouse horizontal position",
+      "mouse_y": "Mouse vertical position",
+      "mouse_width": "Mouse width",
+      "mapping": {
+        "title": "Paw split"
+      },
+      "split_line": "Split line",
+      "pin_wasd_left": "Keep WASD on the left paw",
+      "custom_picture": {
+        "title": "Custom pictures",
+        "hint": "Optional PNG pictures of your own keyboard or mouse. Key glow, labels and zones stay drawn on top.",
+        "keyboard": "Keyboard picture",
+        "mouse": "Mouse picture",
+        "choose": "Choose picture",
+        "remove": "Remove"
+      }
+    },
+    "theme": {
+      "classic": "Classic",
+      "dark": "Dark",
+      "light": "Light",
+      "neon": "Neon",
+      "retro": "Retro",
+      "minimal": "Minimal"
+    },
+    "shape": {
+      "square": "Square",
+      "rounded": "Rounded",
+      "pill": "Pill"
+    },
+    "size": {
+      "sixty": "60%",
+      "sixty_five": "65%",
+      "seventy_five": "75%",
+      "tkl": "TKL",
+      "full": "Full"
     }
   },
   "models": {
@@ -406,7 +488,11 @@
       "application_shutdown_failed": "BongoCat could not close completely",
       "kit_import_failed": "The kit could not be imported",
       "kit_unavailable": "Import a kit before testing keys",
-      "kit_source_picker_unavailable": "The file dialog could not be completed. Try again."
+      "kit_source_picker_unavailable": "The file dialog could not be completed. Try again.",
+      "kit_edit_failed": "The kit change could not be applied",
+      "kit_export_failed": "The kit could not be exported",
+      "kit_stream_failed": "The local stream output could not be started",
+      "kit_stream_copy_failed": "The URL could not be copied"
     }
   },
   "settings": {

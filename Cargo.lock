@@ -805,6 +805,7 @@ dependencies = [
  "bongocat-kit",
  "bongocat-kit-render",
  "bongocat-kit-session",
+ "bongocat-kit-stream",
  "bongocat-live2d",
  "bongocat-live2d-render",
  "bongocat-log",
@@ -933,6 +934,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "bongocat-kit-stream"
+version = "2.4.1"
+dependencies = [
+ "bongocat-kit-render",
+ "image",
+]
+
+[[package]]
 name = "bongocat-live2d"
 version = "2.4.1"
 dependencies = [
@@ -1012,6 +1021,7 @@ dependencies = [
  "bongocat-input",
  "bongocat-kit",
  "bongocat-kit-render",
+ "bongocat-kit-stream",
  "bongocat-model",
  "bongocat-platform",
  "bongocat-plugin-hud",

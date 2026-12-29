@@ -23,6 +23,7 @@ use bongocat_config::{
 use bongocat_input::{CursorProducer, GamepadAxisProducer, InputProducer};
 use bongocat_kit_render::PictureKitHandle;
 use bongocat_kit_session::KitSession;
+use bongocat_kit_stream::{KitStreamFrameSlot, KitStreamServer};
 use bongocat_model::{ModelId, ModelOrigin, PresetModelCatalog};
 use bongocat_model_store::{ModelStore, PresetCoverStore};
 use bongocat_render::RenderConsumer;
@@ -89,6 +90,13 @@ pub struct Application {
     /// here only after a successful import; the overlay holds a clone of this
     /// handle and reads it every tick.
     picture_kits: PictureKitHandle,
+    /// The shared frame slot between the overlay that draws the picture kit
+    /// and the local OBS browser-source output that serves it. It exists for
+    /// the whole run so the overlay and a later server always share one slot.
+    stream_frames: KitStreamFrameSlot,
+    /// The running local OBS browser-source output, or `None` while stopped.
+    /// Session-only: the server starts on request and stops with the app.
+    stream_server: Option<KitStreamServer>,
 }
 
 impl Application {
@@ -115,6 +123,11 @@ impl Application {
     /// The shared slot the overlay reads the active picture kit from.
     pub fn picture_kit_handle(&self) -> PictureKitHandle {
         self.picture_kits.clone()
+    }
+
+    /// The shared slot the overlay publishes picture kit frames into.
+    pub fn kit_stream_frames(&self) -> KitStreamFrameSlot {
+        self.stream_frames.clone()
     }
 
     pub fn take_render_consumer(&mut self) -> Result<RenderConsumer, ApplicationError> {

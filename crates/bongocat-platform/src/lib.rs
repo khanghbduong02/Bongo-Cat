@@ -148,6 +148,24 @@ pub fn pick_kit_archive(
     kit_source_picker::pick_kit_archive(on_complete)
 }
 
+/// Let the user choose a PNG picture for their own keyboard or mouse layer.
+pub fn pick_kit_picture(
+    on_complete: impl FnOnce(Result<KitSourcePickerOutcome, KitSourcePickerError>) + Send + 'static,
+) -> Result<(), KitSourcePickerError> {
+    kit_source_picker::pick_kit_picture(on_complete)
+}
+
+/// Let the user choose where to save the active picture kit as a `.bckit` file.
+///
+/// `default_name` is the file name the dialog opens with; the selected
+/// destination is checked by the application before anything is written.
+pub fn pick_kit_export_path(
+    default_name: String,
+    on_complete: impl FnOnce(Result<KitSourcePickerOutcome, KitSourcePickerError>) + Send + 'static,
+) -> Result<(), KitSourcePickerError> {
+    kit_source_picker::pick_kit_export_path(default_name, on_complete)
+}
+
 pub fn startup_item_state(
     environment: StartupItemEnvironment,
 ) -> Result<StartupItemState, StartupItemError> {

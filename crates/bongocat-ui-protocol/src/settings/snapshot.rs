@@ -86,6 +86,9 @@ pub struct SettingsSnapshot {
     /// The imported picture kit and its test-box preview. `None` until a kit is
     /// imported; kit state is session-only and does not move `config_revision`.
     pub kit: Option<SettingsKitSnapshot>,
+    /// The local OBS browser-source stream output. Session state, visible with
+    /// or without an active kit; the URL is present only while it is running.
+    pub kit_stream: SettingsKitStream,
 }
 
 /// One behavior of the active model, with the name the user gave it.

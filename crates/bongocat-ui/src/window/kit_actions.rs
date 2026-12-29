@@ -9,7 +9,7 @@
 
 use super::*;
 
-fn kit_source_picker_error(_error: KitSourcePickerError) -> SettingsError {
+pub(super) fn kit_source_picker_error(_error: KitSourcePickerError) -> SettingsError {
     SettingsError::new(SettingsErrorCode::KitSourcePickerUnavailable)
 }
 
@@ -22,9 +22,15 @@ fn snapshot_kit_inputs(snapshot: &SettingsSnapshot) -> BTreeSet<SettingsKitTestI
 }
 
 impl SettingsView {
-    /// Pull the page-local preview image and test-box state in line with the
-    /// snapshot, except for a pressed set that is already being sent.
-    pub(super) fn sync_kit_state(&mut self, snapshot: Option<&SettingsSnapshot>) {
+    /// Pull the page-local preview image, test-box state and editor controls in
+    /// line with the snapshot, except for a pressed set that is already being
+    /// sent.
+    pub(super) fn sync_kit_state(
+        &mut self,
+        snapshot: Option<&SettingsSnapshot>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let preview = snapshot
             .and_then(|snapshot| snapshot.kit.as_ref())
             .map(|kit| &kit.preview);
@@ -49,12 +55,17 @@ impl SettingsView {
         if !self.kit_preview_inflight && !self.kit_preview_dirty {
             self.sync_kit_test_inputs_from_snapshot();
         }
+        self.sync_kit_editor_controls(window, cx);
     }
 
-    /// Whether a kit is loaded and no kit command is already in flight.
-    fn kit_controls_ready(&self) -> bool {
+    /// Whether editor changes are accepted: a kit is loaded and no import,
+    /// clear, export or picture pick is in flight. An editor command that is
+    /// still out does not block another change; it is queued as the next patch.
+    pub(super) fn kit_controls_ready(&self) -> bool {
         !self.kit_import_pending
             && !self.kit_clear_pending
+            && !self.kit_export_pending
+            && !self.kit_picture_pending
             && self
                 .snapshot
                 .as_ref()
@@ -75,7 +86,11 @@ impl SettingsView {
     /// `reset_inputs` is true when the snapshot is authoritative for the test
     /// box (an import resets it to empty; a preview reply that no newer local
     /// click overtook carries the pressed set the worker accepted).
-    fn apply_kit_snapshot(&mut self, snapshot: SettingsSnapshot, reset_inputs: bool) -> bool {
+    pub(super) fn apply_kit_snapshot(
+        &mut self,
+        snapshot: SettingsSnapshot,
+        reset_inputs: bool,
+    ) -> bool {
         if !accepts_snapshot_revision(
             self.snapshot.as_ref().map(|current| current.revision),
             snapshot.revision,
@@ -104,7 +119,11 @@ impl SettingsView {
             Box<dyn FnOnce(Result<KitSourcePickerOutcome, KitSourcePickerError>) + Send>,
         ) -> Result<(), KitSourcePickerError>,
     ) {
-        if self.kit_import_pending || self.kit_clear_pending || self.snapshot.is_none() {
+        if self.kit_import_pending
+            || self.kit_clear_pending
+            || self.kit_picture_pending
+            || self.snapshot.is_none()
+        {
             return;
         }
         let (sender, receiver) = async_channel::bounded(1);
@@ -127,15 +146,112 @@ impl SettingsView {
                 Ok(KitSourcePickerOutcome::Selected(source)) => {
                     view.run_kit_import(source, cx);
                 }
-                Ok(KitSourcePickerOutcome::Cancelled) => {
-                    view.kit_import_pending = false;
-                    cx.notify();
-                }
+                Ok(KitSourcePickerOutcome::Cancelled) => view.cancel_kit_pick(None, cx),
                 Err(error) => {
-                    view.kit_import_pending = false;
-                    view.pending_notification = Some(kit_source_picker_error(error));
-                    cx.notify();
+                    view.cancel_kit_pick(Some(kit_source_picker_error(error)), cx);
                 }
+            });
+        })
+        .detach();
+    }
+
+    /// End a folder, archive or picture picker that was cancelled or failed
+    /// before a source was chosen: the import or picture slot is free again,
+    /// and an editor change that waited behind it is flushed instead of
+    /// staying queued.
+    pub(super) fn cancel_kit_pick(
+        &mut self,
+        notification: Option<SettingsError>,
+        cx: &mut Context<Self>,
+    ) {
+        self.kit_import_pending = false;
+        self.kit_picture_pending = false;
+        if let Some(error) = notification {
+            self.pending_notification = Some(error);
+        }
+        self.flush_kit_edit(cx);
+        cx.notify();
+    }
+
+    /// Let the user pick a PNG picture of their own keyboard or mouse.
+    ///
+    /// The picker runs like the import pickers; the chosen file goes to the
+    /// worker, which validates it and stores it inside the active kit. The
+    /// worker's snapshot reply turns the layer's custom-picture flag on or off.
+    pub(super) fn choose_kit_picture(
+        &mut self,
+        layer: SettingsKitPictureLayer,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.kit_controls_ready() {
+            return;
+        }
+        let (sender, receiver) = async_channel::bounded(1);
+        let picking = Box::new(move |result| {
+            let _ = sender.try_send(result);
+        });
+        if let Err(error) = pick_kit_picture(picking) {
+            self.pending_notification = Some(kit_source_picker_error(error));
+            cx.notify();
+            return;
+        }
+        self.kit_picture_pending = true;
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            let result = receiver
+                .recv()
+                .await
+                .unwrap_or(Err(KitSourcePickerError::BackendUnavailable));
+            let _ = this.update(cx, |view, cx| match result {
+                Ok(KitSourcePickerOutcome::Selected(source)) => {
+                    view.run_kit_input_picture(layer, Some(source), cx);
+                }
+                Ok(KitSourcePickerOutcome::Cancelled) => view.cancel_kit_pick(None, cx),
+                Err(error) => {
+                    view.cancel_kit_pick(Some(kit_source_picker_error(error)), cx);
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// Remove the custom picture of one input layer, returning it to the
+    /// product-drawn template alone.
+    pub(super) fn remove_kit_picture(
+        &mut self,
+        layer: SettingsKitPictureLayer,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.kit_controls_ready() {
+            return;
+        }
+        self.run_kit_input_picture(layer, None, cx);
+    }
+
+    /// Send one custom-picture change to the worker and apply its reply.
+    pub(super) fn run_kit_input_picture(
+        &mut self,
+        layer: SettingsKitPictureLayer,
+        source: Option<PathBuf>,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.kit_controls_ready() {
+            return;
+        }
+        self.kit_picture_pending = true;
+        cx.notify();
+        let client = self.client.clone();
+        cx.spawn(async move |this, cx| {
+            let result = client.set_kit_input_picture(layer, source).await;
+            let _ = this.update(cx, |view, cx| {
+                view.kit_picture_pending = false;
+                match result {
+                    Ok(snapshot) => {
+                        view.apply_kit_snapshot(snapshot, false);
+                    }
+                    Err(error) => view.pending_notification = Some(error),
+                }
+                cx.notify();
             });
         })
         .detach();
@@ -167,10 +283,15 @@ impl SettingsView {
     ) {
         match result {
             Ok(snapshot) => {
-                self.apply_kit_snapshot(snapshot, true);
+                if self.apply_kit_snapshot(snapshot, true) {
+                    self.reset_kit_editor_state();
+                }
             }
             Err(error) => self.pending_notification = Some(error),
         }
+        // A refused import keeps the old kit, so an editor change that waited
+        // while the import was out is sent now instead of being stranded.
+        self.flush_kit_edit(cx);
         cx.notify();
     }
 
@@ -180,9 +301,10 @@ impl SettingsView {
         if !self.kit_controls_ready() {
             return;
         }
-        // A preview change that was waiting for the in-flight preview reply is
-        // dropped with the kit instead of being sent after the clear.
+        // A preview or editor change that was waiting for its in-flight reply
+        // is dropped with the kit instead of being sent after the clear.
         self.kit_preview_dirty = false;
+        self.reset_kit_editor_state();
         self.kit_clear_pending = true;
         cx.notify();
         let client = self.client.clone();
@@ -211,6 +333,7 @@ impl SettingsView {
                 self.kit_preview_dirty = false;
                 if self.apply_kit_snapshot(snapshot, true) {
                     self.kit_preview_image = None;
+                    self.reset_kit_editor_state();
                 }
             }
             Err(error) => self.pending_notification = Some(error),
@@ -291,5 +414,59 @@ impl SettingsView {
             });
         })
         .detach();
+    }
+
+    /// Start or stop the local OBS browser-source stream output.
+    ///
+    /// The button asks for the opposite of the snapshot's current state and
+    /// waits for the reply: only one stream command is out at a time, and the
+    /// URL and toast follow the returned snapshot like an export does.
+    pub(super) fn toggle_kit_stream(&mut self, cx: &mut Context<Self>) {
+        if self.kit_stream_pending {
+            return;
+        }
+        let Some(current) = self
+            .snapshot
+            .as_ref()
+            .map(|snapshot| snapshot.kit_stream.enabled)
+        else {
+            return;
+        };
+        let requested = !current;
+        self.kit_stream_pending = true;
+        cx.notify();
+        let client = self.client.clone();
+        cx.spawn(async move |this, cx| {
+            let result = client.set_kit_stream_output(requested).await;
+            let _ = this.update(cx, |view, cx| {
+                view.kit_stream_pending = false;
+                match result {
+                    Ok(snapshot) => {
+                        view.apply_kit_snapshot(snapshot, false);
+                    }
+                    Err(error) => view.pending_notification = Some(error),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Put the running stream output URL on the clipboard.
+    pub(super) fn copy_kit_stream_url(&mut self, cx: &mut Context<Self>) {
+        let Some(url) = self
+            .snapshot
+            .as_ref()
+            .and_then(|snapshot| snapshot.kit_stream.url.clone())
+        else {
+            return;
+        };
+        if bongocat_platform::write_clipboard_text(&url).is_ok() {
+            self.kit_stream_copy_success_pending = true;
+        } else {
+            self.pending_notification =
+                Some(SettingsError::new(SettingsErrorCode::KitStreamCopyFailed));
+        }
+        cx.notify();
     }
 }

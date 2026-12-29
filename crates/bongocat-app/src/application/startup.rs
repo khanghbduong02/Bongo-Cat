@@ -25,6 +25,7 @@ use bongocat_config::{
 };
 use bongocat_kit_render::PictureKitHandle;
 use bongocat_kit_session::KitSession;
+use bongocat_kit_stream::KitStreamFrameSlot;
 use bongocat_log::LogSettings as RuntimeLogSettings;
 use bongocat_model::{ModelId, ModelPackageLimits, PresetModelCatalog};
 use bongocat_model_store::{ModelStore, PresetCoverStore};
@@ -348,6 +349,8 @@ impl Application {
             shortcut_capture_suspended: false,
             kit_session: KitSession::default(),
             picture_kits: PictureKitHandle::default(),
+            stream_frames: KitStreamFrameSlot::default(),
+            stream_server: None,
         };
         if previous_run.is_some() {
             application
@@ -358,6 +361,10 @@ impl Application {
             .application_log
             .record(ApplicationLogEvent::started());
         application.prune_missing_installed_metadata();
+        // Restore the saved active kit before the overlay and the settings
+        // worker start, so the first frame and the first snapshot already see
+        // it. A missing or invalid archive leaves the Live2D model in place.
+        application.restore_saved_kit();
         Ok(application)
     }
 }

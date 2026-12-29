@@ -99,7 +99,7 @@
     }
   },
   "kit": {
-    "description": "Importe uma pasta de kit de imagens ou um arquivo .bckit, confira as imagens de pose e teste teclas na caixa abaixo.",
+    "description": "Importe uma pasta de kit de imagens ou um arquivo .bckit, edite o estilo e o layout da entrada, confira as imagens de pose e teste teclas na caixa abaixo.",
     "clear": "Limpar kit",
     "active_hint": "Exibido na janela do modelo. Limpe o kit para voltar ao modelo Live2D.",
     "import": {
@@ -108,7 +108,7 @@
     },
     "empty": {
       "title": "Nenhum kit de imagens importado",
-      "body": "Escolha uma pasta com kit.json e as imagens de pose, ou um arquivo .bckit. O kit fica apenas nesta sessão e nada é gravado em disco."
+      "body": "Escolha uma pasta com kit.json e as imagens de pose, ou um arquivo .bckit. O kit é salvo e exibido novamente na próxima vez que você abrir o aplicativo."
     },
     "size_guide": "As imagens de pose precisam ter o mesmo tamanho de tela. Recomenda-se PNG com transparência de 1024 × 1024; o mínimo é 512 × 512.",
     "summary": {
@@ -149,6 +149,88 @@
       "wheel_up": "Roda para cima",
       "wheel_down": "Roda para baixo",
       "release_all": "Soltar tudo"
+    },
+    "export": {
+      "action": "Exportar .bckit",
+      "success": "Kit exportado"
+    },
+    "stream": {
+      "title": "Fonte de navegador do OBS",
+      "description": "Exibe o kit de imagens ativo em uma página local com fundo transparente para usar como fonte de navegador no OBS Studio. Modelos Live2D continuam usando a captura de janela.",
+      "start": "Iniciar saída local",
+      "stop": "Parar saída local",
+      "url_label": "URL da fonte de navegador",
+      "url_hint": "Adicione este endereço como fonte de navegador no OBS Studio. Mantenha esta saída em execução enquanto o OBS captura.",
+      "copy": "Copiar URL",
+      "copy_success": "URL da saída copiada"
+    },
+    "editor": {
+      "style": {
+        "title": "Estilo da entrada",
+        "theme": "Tema",
+        "key_shape": "Formato das teclas"
+      },
+      "color": {
+        "key": "Cor das teclas",
+        "glow": "Cor do brilho",
+        "label": "Cor dos rótulos",
+        "mouse": "Cor do mouse",
+        "background": "Cor do fundo"
+      },
+      "glow_strength": "Intensidade do brilho",
+      "key_gap": "Espaço entre teclas",
+      "corner_roundness": "Arredondamento dos cantos",
+      "opacity": "Opacidade",
+      "size": "Tamanho",
+      "layout": {
+        "title": "Teclado e mouse"
+      },
+      "keyboard_size": "Tamanho do teclado",
+      "keyboard_visible": "Mostrar teclado",
+      "mouse_visible": "Mostrar mouse",
+      "show_function_row": "Mostrar linha de funções",
+      "show_number_row": "Mostrar linha de números",
+      "gaming_cluster": "Bloco gamer (WASD)",
+      "show_key_labels": "Mostrar rótulos das teclas",
+      "keyboard_x": "Posição horizontal do teclado",
+      "keyboard_y": "Posição vertical do teclado",
+      "keyboard_width": "Largura do teclado",
+      "mouse_x": "Posição horizontal do mouse",
+      "mouse_y": "Posição vertical do mouse",
+      "mouse_width": "Largura do mouse",
+      "mapping": {
+        "title": "Divisão das patas"
+      },
+      "split_line": "Linha divisória",
+      "pin_wasd_left": "Manter WASD na pata esquerda",
+      "custom_picture": {
+        "title": "Imagens personalizadas",
+        "hint": "Imagens PNG opcionais do seu teclado ou mouse. O brilho das teclas, os rótulos e as zonas continuam desenhados por cima.",
+        "keyboard": "Imagem do teclado",
+        "mouse": "Imagem do mouse",
+        "choose": "Escolher imagem",
+        "remove": "Remover"
+      }
+    },
+    "theme": {
+      "classic": "Clássico",
+      "dark": "Escuro",
+      "light": "Claro",
+      "neon": "Neon",
+      "retro": "Retrô",
+      "minimal": "Minimalista"
+    },
+    "shape": {
+      "square": "Quadrada",
+      "rounded": "Arredondada",
+      "pill": "Pílula"
+    },
+    "size": {
+      "sixty": "60%",
+      "sixty_five": "65%",
+      "seventy_five": "75%",
+      "tkl": "TKL",
+      "full": "Completo"
     }
   },
   "models": {
@@ -406,7 +488,11 @@
       "application_shutdown_failed": "O BongoCat não pôde ser encerrado por completo",
       "kit_import_failed": "Não foi possível importar o kit",
       "kit_unavailable": "Importe um kit antes de testar teclas",
-      "kit_source_picker_unavailable": "Não foi possível concluir a caixa de diálogo. Tente novamente."
+      "kit_source_picker_unavailable": "Não foi possível concluir a caixa de diálogo. Tente novamente.",
+      "kit_edit_failed": "Não foi possível aplicar a alteração do kit",
+      "kit_export_failed": "Não foi possível exportar o kit",
+      "kit_stream_failed": "Não foi possível iniciar a saída local",
+      "kit_stream_copy_failed": "Não foi possível copiar a URL"
     }
   },
   "settings": {

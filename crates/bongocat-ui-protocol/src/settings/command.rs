@@ -301,10 +301,51 @@ pub enum SettingsCommand {
     },
     /// Clear the active kit and return the model window to the Live2D model.
     ///
-    /// Session state only, like the import: the command checks no configuration
-    /// revision and writes no file. Clearing when no kit is active changes
-    /// nothing.
+    /// The command checks no configuration revision. Clearing when no kit is
+    /// active changes nothing.
     ClearKit {
+        reply: SettingsReply<Result<SettingsSnapshot, SettingsError>>,
+    },
+    /// Apply one editor patch to the active kit.
+    ///
+    /// Like import, the command checks no configuration revision: the kit is
+    /// session state stored in the kit file, not part of `config.json`. A
+    /// refused patch keeps the active kit and answers `KitEditFailed`.
+    UpdateKit {
+        edit: SettingsKitEdit,
+        reply: SettingsReply<Result<SettingsSnapshot, SettingsError>>,
+    },
+    /// Attach, replace or remove a custom picture for the active kit's
+    /// keyboard or mouse input layer.
+    ///
+    /// `source` is a PNG file chosen by the window's open dialog; `None`
+    /// removes the layer's custom picture. The picture is stored inside the
+    /// active kit, persisted and included in exports. Like import and update,
+    /// the command checks no configuration revision, and a refused picture
+    /// keeps the active kit and answers `KitImportFailed` with the problem
+    /// family.
+    SetKitInputPicture {
+        layer: SettingsKitPictureLayer,
+        source: Option<PathBuf>,
+        reply: SettingsReply<Result<SettingsSnapshot, SettingsError>>,
+    },
+    /// Write the active kit to a chosen `.bckit` destination.
+    ///
+    /// The destination comes from the window's save dialog; the application
+    /// checks the path and writes the same deterministic archive that persists
+    /// the active kit. The snapshot is returned unchanged on success.
+    ExportKit {
+        destination: PathBuf,
+        reply: SettingsReply<Result<SettingsSnapshot, SettingsError>>,
+    },
+    /// Start or stop the local OBS browser-source stream output.
+    ///
+    /// Session state like the active kit: the output serves the picture the
+    /// model window draws on `127.0.0.1` and stops when the app exits. Enabling
+    /// an output that is already running, or disabling a stopped one, changes
+    /// nothing and leaves the snapshot revision in place.
+    SetKitStreamOutput {
+        enabled: bool,
         reply: SettingsReply<Result<SettingsSnapshot, SettingsError>>,
     },
     OpenConfigBackupLocation {

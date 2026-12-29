@@ -1,0 +1,15 @@
+[package]
+name = "bongocat-kit-stream"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+bongocat-kit-render.workspace = true
+image.workspace = true
+
+[lints]
+workspace = true

@@ -15,6 +15,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File};
 use std::io::{Cursor, Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, DateTime, System, ZipArchive, ZipWriter};
@@ -28,7 +29,7 @@ use crate::images::{
 use crate::layout::{KeyboardGeometry, MOUSE_TEMPLATE_ASPECT_RATIO};
 use crate::pose::{KitInput, Pose};
 use crate::reference::validate_reference;
-use crate::schema::{KitManifest, PoseRole, manifest_to_json, parse_manifest_json};
+use crate::schema::{InputConfig, KitManifest, PoseRole, manifest_to_json, parse_manifest_json};
 
 /// Name of the manifest entry at the root of a kit folder or archive.
 pub const KIT_ENTRY_FILE: &str = "kit.json";
@@ -56,11 +57,20 @@ impl Default for KitLimits {
     }
 }
 
+/// The input layer a user-supplied picture belongs to.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum InputPictureLayer {
+    Keyboard,
+    Mouse,
+}
+
 /// A validated kit: its manifest, its referenced pictures and their metadata.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Kit {
     manifest: KitManifest,
-    files: BTreeMap<String, Vec<u8>>,
+    /// Shared picture buffers so an edited copy of the kit (same pictures, new
+    /// input configuration) does not copy every file's bytes.
+    files: BTreeMap<String, Arc<[u8]>>,
     images: BTreeMap<String, ImageInfo>,
     warnings: Vec<KitWarning>,
 }
@@ -103,7 +113,7 @@ impl Kit {
         let references = manifest.referenced_files();
         let mut files = BTreeMap::new();
         let mut total = manifest_bytes.len() as u64;
-        files.insert(KIT_ENTRY_FILE.to_owned(), manifest_bytes);
+        files.insert(KIT_ENTRY_FILE.to_owned(), Arc::from(manifest_bytes));
         for reference in &references {
             let bytes = read_folder_file(&canonical_root, reference, limits.maximum_file_bytes)?;
             total = total.saturating_add(bytes.len() as u64);
@@ -114,7 +124,7 @@ impl Kit {
                     format!("kit files exceed {} bytes", limits.maximum_package_bytes),
                 ));
             }
-            files.insert(reference.clone(), bytes);
+            files.insert(reference.clone(), Arc::from(bytes));
         }
         Self::from_partial_files(manifest, files, limits)
     }
@@ -314,7 +324,7 @@ impl Kit {
         };
         let manifest = parse_manifest_json(&manifest_bytes, limits)?;
         let mut files = BTreeMap::new();
-        files.insert(KIT_ENTRY_FILE.to_owned(), manifest_bytes);
+        files.insert(KIT_ENTRY_FILE.to_owned(), Arc::from(manifest_bytes));
         for reference in manifest.referenced_files() {
             let Some(bytes) = entries.remove(&reference) else {
                 return Err(KitError::new(
@@ -323,7 +333,7 @@ impl Kit {
                     "the kit archive does not contain this referenced file",
                 ));
             };
-            files.insert(reference, bytes);
+            files.insert(reference, Arc::from(bytes));
         }
         Self::from_partial_files(manifest, files, limits)
     }
@@ -335,7 +345,7 @@ impl Kit {
     /// those bytes. The map becomes the kit's file store instead of being copied.
     fn from_partial_files(
         manifest: KitManifest,
-        files: BTreeMap<String, Vec<u8>>,
+        files: BTreeMap<String, Arc<[u8]>>,
         limits: &KitLimits,
     ) -> Result<Self, KitError> {
         let references = manifest.referenced_files();
@@ -420,23 +430,7 @@ impl Kit {
         // the canvas aspect ratio, so this can only be checked once the pose
         // pictures are known.
         let canvas_aspect = idle.width as f32 / idle.height as f32;
-        if manifest.input.keyboard.visible {
-            let geometry = KeyboardGeometry::from_layout(&manifest.input.keyboard);
-            let rect = manifest
-                .input
-                .keyboard
-                .placement
-                .rect(geometry.aspect_ratio, canvas_aspect);
-            validate_layer_rect(rect, "input.keyboard.placement")?;
-        }
-        if manifest.input.mouse.visible {
-            let rect = manifest
-                .input
-                .mouse
-                .placement
-                .rect(MOUSE_TEMPLATE_ASPECT_RATIO, canvas_aspect);
-            validate_layer_rect(rect, "input.mouse.placement")?;
-        }
+        validate_input_layers(&manifest, canvas_aspect)?;
         let pose_pictures: BTreeSet<&str> = manifest
             .pose_references()
             .map(|(_, reference)| reference)
@@ -474,7 +468,122 @@ impl Kit {
 
     /// The bytes of a stored file: `kit.json` or one referenced picture.
     pub fn file(&self, reference: &str) -> Option<&[u8]> {
-        self.files.get(reference).map(Vec::as_slice)
+        self.files.get(reference).map(Arc::as_ref)
+    }
+
+    /// Rebuild this validated kit with a new input configuration.
+    ///
+    /// The pose pictures and every stored file stay the same; only
+    /// `manifest.input` changes. The edited configuration runs the same checks
+    /// an import runs: field ranges, custom picture references and that every
+    /// visible layer stays inside the pose canvas. A refused edit returns the
+    /// diagnostic and leaves the original kit untouched.
+    pub fn with_input(&self, input: InputConfig) -> Result<Self, KitError> {
+        let mut manifest = self.manifest.clone();
+        manifest.input = input;
+        manifest.validate()?;
+        validate_input_layers(&manifest, self.canvas_aspect())?;
+        // The pose pictures did not change, so their decoded images and
+        // warnings are kept; only the stored kit.json is refreshed.
+        let mut files = self.files.clone();
+        files.insert(
+            KIT_ENTRY_FILE.to_owned(),
+            Arc::from(manifest_to_json(&manifest)?),
+        );
+        Ok(Self {
+            manifest,
+            files,
+            images: self.images.clone(),
+            warnings: self.warnings.clone(),
+        })
+    }
+
+    /// Rebuild this validated kit with a custom picture for one input layer.
+    ///
+    /// `picture` is the PNG of the user's own keyboard or mouse picture;
+    /// `None` removes the layer's custom picture so the product-drawn template
+    /// is used alone. The picture is stored inside the kit at a safe path under
+    /// `input/` and referenced from `input.keyboard.custom_picture` or
+    /// `input.mouse.custom_picture`. Attaching runs the same checks as an
+    /// import: readable PNG within the file, dimension and package limits, and
+    /// every visible layer inside the pose canvas. A replacement keeps the
+    /// existing reference path unless another picture also uses it; pose
+    /// pictures and every other stored file stay unchanged.
+    pub fn with_input_picture(
+        &self,
+        layer: InputPictureLayer,
+        picture: Option<&[u8]>,
+    ) -> Result<Self, KitError> {
+        let (current, other) = match layer {
+            InputPictureLayer::Keyboard => (
+                self.manifest.input.keyboard.custom_picture.clone(),
+                self.manifest.input.mouse.custom_picture.clone(),
+            ),
+            InputPictureLayer::Mouse => (
+                self.manifest.input.mouse.custom_picture.clone(),
+                self.manifest.input.keyboard.custom_picture.clone(),
+            ),
+        };
+        if picture.is_none() && current.is_none() {
+            // Nothing to remove: keep the kit byte-for-byte as it is.
+            return Ok(self.clone());
+        }
+        let mut manifest = self.manifest.clone();
+        let pose_references: BTreeSet<String> = manifest
+            .pose_references()
+            .map(|(_, reference)| reference.to_owned())
+            .collect();
+        let mut files = self.files.clone();
+        let next_reference = match picture {
+            Some(_) => {
+                let reusable = current
+                    .as_ref()
+                    .filter(|reference| {
+                        other.as_deref() != Some(reference.as_str())
+                            && !pose_references.contains(reference.as_str())
+                    })
+                    .cloned();
+                Some(reusable.unwrap_or_else(|| {
+                    let mut taken: BTreeSet<&str> =
+                        pose_references.iter().map(String::as_str).collect();
+                    if let Some(other) = other.as_deref() {
+                        taken.insert(other);
+                    }
+                    input_picture_reference(layer, &taken)
+                }))
+            }
+            None => None,
+        };
+        if let Some(old) = current.as_deref()
+            && Some(old) != next_reference.as_deref()
+            && other.as_deref() != Some(old)
+            && !pose_references.contains(old)
+        {
+            files.remove(old);
+        }
+        let slot = match layer {
+            InputPictureLayer::Keyboard => &mut manifest.input.keyboard.custom_picture,
+            InputPictureLayer::Mouse => &mut manifest.input.mouse.custom_picture,
+        };
+        *slot = next_reference.clone();
+        if let (Some(reference), Some(bytes)) = (next_reference, picture) {
+            files.insert(reference, Arc::from(bytes));
+        }
+        manifest.validate()?;
+        Self::rebuild_manifest(manifest, files)
+    }
+
+    /// Store `manifest` as `kit.json` and rebuild the kit from the stored
+    /// files, so the archive, images and warnings match the new manifest.
+    fn rebuild_manifest(
+        manifest: KitManifest,
+        mut files: BTreeMap<String, Arc<[u8]>>,
+    ) -> Result<Self, KitError> {
+        files.insert(
+            KIT_ENTRY_FILE.to_owned(),
+            Arc::from(manifest_to_json(&manifest)?),
+        );
+        Self::from_partial_files(manifest, files, &KitLimits::default())
     }
 
     pub fn file_count(&self) -> usize {
@@ -554,6 +663,25 @@ impl Kit {
         let cursor = writer.finish().map_err(archive_error)?;
         Ok(cursor.into_inner())
     }
+}
+
+/// The path a newly attached input picture is stored at inside the kit.
+///
+/// The conventional `input/keyboard.png` or `input/mouse.png` is used when it
+/// is free; a name suffix keeps the picture apart from another layer's or a
+/// pose picture's reference.
+fn input_picture_reference(layer: InputPictureLayer, taken: &BTreeSet<&str>) -> String {
+    let stem = match layer {
+        InputPictureLayer::Keyboard => "keyboard",
+        InputPictureLayer::Mouse => "mouse",
+    };
+    let mut candidate = format!("input/{stem}.png");
+    let mut suffix = 2_u32;
+    while taken.contains(candidate.as_str()) {
+        candidate = format!("input/{stem}-{suffix}.png");
+        suffix = suffix.saturating_add(1);
+    }
+    candidate
 }
 
 fn read_folder_file(root: &Path, reference: &str, max_bytes: u64) -> Result<Vec<u8>, KitError> {
@@ -650,6 +778,29 @@ fn read_folder_file(root: &Path, reference: &str, max_bytes: u64) -> Result<Vec<
         ));
     }
     Ok(bytes)
+}
+
+/// Every visible input layer must fit inside the pose canvas; hidden layers
+/// are ignored.
+fn validate_input_layers(manifest: &KitManifest, canvas_aspect: f32) -> Result<(), KitError> {
+    if manifest.input.keyboard.visible {
+        let geometry = KeyboardGeometry::from_layout(&manifest.input.keyboard);
+        let rect = manifest
+            .input
+            .keyboard
+            .placement
+            .rect(geometry.aspect_ratio, canvas_aspect);
+        validate_layer_rect(rect, "input.keyboard.placement")?;
+    }
+    if manifest.input.mouse.visible {
+        let rect = manifest
+            .input
+            .mouse
+            .placement
+            .rect(MOUSE_TEMPLATE_ASPECT_RATIO, canvas_aspect);
+        validate_layer_rect(rect, "input.mouse.placement")?;
+    }
+    Ok(())
 }
 
 /// Visible layers must stay inside the pose canvas; hidden layers are ignored.

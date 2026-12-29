@@ -99,7 +99,7 @@
     }
   },
   "kit": {
-    "description": "导入图片素材文件夹或 .bckit 压缩包，查看姿势图片，并在下方测试框中试按键。",
+    "description": "导入图片素材文件夹或 .bckit 压缩包，编辑输入样式与布局，查看姿势图片，并在下方测试框中试按键。",
     "clear": "清除素材",
     "active_hint": "已在模型窗口中显示。清除素材即可回到 Live2D 模型。",
     "import": {
@@ -108,7 +108,7 @@
     },
     "empty": {
       "title": "尚未导入图片素材",
-      "body": "选择含 kit.json 和姿势图片的素材文件夹，或一个 .bckit 压缩包。素材仅在本次会话中保留，不会写入磁盘。"
+      "body": "选择含 kit.json 和姿势图片的素材文件夹，或一个 .bckit 压缩包。素材会保存下来，下次启动应用时自动显示。"
     },
     "size_guide": "所有姿势图片必须使用同一画布尺寸。建议使用带透明通道的 1024 × 1024 PNG，最低为 512 × 512。",
     "summary": {
@@ -149,6 +149,88 @@
       "wheel_up": "滚轮向上",
       "wheel_down": "滚轮向下",
       "release_all": "全部松开"
+    },
+    "export": {
+      "action": "导出 .bckit",
+      "success": "素材已导出"
+    },
+    "stream": {
+      "title": "OBS 浏览器源",
+      "description": "在本机页面上以透明背景显示当前素材，用作 OBS Studio 浏览器源。Live2D 模型仍使用窗口捕获。",
+      "start": "启动本地输出",
+      "stop": "停止本地输出",
+      "url_label": "浏览器源地址",
+      "url_hint": "在 OBS Studio 中把此地址添加为浏览器源。OBS 捕获期间请保持输出运行。",
+      "copy": "复制地址",
+      "copy_success": "已复制输出地址"
+    },
+    "editor": {
+      "style": {
+        "title": "输入样式",
+        "theme": "主题",
+        "key_shape": "按键形状"
+      },
+      "color": {
+        "key": "按键颜色",
+        "glow": "发光颜色",
+        "label": "标签颜色",
+        "mouse": "鼠标颜色",
+        "background": "背景颜色"
+      },
+      "glow_strength": "发光强度",
+      "key_gap": "按键间距",
+      "corner_roundness": "圆角程度",
+      "opacity": "不透明度",
+      "size": "大小",
+      "layout": {
+        "title": "键盘与鼠标"
+      },
+      "keyboard_size": "键盘尺寸",
+      "keyboard_visible": "显示键盘",
+      "mouse_visible": "显示鼠标",
+      "show_function_row": "显示功能键行",
+      "show_number_row": "显示数字键行",
+      "gaming_cluster": "游戏键区（WASD）",
+      "show_key_labels": "显示按键标签",
+      "keyboard_x": "键盘水平位置",
+      "keyboard_y": "键盘垂直位置",
+      "keyboard_width": "键盘宽度",
+      "mouse_x": "鼠标水平位置",
+      "mouse_y": "鼠标垂直位置",
+      "mouse_width": "鼠标宽度",
+      "mapping": {
+        "title": "左右爪分区"
+      },
+      "split_line": "分界线",
+      "pin_wasd_left": "WASD 固定为左爪",
+      "custom_picture": {
+        "title": "自定义图片",
+        "hint": "可选：导入你自己的键盘或鼠标 PNG 图片。按键发光、标签和区域仍绘制在图片上方。",
+        "keyboard": "键盘图片",
+        "mouse": "鼠标图片",
+        "choose": "选择图片",
+        "remove": "移除"
+      }
+    },
+    "theme": {
+      "classic": "经典",
+      "dark": "深色",
+      "light": "浅色",
+      "neon": "霓虹",
+      "retro": "复古",
+      "minimal": "简约"
+    },
+    "shape": {
+      "square": "方形",
+      "rounded": "圆角",
+      "pill": "胶囊"
+    },
+    "size": {
+      "sixty": "60%",
+      "sixty_five": "65%",
+      "seventy_five": "75%",
+      "tkl": "TKL",
+      "full": "全尺寸"
     }
   },
   "models": {
@@ -406,7 +488,11 @@
       "application_shutdown_failed": "BongoCat 未能完全关闭",
       "kit_import_failed": "无法导入图片素材",
       "kit_unavailable": "请先导入素材再测试按键",
-      "kit_source_picker_unavailable": "无法完成文件选择。请重试。"
+      "kit_source_picker_unavailable": "无法完成文件选择。请重试。",
+      "kit_edit_failed": "无法应用素材更改",
+      "kit_export_failed": "无法导出素材",
+      "kit_stream_failed": "无法启动本地输出",
+      "kit_stream_copy_failed": "无法复制地址"
     }
   },
   "settings": {

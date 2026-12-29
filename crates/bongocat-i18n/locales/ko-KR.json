@@ -99,7 +99,7 @@
     }
   },
   "kit": {
-    "description": "픽처 키트 폴더나 .bckit 압축 파일을 가져와 포즈 그림을 확인하고 아래 테스트 상자에서 키를 시험해 보세요.",
+    "description": "픽처 키트 폴더나 .bckit 압축 파일을 가져와 입력 스타일과 배치를 편집하고, 포즈 그림을 확인하고 아래 테스트 상자에서 키를 시험해 보세요.",
     "clear": "키트 지우기",
     "active_hint": "모델 창에 표시됩니다. 키트를 지우면 Live2D 모델로 돌아갑니다.",
     "import": {
@@ -108,7 +108,7 @@
     },
     "empty": {
       "title": "가져온 픽처 키트 없음",
-      "body": "kit.json과 포즈 그림이 있는 키트 폴더 또는 .bckit 파일 하나를 선택하세요. 키트는 이번 세션에만 유지되며 디스크에 아무것도 쓰지 않습니다."
+      "body": "kit.json과 포즈 그림이 있는 키트 폴더 또는 .bckit 파일 하나를 선택하세요. 키트는 저장되며 다음에 앱을 시작할 때 다시 표시됩니다."
     },
     "size_guide": "모든 포즈 그림은 캔버스 크기가 같아야 합니다. 투명한 1024 × 1024 PNG를 권장하며 최소 512 × 512입니다.",
     "summary": {
@@ -149,6 +149,88 @@
       "wheel_up": "휠 위로",
       "wheel_down": "휠 아래로",
       "release_all": "모두 해제"
+    },
+    "export": {
+      "action": ".bckit 내보내기",
+      "success": "키트를 내보냈습니다"
+    },
+    "stream": {
+      "title": "OBS 브라우저 소스",
+      "description": "현재 그림 키트를 투명 배경의 로컬 페이지로 제공하여 OBS Studio 브라우저 소스로 사용합니다. Live2D 모델은 계속 창 캡처를 사용합니다.",
+      "start": "로컬 출력 시작",
+      "stop": "로컬 출력 중지",
+      "url_label": "브라우저 소스 주소",
+      "url_hint": "이 주소를 OBS Studio의 브라우저 소스로 추가하세요. OBS가 캡처하는 동안 이 출력을 계속 실행하세요.",
+      "copy": "주소 복사",
+      "copy_success": "출력 주소를 복사했습니다"
+    },
+    "editor": {
+      "style": {
+        "title": "입력 스타일",
+        "theme": "테마",
+        "key_shape": "키 모양"
+      },
+      "color": {
+        "key": "키 색상",
+        "glow": "발광 색상",
+        "label": "라벨 색상",
+        "mouse": "마우스 색상",
+        "background": "배경 색상"
+      },
+      "glow_strength": "발광 강도",
+      "key_gap": "키 간격",
+      "corner_roundness": "모서리 둥글기",
+      "opacity": "불투명도",
+      "size": "크기",
+      "layout": {
+        "title": "키보드와 마우스"
+      },
+      "keyboard_size": "키보드 크기",
+      "keyboard_visible": "키보드 표시",
+      "mouse_visible": "마우스 표시",
+      "show_function_row": "기능 키 행 표시",
+      "show_number_row": "숫자 행 표시",
+      "gaming_cluster": "게이밍 클러스터(WASD)",
+      "show_key_labels": "키 라벨 표시",
+      "keyboard_x": "키보드 가로 위치",
+      "keyboard_y": "키보드 세로 위치",
+      "keyboard_width": "키보드 너비",
+      "mouse_x": "마우스 가로 위치",
+      "mouse_y": "마우스 세로 위치",
+      "mouse_width": "마우스 너비",
+      "mapping": {
+        "title": "앞발 나누기"
+      },
+      "split_line": "분할선",
+      "pin_wasd_left": "WASD를 왼쪽 앞발에 고정",
+      "custom_picture": {
+        "title": "사용자 지정 이미지",
+        "hint": "내 키보드나 마우스의 PNG 이미지를 선택적으로 사용합니다. 키 발광, 라벨, 구역은 이미지 위에 그대로 표시됩니다.",
+        "keyboard": "키보드 이미지",
+        "mouse": "마우스 이미지",
+        "choose": "이미지 선택",
+        "remove": "제거"
+      }
+    },
+    "theme": {
+      "classic": "클래식",
+      "dark": "다크",
+      "light": "라이트",
+      "neon": "네온",
+      "retro": "레트로",
+      "minimal": "미니멀"
+    },
+    "shape": {
+      "square": "사각형",
+      "rounded": "둥근",
+      "pill": "캡슐"
+    },
+    "size": {
+      "sixty": "60%",
+      "sixty_five": "65%",
+      "seventy_five": "75%",
+      "tkl": "TKL",
+      "full": "풀배열"
     }
   },
   "models": {
@@ -406,7 +488,11 @@
       "application_shutdown_failed": "BongoCat을 완전히 종료할 수 없습니다",
       "kit_import_failed": "키트를 가져올 수 없습니다",
       "kit_unavailable": "키를 시험하기 전에 키트를 가져오세요",
-      "kit_source_picker_unavailable": "파일 대화 상자를 완료할 수 없습니다. 다시 시도하세요."
+      "kit_source_picker_unavailable": "파일 대화 상자를 완료할 수 없습니다. 다시 시도하세요.",
+      "kit_edit_failed": "키트 변경을 적용할 수 없습니다",
+      "kit_export_failed": "키트를 내보낼 수 없습니다",
+      "kit_stream_failed": "로컬 출력을 시작할 수 없습니다",
+      "kit_stream_copy_failed": "주소를 복사할 수 없습니다"
     }
   },
   "settings": {

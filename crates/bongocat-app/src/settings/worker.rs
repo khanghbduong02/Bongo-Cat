@@ -2,8 +2,8 @@
 //!
 //! The loop is deliberately a single match over `SettingsCommand`. Configuration
 //! arms check the revision the caller saw, apply exactly one change and answer
-//! with a fresh snapshot; the three session-only kit commands skip the revision
-//! check because they write no configuration. The ordering guarantees the
+//! with a fresh snapshot; the kit commands skip the revision check because the
+//! active kit lives in the kit archive, not in `config.json`. The ordering guarantees the
 //! settings window depends on stay visible in one place instead of being spread
 //! across handlers.
 
@@ -853,6 +853,65 @@ pub(super) fn run_service(
                     "kit_clear",
                     outcome,
                 );
+                let _ = reply.respond(result);
+            }
+            SettingsCommand::UpdateKit { edit, reply } => {
+                let outcome = application.update_kit(&edit);
+                let result = apply_kit_outcome(
+                    &mut application,
+                    &mut clock,
+                    startup_item.as_ref(),
+                    "kit_update",
+                    outcome,
+                );
+                let _ = reply.respond(result);
+            }
+            SettingsCommand::SetKitInputPicture {
+                layer,
+                source,
+                reply,
+            } => {
+                let outcome = application.set_kit_input_picture(layer, source.as_deref());
+                let result = apply_kit_outcome(
+                    &mut application,
+                    &mut clock,
+                    startup_item.as_ref(),
+                    "kit_input_picture",
+                    outcome,
+                );
+                let _ = reply.respond(result);
+            }
+            SettingsCommand::ExportKit { destination, reply } => {
+                let result = application
+                    .export_kit(&destination)
+                    .map(|()| snapshot(&application, &mut clock, false, startup_item.state()));
+                if result.is_err() {
+                    application.record_log_once(
+                        ApplicationLogEvent::new(ApplicationLogCode::SettingsCommandFailed)
+                            .with_context(ApplicationLogContext::Operation("kit_export"))
+                            .with_context(ApplicationLogContext::Reason("kit_export_failed")),
+                    );
+                }
+                let _ = reply.respond(result);
+            }
+            SettingsCommand::SetKitStreamOutput { enabled, reply } => {
+                // Session state like the kit: the command checks no
+                // configuration revision, and only a real start or stop moves
+                // the snapshot clock.
+                let result = match application.set_kit_stream_output(enabled) {
+                    Ok(changed) => {
+                        if changed {
+                            clock.mark_changed();
+                        }
+                        Ok(snapshot(
+                            &application,
+                            &mut clock,
+                            false,
+                            startup_item.state(),
+                        ))
+                    }
+                    Err(error) => Err(error),
+                };
                 let _ = reply.respond(result);
             }
             SettingsCommand::OpenConfigBackupLocation { reply } => {

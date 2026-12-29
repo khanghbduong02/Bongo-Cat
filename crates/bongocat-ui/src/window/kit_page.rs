@@ -1,11 +1,14 @@
-//! The picture kit page: import a validated kit, clear it, and test its poses.
+//! The picture kit page: import a validated kit, edit its input style and
+//! layout, export it, clear it, and test its poses.
 //!
-//! The page never reads a kit from disk. It asks the settings worker to import
-//! a folder or `.bckit` archive or to clear the active kit, and draws only what
-//! the snapshot carries: kit summary, non-blocking art warnings, the pose that
-//! matches the test box and that pose's PNG bytes, decoded once per preview
-//! revision. The page's picker, clear and test-box state machine lives in
-//! `kit_actions.rs`.
+//! The page never reads or writes a kit itself. It asks the settings worker to
+//! import a folder or `.bckit` archive, apply one editor patch, export the kit
+//! or clear the active kit, and draws only what the snapshot carries: kit
+//! summary, non-blocking art warnings, the pose that matches the test box and
+//! that pose's PNG bytes, decoded once per preview revision, and the editor
+//! controls. The page's picker, clear, export, editor and test-box state
+//! machines live in `kit_actions.rs`, `kit_editor.rs` and this file's
+//! `loaded_sections` layout.
 
 use super::*;
 use gpui_kit::AnyElement;
@@ -13,7 +16,7 @@ use gpui_kit::base::TestSupportExt as _;
 
 pub(super) fn content(
     view: &mut SettingsView,
-    _window: &mut Window,
+    window: &mut Window,
     cx: &mut Context<SettingsView>,
     snapshot: Option<&SettingsSnapshot>,
     tokens: Tokens,
@@ -22,8 +25,12 @@ pub(super) fn content(
         snapshot.resolved_language
     });
     let locale = language.catalog_locale();
-    view.sync_kit_state(snapshot);
-    let busy = view.kit_import_pending || view.kit_clear_pending;
+    view.sync_kit_state(snapshot, window, cx);
+    let busy = view.kit_import_pending
+        || view.kit_clear_pending
+        || view.kit_export_pending
+        || view.kit_picture_pending;
+    let edit_unsettled = view.kit_edit_pending.is_some() || view.kit_edit_inflight;
     let has_kit = snapshot
         .and_then(|snapshot| snapshot.kit.as_ref())
         .is_some();
@@ -42,6 +49,14 @@ pub(super) fn content(
         .disabled(busy)
         .on_click(move |_, _, cx| {
             archive_view.update(cx, |view, cx| view.choose_kit_archive(cx));
+        });
+    let export_view = cx.entity();
+    let export_kit = Button::new("kit-export")
+        .label(bongocat_i18n::text(locale, "kit.export.action"))
+        .with_variant(ButtonVariant::Default)
+        .disabled(busy || edit_unsettled)
+        .on_click(move |_, _, cx| {
+            export_view.update(cx, |view, cx| view.export_kit(cx));
         });
     let clear_view = cx.entity();
     let clear_kit = Button::new("kit-clear")
@@ -71,13 +86,22 @@ pub(super) fn content(
                 .gap_2()
                 .child(import_folder)
                 .child(import_archive)
+                .when(has_kit, |el| el.child(export_kit))
                 .when(has_kit, |el| el.child(clear_kit)),
         );
+    let editor = view.kit_edit_state();
+    let stream_state = snapshot.map(|snapshot| &snapshot.kit_stream);
+    let stream_pending = view.kit_stream_pending;
+    let handle = cx.entity();
     let body = match snapshot.and_then(|snapshot| snapshot.kit.as_ref()) {
         Some(kit) => loaded_sections(
             kit,
             &view.kit_test_inputs,
             view.kit_preview_image.as_ref(),
+            editor.as_ref(),
+            &handle,
+            &view.kit_sliders,
+            &view.kit_colors,
             busy,
             locale,
             cx,
@@ -85,6 +109,14 @@ pub(super) fn content(
         ),
         None => empty_state(locale, tokens),
     };
+    let stream = stream_section(
+        &handle,
+        stream_state.is_some_and(|stream| stream.enabled),
+        stream_state.and_then(|stream| stream.url.as_deref()),
+        stream_pending,
+        locale,
+        tokens,
+    );
     div()
         .id("kit-content")
         .min_w_0()
@@ -107,6 +139,7 @@ pub(super) fn content(
                         .gap_4()
                         .pb_4()
                         .child(header)
+                        .child(stream)
                         .child(body),
                 ),
         )
@@ -144,7 +177,7 @@ fn empty_state(locale: &'static str, tokens: Tokens) -> AnyElement {
         .into_any_element()
 }
 
-fn section(tokens: Tokens) -> Div {
+pub(super) fn section(tokens: Tokens) -> Div {
     div()
         .flex()
         .flex_col()
@@ -156,10 +189,111 @@ fn section(tokens: Tokens) -> Div {
         .bg(tokens.canvas)
 }
 
+/// The local OBS browser-source section: start or stop the localhost output
+/// and, while it runs, show and copy the URL OBS should load.
+fn stream_section(
+    handle: &Entity<SettingsView>,
+    running: bool,
+    url: Option<&str>,
+    pending: bool,
+    locale: &'static str,
+    tokens: Tokens,
+) -> AnyElement {
+    let toggle_handle = handle.clone();
+    let toggle_label = if running {
+        bongocat_i18n::text(locale, "kit.stream.stop")
+    } else {
+        bongocat_i18n::text(locale, "kit.stream.start")
+    };
+    let toggle = if running {
+        Button::new("kit-stream-toggle")
+            .label(toggle_label)
+            .with_variant(ButtonVariant::Default)
+    } else {
+        Button::new("kit-stream-toggle")
+            .label(toggle_label)
+            .primary()
+    }
+    .disabled(pending)
+    .on_click(move |_, _, cx| {
+        toggle_handle.update(cx, |view, cx| view.toggle_kit_stream(cx));
+    });
+    let mut section = section(tokens)
+        .id("kit-stream-section")
+        .test_support()
+        .child(
+            div()
+                .font_semibold()
+                .child(bongocat_i18n::text(locale, "kit.stream.title")),
+        )
+        .child(
+            div()
+                .text_sm()
+                .text_color(tokens.muted)
+                .child(bongocat_i18n::text(locale, "kit.stream.description")),
+        )
+        .child(div().flex().items_center().gap_2().child(toggle));
+    if let Some(url) = url {
+        let copy_handle = handle.clone();
+        let copy = Button::new("kit-stream-copy")
+            .label(bongocat_i18n::text(locale, "kit.stream.copy"))
+            .with_variant(ButtonVariant::Default)
+            .on_click(move |_, _, cx| {
+                copy_handle.update(cx, |view, cx| view.copy_kit_stream_url(cx));
+            });
+        section = section
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .child(
+                        div()
+                            .text_sm()
+                            .text_color(tokens.muted)
+                            .child(bongocat_i18n::text(locale, "kit.stream.url_label")),
+                    )
+                    .child(
+                        div()
+                            .id("kit-stream-url")
+                            .test_support()
+                            .flex()
+                            .flex_wrap()
+                            .items_center()
+                            .gap_2()
+                            .child(
+                                div()
+                                    .px_2()
+                                    .py_1()
+                                    .rounded_md()
+                                    .border_1()
+                                    .border_color(tokens.border)
+                                    .bg(tokens.overlay)
+                                    .text_sm()
+                                    .child(url.to_owned()),
+                            )
+                            .child(copy),
+                    ),
+            )
+            .child(
+                div()
+                    .text_sm()
+                    .text_color(tokens.muted)
+                    .child(bongocat_i18n::text(locale, "kit.stream.url_hint")),
+            );
+    }
+    section.into_any_element()
+}
+
+#[allow(clippy::too_many_arguments)]
 fn loaded_sections(
     kit: &SettingsKitSnapshot,
     pressed: &BTreeSet<SettingsKitTestInput>,
     image: Option<&(u64, Arc<gpui_kit::Image>)>,
+    editor: Option<&SettingsKitEditor>,
+    handle: &Entity<SettingsView>,
+    sliders: &BTreeMap<KitSliderKind, Entity<gpui_kit::component::slider::SliderState>>,
+    colors: &BTreeMap<KitColorKind, Entity<gpui_kit::component::color_picker::ColorPickerState>>,
     busy: bool,
     locale: &'static str,
     cx: &mut Context<SettingsView>,
@@ -318,6 +452,14 @@ fn loaded_sections(
         None => preview_section.child(frame),
     };
     column = column.child(preview_section);
+
+    if let Some(editor) = editor {
+        for section in
+            kit_editor::editor_sections(handle, sliders, colors, editor, busy, locale, tokens)
+        {
+            column = column.child(section);
+        }
+    }
 
     let mut controls = Vec::new();
     for (index, input) in SettingsKitTestInput::ALL.into_iter().enumerate() {

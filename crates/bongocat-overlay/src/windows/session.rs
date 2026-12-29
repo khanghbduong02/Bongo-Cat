@@ -250,6 +250,10 @@ pub(crate) struct ProductOverlaySession {
     /// cache that turns it into the bitmap drawn in place of the live model.
     pub(crate) picture_kits: PictureKitHandle,
     pub(crate) picture_renderer: PictureRenderer,
+    /// The shared slot the local OBS browser source reads picture frames from.
+    /// The session publishes every new frame and `None` when no picture is
+    /// active.
+    pub(crate) stream_frames: KitStreamFrameSlot,
     /// The pose canvas the window aspect was last matched to for a picture, or
     /// `None` while the window follows the model canvas.
     pub(crate) applied_picture_canvas: Option<(u32, u32)>,
@@ -288,6 +292,7 @@ impl ProductOverlaySession {
         options: OverlaySessionOptions,
         interaction_sinks: OverlayInteractionSinks,
         picture_kits: PictureKitHandle,
+        stream_frames: KitStreamFrameSlot,
     ) -> Result<Self, OverlayError> {
         let OverlayInteractionSinks {
             context_menu_sender,
@@ -368,6 +373,7 @@ impl ProductOverlaySession {
             hud_layer: OverlayPluginLayer::default(),
             picture_kits,
             picture_renderer: PictureRenderer::new(),
+            stream_frames,
             applied_picture_canvas: None,
             hover: PointerHoverHide::default(),
             idle: IdleHide::default(),
@@ -870,6 +876,9 @@ impl ProductOverlaySession {
                     .set_picture(self.picture_renderer.bitmap().map(|bitmap| bitmap.as_ref()))
             }
             .map_err(windows_error("upload picture kit layer"))?;
+            // The local stream output serves the same frame the window draws.
+            self.stream_frames
+                .publish(self.picture_renderer.bitmap().cloned());
         }
         let canvas = self.picture_renderer.canvas_size();
         if canvas != self.applied_picture_canvas {

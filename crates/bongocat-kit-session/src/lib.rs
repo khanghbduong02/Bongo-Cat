@@ -8,20 +8,26 @@
 //! picture cache, the projection onto the settings protocol and the outcome of
 //! the three kit settings commands.
 //!
-//! Kit state is session-only: nothing is written to disk, and configuration
-//! revisions do not move. A failed import leaves the previously imported kit in
-//! place, so a bad file never takes away art the user can still preview.
+//! Kit state is memory state here: this crate never writes to disk, and
+//! configuration revisions do not move. The application persists the active
+//! kit archive and restores it at startup. A failed import or edit leaves the
+//! previously active kit in place, so a bad file never takes away art the user
+//! can still preview.
 
 use bongocat_input::MouseButton;
 use bongocat_kit::{
-    KeyCode, KeyboardSize, Kit, KitDiagnostic, KitInput, KitWarning, Pose, WheelDirection,
+    InputConfig, InputPictureLayer, InputStyle, KeyCode, KeyShape, KeyboardSize, Kit,
+    KitDiagnostic, KitInput, KitLimits, KitWarning, Placement, Pose, Rgba, WheelDirection,
 };
 use bongocat_ui_protocol::{
-    SettingsError, SettingsErrorCode, SettingsKitFailure, SettingsKitInfo, SettingsKitKeyboardSize,
-    SettingsKitPose, SettingsKitPreview, SettingsKitSnapshot, SettingsKitTestInput,
-    SettingsKitWarning,
+    SettingsError, SettingsErrorCode, SettingsKitEdit, SettingsKitEditor, SettingsKitFailure,
+    SettingsKitInfo, SettingsKitKeyShape, SettingsKitKeyboard, SettingsKitKeyboardSize,
+    SettingsKitMouse, SettingsKitPictureLayer, SettingsKitPlacement, SettingsKitPose,
+    SettingsKitPreview, SettingsKitSnapshot, SettingsKitStyle, SettingsKitTestInput,
+    SettingsKitTheme, SettingsKitWarning,
 };
 use std::collections::BTreeSet;
+use std::io::Read as _;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -150,6 +156,93 @@ impl KitSession {
         KitCommandOutcome::Applied { changed: true }
     }
 
+    /// Apply one editor patch to the active kit's input configuration.
+    ///
+    /// The pose pictures and stored files stay as they are; the patched
+    /// configuration runs the same validation as an import, including that
+    /// visible layers stay inside the pose canvas. A refused patch keeps the
+    /// active kit, revision and pose, and reports `KitEditFailed` with the
+    /// diagnostic code as the log reason. A patch that changes nothing reports
+    /// `changed: false`.
+    pub fn update_input(&mut self, edit: &SettingsKitEdit) -> KitCommandOutcome {
+        let Some(active) = self.active.as_mut() else {
+            return KitCommandOutcome::Refused {
+                error: SettingsError::new(SettingsErrorCode::KitUnavailable),
+                log_reason: "kit_not_loaded",
+            };
+        };
+        let next_input = edited_input(active.kit.manifest().input.clone(), edit);
+        if next_input == active.kit.manifest().input {
+            return KitCommandOutcome::Applied { changed: false };
+        }
+        let kit = match active.kit.with_input(next_input) {
+            Ok(kit) => Arc::new(kit),
+            Err(error) => {
+                return KitCommandOutcome::Refused {
+                    error: SettingsError::new(SettingsErrorCode::KitEditFailed),
+                    log_reason: error.code.as_str(),
+                };
+            }
+        };
+        let pose = kit.resolve_pose(&active.pressed);
+        let pose_changed = pose != active.pose;
+        active.kit = kit;
+        if pose_changed {
+            active.pose_image = pose_image(&active.kit, pose);
+            active.pose = pose;
+            self.revision = self.revision.saturating_add(1);
+        }
+        KitCommandOutcome::Applied { changed: true }
+    }
+
+    /// Attach, replace or remove a custom picture for the active kit's
+    /// keyboard or mouse input layer.
+    ///
+    /// `source` names a PNG file chosen by the window; `None` removes the
+    /// layer's custom picture. The file is read with the import's size bound,
+    /// then the picture runs the import validation and is stored inside the
+    /// kit. The test-box pressed set and pose stay as they are. A refused
+    /// picture keeps the active kit and revision and answers `KitImportFailed`
+    /// with the diagnostic family; a picture identical to the one already
+    /// stored reports `changed: false`.
+    pub fn set_input_picture(
+        &mut self,
+        layer: SettingsKitPictureLayer,
+        source: Option<&Path>,
+    ) -> KitCommandOutcome {
+        let Some(active) = self.active.as_mut() else {
+            return KitCommandOutcome::Refused {
+                error: SettingsError::new(SettingsErrorCode::KitUnavailable),
+                log_reason: "kit_not_loaded",
+            };
+        };
+        let layer = match layer {
+            SettingsKitPictureLayer::Keyboard => InputPictureLayer::Keyboard,
+            SettingsKitPictureLayer::Mouse => InputPictureLayer::Mouse,
+        };
+        let picture = match source {
+            Some(path) => match read_picture_source(path) {
+                Ok(bytes) => Some(bytes),
+                Err(diagnostic) => return refusal(diagnostic),
+            },
+            None => None,
+        };
+        let kit = match active.kit.with_input_picture(layer, picture.as_deref()) {
+            Ok(kit) => Arc::new(kit),
+            Err(error) => {
+                return KitCommandOutcome::Refused {
+                    error: SettingsError::kit(kit_failure(error.code)),
+                    log_reason: error.code.as_str(),
+                };
+            }
+        };
+        if kit.as_ref() == &*active.kit {
+            return KitCommandOutcome::Applied { changed: false };
+        }
+        active.kit = kit;
+        KitCommandOutcome::Applied { changed: true }
+    }
+
     /// The active validated kit, shared so the overlay can draw it without
     /// cloning the kit's files.
     pub fn active_kit(&self) -> Option<Arc<Kit>> {
@@ -163,8 +256,34 @@ impl KitSession {
         Some(SettingsKitSnapshot {
             info: settings_kit_info(active),
             preview: settings_kit_preview(active, self.revision),
+            editor: settings_kit_editor(&active.kit.manifest().input),
         })
     }
+}
+
+/// Read a chosen picture with the same bound an imported kit file has.
+///
+/// The file is opened and read up to one byte past the limit, so a huge or
+/// special file cannot make the app allocate without bound; a folder or a
+/// missing file is refused before reading.
+fn read_picture_source(path: &Path) -> Result<Vec<u8>, KitDiagnostic> {
+    let limit = KitLimits::default().maximum_file_bytes;
+    let metadata = std::fs::metadata(path).map_err(|_| KitDiagnostic::KitIoError)?;
+    if !metadata.is_file() {
+        return Err(KitDiagnostic::KitReferenceNotFile);
+    }
+    if metadata.len() > limit {
+        return Err(KitDiagnostic::KitFileTooLarge);
+    }
+    let file = std::fs::File::open(path).map_err(|_| KitDiagnostic::KitIoError)?;
+    let mut bytes = Vec::new();
+    file.take(limit.saturating_add(1))
+        .read_to_end(&mut bytes)
+        .map_err(|_| KitDiagnostic::KitIoError)?;
+    if bytes.len() as u64 > limit {
+        return Err(KitDiagnostic::KitFileTooLarge);
+    }
+    Ok(bytes)
 }
 
 /// The kit input one test-box control stands for.
@@ -183,6 +302,204 @@ fn kit_input(input: SettingsKitTestInput) -> KitInput {
         SettingsKitTestInput::MouseRight => KitInput::Mouse(MouseButton::Right),
         SettingsKitTestInput::WheelUp => KitInput::Wheel(WheelDirection::Up),
         SettingsKitTestInput::WheelDown => KitInput::Wheel(WheelDirection::Down),
+    }
+}
+
+/// Apply one editor patch onto the kit's current input configuration.
+///
+/// A theme change resets the style to that theme's preset before the rest of
+/// the patch is applied, because the window sends the old style fields it can
+/// still see and needs the reply to learn the preset colors. The custom
+/// keyboard and mouse pictures and the per-key mapping overrides are not part
+/// of the patch and stay as the kit has them.
+fn edited_input(mut current: InputConfig, edit: &SettingsKitEdit) -> InputConfig {
+    if let Some(theme) = edit.style.theme {
+        let theme = kit_theme(theme);
+        if theme != current.style.theme {
+            current.style = InputStyle::from_theme(theme);
+        }
+    }
+    let style = &mut current.style;
+    if let Some(color) = edit.style.key_color {
+        style.key_color = rgba(color);
+    }
+    if let Some(color) = edit.style.glow_color {
+        style.glow_color = rgba(color);
+    }
+    if let Some(color) = edit.style.label_color {
+        style.label_color = rgba(color);
+    }
+    if let Some(color) = edit.style.mouse_color {
+        style.mouse_color = rgba(color);
+    }
+    if let Some(color) = edit.style.background_color {
+        style.background_color = rgba(color);
+    }
+    if let Some(shape) = edit.style.key_shape {
+        style.key_shape = kit_key_shape(shape);
+    }
+    if let Some(value) = edit.style.glow_strength {
+        style.glow_strength = value;
+    }
+    if let Some(value) = edit.style.key_gap_percent {
+        style.key_gap_percent = value;
+    }
+    if let Some(value) = edit.style.corner_roundness_percent {
+        style.corner_roundness_percent = value;
+    }
+    if let Some(value) = edit.style.opacity_percent {
+        style.opacity_percent = value;
+    }
+    if let Some(value) = edit.style.size_percent {
+        style.size_percent = value;
+    }
+
+    let keyboard = &mut current.keyboard;
+    if let Some(visible) = edit.keyboard.visible {
+        keyboard.visible = visible;
+    }
+    if let Some(size) = edit.keyboard.size {
+        keyboard.size = kit_keyboard_size(size);
+    }
+    if let Some(value) = edit.keyboard.show_function_row {
+        keyboard.show_function_row = value;
+    }
+    if let Some(value) = edit.keyboard.show_number_row {
+        keyboard.show_number_row = value;
+    }
+    if let Some(value) = edit.keyboard.gaming_cluster {
+        keyboard.gaming_cluster = value;
+    }
+    if let Some(placement) = edit.keyboard.placement {
+        keyboard.placement = kit_placement(placement);
+    }
+
+    let mouse = &mut current.mouse;
+    if let Some(visible) = edit.mouse.visible {
+        mouse.visible = visible;
+    }
+    if let Some(placement) = edit.mouse.placement {
+        mouse.placement = kit_placement(placement);
+    }
+
+    if let Some(split) = edit.split_x_percent {
+        current.mapping.split_x_percent = split;
+    }
+    if let Some(pin) = edit.pin_wasd_left {
+        current.mapping.pin_wasd_left = pin;
+    }
+    if let Some(show) = edit.show_key_labels {
+        current.show_key_labels = show;
+    }
+    current
+}
+
+const fn rgba(color: [u8; 4]) -> Rgba {
+    Rgba::with_alpha(color[0], color[1], color[2], color[3])
+}
+
+const fn rgba_array(color: Rgba) -> [u8; 4] {
+    [color.r, color.g, color.b, color.a]
+}
+
+const fn kit_theme(theme: SettingsKitTheme) -> bongocat_kit::InputTheme {
+    match theme {
+        SettingsKitTheme::Classic => bongocat_kit::InputTheme::Classic,
+        SettingsKitTheme::Dark => bongocat_kit::InputTheme::Dark,
+        SettingsKitTheme::Light => bongocat_kit::InputTheme::Light,
+        SettingsKitTheme::Neon => bongocat_kit::InputTheme::Neon,
+        SettingsKitTheme::Retro => bongocat_kit::InputTheme::Retro,
+        SettingsKitTheme::Minimal => bongocat_kit::InputTheme::Minimal,
+    }
+}
+
+const fn settings_theme(theme: bongocat_kit::InputTheme) -> SettingsKitTheme {
+    match theme {
+        bongocat_kit::InputTheme::Classic => SettingsKitTheme::Classic,
+        bongocat_kit::InputTheme::Dark => SettingsKitTheme::Dark,
+        bongocat_kit::InputTheme::Light => SettingsKitTheme::Light,
+        bongocat_kit::InputTheme::Neon => SettingsKitTheme::Neon,
+        bongocat_kit::InputTheme::Retro => SettingsKitTheme::Retro,
+        bongocat_kit::InputTheme::Minimal => SettingsKitTheme::Minimal,
+    }
+}
+
+const fn kit_key_shape(shape: SettingsKitKeyShape) -> KeyShape {
+    match shape {
+        SettingsKitKeyShape::Square => KeyShape::Square,
+        SettingsKitKeyShape::Rounded => KeyShape::Rounded,
+        SettingsKitKeyShape::Pill => KeyShape::Pill,
+    }
+}
+
+const fn settings_key_shape(shape: KeyShape) -> SettingsKitKeyShape {
+    match shape {
+        KeyShape::Square => SettingsKitKeyShape::Square,
+        KeyShape::Rounded => SettingsKitKeyShape::Rounded,
+        KeyShape::Pill => SettingsKitKeyShape::Pill,
+    }
+}
+
+const fn kit_keyboard_size(size: SettingsKitKeyboardSize) -> KeyboardSize {
+    match size {
+        SettingsKitKeyboardSize::Sixty => KeyboardSize::Sixty,
+        SettingsKitKeyboardSize::SixtyFive => KeyboardSize::SixtyFive,
+        SettingsKitKeyboardSize::SeventyFive => KeyboardSize::SeventyFive,
+        SettingsKitKeyboardSize::Tenkeyless => KeyboardSize::Tenkeyless,
+        SettingsKitKeyboardSize::Full => KeyboardSize::Full,
+    }
+}
+
+const fn kit_placement(placement: SettingsKitPlacement) -> Placement {
+    Placement::new(
+        placement.x_percent,
+        placement.y_percent,
+        placement.width_percent,
+    )
+}
+
+const fn settings_placement(placement: &Placement) -> SettingsKitPlacement {
+    SettingsKitPlacement {
+        x_percent: placement.x_percent,
+        y_percent: placement.y_percent,
+        width_percent: placement.width_percent,
+    }
+}
+
+fn settings_kit_editor(input: &InputConfig) -> SettingsKitEditor {
+    let style = &input.style;
+    SettingsKitEditor {
+        style: SettingsKitStyle {
+            theme: settings_theme(style.theme),
+            key_color: rgba_array(style.key_color),
+            glow_color: rgba_array(style.glow_color),
+            label_color: rgba_array(style.label_color),
+            mouse_color: rgba_array(style.mouse_color),
+            background_color: rgba_array(style.background_color),
+            key_shape: settings_key_shape(style.key_shape),
+            glow_strength: style.glow_strength,
+            key_gap_percent: style.key_gap_percent,
+            corner_roundness_percent: style.corner_roundness_percent,
+            opacity_percent: style.opacity_percent,
+            size_percent: style.size_percent,
+        },
+        keyboard: SettingsKitKeyboard {
+            visible: input.keyboard.visible,
+            size: settings_keyboard_size(input.keyboard.size),
+            show_function_row: input.keyboard.show_function_row,
+            show_number_row: input.keyboard.show_number_row,
+            gaming_cluster: input.keyboard.gaming_cluster,
+            placement: settings_placement(&input.keyboard.placement),
+        },
+        mouse: SettingsKitMouse {
+            visible: input.mouse.visible,
+            placement: settings_placement(&input.mouse.placement),
+        },
+        keyboard_custom_picture: input.keyboard.custom_picture.is_some(),
+        mouse_custom_picture: input.mouse.custom_picture.is_some(),
+        show_key_labels: input.show_key_labels,
+        split_x_percent: input.mapping.split_x_percent,
+        pin_wasd_left: input.mapping.pin_wasd_left,
     }
 }
 

@@ -607,6 +607,47 @@ impl SettingsClient {
             .await
     }
 
+    /// Apply one editor patch to the active kit.
+    pub async fn update_kit(
+        &self,
+        edit: SettingsKitEdit,
+    ) -> Result<SettingsSnapshot, SettingsError> {
+        self.request(|reply| SettingsCommand::UpdateKit { edit, reply })
+            .await
+    }
+
+    /// Attach, replace or remove one input layer's custom picture.
+    pub async fn set_kit_input_picture(
+        &self,
+        layer: SettingsKitPictureLayer,
+        source: Option<PathBuf>,
+    ) -> Result<SettingsSnapshot, SettingsError> {
+        self.request(|reply| SettingsCommand::SetKitInputPicture {
+            layer,
+            source,
+            reply,
+        })
+        .await
+    }
+
+    /// Write the active kit to a chosen `.bckit` destination.
+    pub async fn export_kit(
+        &self,
+        destination: PathBuf,
+    ) -> Result<SettingsSnapshot, SettingsError> {
+        self.request(|reply| SettingsCommand::ExportKit { destination, reply })
+            .await
+    }
+
+    /// Start or stop the local OBS browser-source stream output.
+    pub async fn set_kit_stream_output(
+        &self,
+        enabled: bool,
+    ) -> Result<SettingsSnapshot, SettingsError> {
+        self.request(|reply| SettingsCommand::SetKitStreamOutput { enabled, reply })
+            .await
+    }
+
     pub async fn open_logs_location(&self) -> Result<SettingsSnapshot, SettingsError> {
         self.request(|reply| SettingsCommand::OpenLogsLocation { reply })
             .await
@@ -1057,6 +1098,43 @@ impl SettingsClient {
     /// Clear the active kit and return the model window to the Live2D model.
     pub fn clear_kit_blocking(&self) -> Result<SettingsSnapshot, SettingsError> {
         self.request_blocking(|reply| SettingsCommand::ClearKit { reply })
+    }
+
+    /// Apply one editor patch to the active kit.
+    pub fn update_kit_blocking(
+        &self,
+        edit: SettingsKitEdit,
+    ) -> Result<SettingsSnapshot, SettingsError> {
+        self.request_blocking(|reply| SettingsCommand::UpdateKit { edit, reply })
+    }
+
+    /// Attach, replace or remove one input layer's custom picture.
+    pub fn set_kit_input_picture_blocking(
+        &self,
+        layer: SettingsKitPictureLayer,
+        source: Option<PathBuf>,
+    ) -> Result<SettingsSnapshot, SettingsError> {
+        self.request_blocking(|reply| SettingsCommand::SetKitInputPicture {
+            layer,
+            source,
+            reply,
+        })
+    }
+
+    /// Write the active kit to a chosen `.bckit` destination.
+    pub fn export_kit_blocking(
+        &self,
+        destination: PathBuf,
+    ) -> Result<SettingsSnapshot, SettingsError> {
+        self.request_blocking(|reply| SettingsCommand::ExportKit { destination, reply })
+    }
+
+    /// Start or stop the local OBS browser-source stream output.
+    pub fn set_kit_stream_output_blocking(
+        &self,
+        enabled: bool,
+    ) -> Result<SettingsSnapshot, SettingsError> {
+        self.request_blocking(|reply| SettingsCommand::SetKitStreamOutput { enabled, reply })
     }
 
     pub fn open_logs_location_blocking(&self) -> Result<SettingsSnapshot, SettingsError> {

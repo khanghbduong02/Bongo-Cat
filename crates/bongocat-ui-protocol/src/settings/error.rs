@@ -42,6 +42,10 @@ pub enum SettingsErrorCode {
     KitSourcePickerUnavailable,
     KitImportFailed,
     KitUnavailable,
+    KitEditFailed,
+    KitExportFailed,
+    KitStreamFailed,
+    KitStreamCopyFailed,
     DiagnosticsExportFailed,
     SoftwareInfoCopyFailed,
     ExternalLinkOpenFailed,
@@ -56,7 +60,7 @@ pub enum SettingsErrorCode {
 }
 
 impl SettingsErrorCode {
-    pub const ALL: [Self; 45] = [
+    pub const ALL: [Self; 49] = [
         Self::ServiceUnavailable,
         Self::SnapshotOutdated,
         Self::RuntimeUnavailable,
@@ -91,6 +95,10 @@ impl SettingsErrorCode {
         Self::KitSourcePickerUnavailable,
         Self::KitImportFailed,
         Self::KitUnavailable,
+        Self::KitEditFailed,
+        Self::KitExportFailed,
+        Self::KitStreamFailed,
+        Self::KitStreamCopyFailed,
         Self::DiagnosticsExportFailed,
         Self::SoftwareInfoCopyFailed,
         Self::ExternalLinkOpenFailed,
@@ -140,6 +148,10 @@ impl SettingsErrorCode {
             Self::KitSourcePickerUnavailable => "kit_source_picker_unavailable",
             Self::KitImportFailed => "kit_import_failed",
             Self::KitUnavailable => "kit_unavailable",
+            Self::KitEditFailed => "kit_edit_failed",
+            Self::KitExportFailed => "kit_export_failed",
+            Self::KitStreamFailed => "kit_stream_failed",
+            Self::KitStreamCopyFailed => "kit_stream_copy_failed",
             Self::DiagnosticsExportFailed => "diagnostics_export_failed",
             Self::SoftwareInfoCopyFailed => "software_info_copy_failed",
             Self::ExternalLinkOpenFailed => "external_link_open_failed",
@@ -252,6 +264,10 @@ impl SettingsError {
             }
             SettingsErrorCode::KitImportFailed => "The kit could not be imported",
             SettingsErrorCode::KitUnavailable => "Import a kit before testing keys",
+            SettingsErrorCode::KitEditFailed => "The kit change could not be applied",
+            SettingsErrorCode::KitExportFailed => "The kit could not be exported",
+            SettingsErrorCode::KitStreamFailed => "The local stream output could not be started",
+            SettingsErrorCode::KitStreamCopyFailed => "The URL could not be copied",
             SettingsErrorCode::DiagnosticsExportFailed => "Diagnostics could not be exported",
             SettingsErrorCode::SoftwareInfoCopyFailed => "Software information could not be copied",
             SettingsErrorCode::ExternalLinkOpenFailed => "The link could not be opened",

@@ -184,6 +184,99 @@ where
     })
 }
 
+/// Open the native save dialog for a file the product writes.
+///
+/// The destination does not exist yet, so [`validate_save_destination`] checks
+/// the folder it will be written into instead of the file itself.
+#[cfg(target_os = "macos")]
+pub(crate) fn pick_save_path<F>(
+    title: &'static str,
+    extensions: &'static [&'static str],
+    default_name: String,
+    on_complete: F,
+) -> Result<(), ModelSourcePickerError>
+where
+    F: FnOnce(Result<ModelSourcePickerOutcome, ModelSourcePickerError>) + Send + 'static,
+{
+    let mtm = MainThreadMarker::new().ok_or(ModelSourcePickerError::WrongThread)?;
+    if !asynchronous_sheet_is_available(mtm) {
+        return Err(ModelSourcePickerError::BackendUnavailable);
+    }
+    let task = autoreleasepool(|_| {
+        rfd::AsyncFileDialog::new()
+            .set_title(title)
+            .set_file_name(&default_name)
+            .add_filter(title, extensions)
+            .save_file()
+    });
+    spawn_picker_worker(on_complete, move || match async_io::block_on(task) {
+        Some(handle) => validate_save_destination(handle.path().to_path_buf()),
+        None => Ok(ModelSourcePickerOutcome::Cancelled),
+    })
+}
+
+/// Open the native save dialog for a file the product writes.
+#[cfg(target_os = "windows")]
+pub(crate) fn pick_save_path<F>(
+    title: &'static str,
+    extensions: &'static [&'static str],
+    default_name: String,
+    on_complete: F,
+) -> Result<(), ModelSourcePickerError>
+where
+    F: FnOnce(Result<ModelSourcePickerOutcome, ModelSourcePickerError>) + Send + 'static,
+{
+    spawn_picker_worker(on_complete, move || {
+        let picked = rfd::FileDialog::new()
+            .set_title(title)
+            .set_file_name(&default_name)
+            .add_filter(title, extensions)
+            .save_file();
+        match picked {
+            Some(path) => validate_save_destination(path),
+            None => Ok(ModelSourcePickerOutcome::Cancelled),
+        }
+    })
+}
+
+/// Validate where a save dialog will write a file.
+///
+/// A save destination cannot be canonicalized because it does not exist yet,
+/// so the rule is about its shape: an absolute path with a file name inside an
+/// existing folder. A name without an extension gets the dialog's `.bckit`
+/// extension, because Windows dialogs do not always append the filter's
+/// default extension on every backend.
+pub(crate) fn validate_save_destination(
+    selected: PathBuf,
+) -> Result<ModelSourcePickerOutcome, ModelSourcePickerError> {
+    if !selected.is_absolute() {
+        return Err(ModelSourcePickerError::SelectionInvalid);
+    }
+    let Some(file_name) = selected.file_name() else {
+        return Err(ModelSourcePickerError::SelectionInvalid);
+    };
+    if file_name.is_empty() {
+        return Err(ModelSourcePickerError::SelectionInvalid);
+    }
+    let Some(parent) = selected.parent() else {
+        return Err(ModelSourcePickerError::SelectionInvalid);
+    };
+    let parent = parent
+        .canonicalize()
+        .map_err(|_| ModelSourcePickerError::SelectionInvalid)?;
+    if !parent.is_dir() {
+        return Err(ModelSourcePickerError::SelectionInvalid);
+    }
+    let mut destination = parent.join(file_name);
+    if destination.extension().is_none() {
+        destination.set_extension("bckit");
+    }
+    if destination.is_dir() {
+        return Err(ModelSourcePickerError::SelectionInvalid);
+    }
+    Ok(ModelSourcePickerOutcome::Selected(destination))
+}
+
 /// Let the user choose the model folder to import.
 pub(crate) fn pick_model_folder<F>(on_complete: F) -> Result<(), ModelSourcePickerError>
 where
@@ -340,6 +433,35 @@ mod tests {
         ] {
             assert_eq!(error.as_str(), expected);
             assert_eq!(error.to_string(), expected);
+        }
+    }
+
+    #[test]
+    fn save_destinations_are_validated_and_get_the_archive_extension() {
+        let root = tempdir().expect("save root");
+        let canonical = root.path().canonicalize().expect("canonical root");
+        let named = root.path().join("mochi.bckit");
+        assert_eq!(
+            validate_save_destination(named.clone()).expect("named destination"),
+            ModelSourcePickerOutcome::Selected(canonical.join("mochi.bckit"))
+        );
+        assert_eq!(
+            validate_save_destination(root.path().join("mochi")).expect("extensionless"),
+            ModelSourcePickerOutcome::Selected(canonical.join("mochi.bckit"))
+        );
+        assert_eq!(
+            validate_save_destination(root.path().join("mochi.custom"))
+                .expect("explicit extension"),
+            ModelSourcePickerOutcome::Selected(canonical.join("mochi.custom"))
+        );
+        for invalid in [
+            PathBuf::from("relative.bckit"),
+            root.path().join("missing-folder").join("mochi.bckit"),
+        ] {
+            assert_eq!(
+                validate_save_destination(invalid).expect_err("invalid destination"),
+                ModelSourcePickerError::SelectionInvalid
+            );
         }
     }
 

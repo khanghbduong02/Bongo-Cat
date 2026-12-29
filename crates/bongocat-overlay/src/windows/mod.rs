@@ -52,6 +52,7 @@ use crate::{
 };
 use bongocat_input::PressedModifiers;
 use bongocat_kit_render::{PictureBitmap, PictureKitHandle, PictureRenderer, pressed_kit_inputs};
+use bongocat_kit_stream::KitStreamFrameSlot;
 use bongocat_model::{CommittedModel, ModelId, ModelPackageLimits, PresetModelCatalog};
 use bongocat_platform::{
     PlatformInputDiagnostics, PlatformInputError, PlatformInputServiceStatus, WindowsInputService,

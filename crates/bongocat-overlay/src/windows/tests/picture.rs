@@ -127,6 +127,7 @@ fn hidden_picture_session() -> (RuntimeOwner, PresetModelCatalog, ProductOverlay
         hud_layer: OverlayPluginLayer::default(),
         picture_kits: PictureKitHandle::default(),
         picture_renderer: PictureRenderer::with_font(None),
+        stream_frames: KitStreamFrameSlot::default(),
         applied_picture_canvas: None,
         hover: PointerHoverHide::default(),
         idle: IdleHide::default(),
@@ -324,6 +325,40 @@ fn clearing_the_active_kit_handle_returns_the_session_to_the_model() {
         0,
         "the cleared handle draws the Live2D model again"
     );
+
+    runtime.shutdown(RUNTIME_TIMEOUT).unwrap();
+    session.finish_after_runtime_shutdown().unwrap();
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// The local OBS browser source reads the same frames the window draws: a new
+/// picture publishes its bitmap, a pose change publishes the next one, and a
+/// cleared kit publishes `None` so the browser page hides the image.
+#[test]
+fn picture_frames_are_published_for_the_local_stream_output() {
+    let (runtime, _, mut session) = hidden_picture_session();
+    let frames = session.stream_frames.clone();
+    assert_eq!(frames.revision(), 0);
+    assert!(frames.latest().is_none());
+
+    let base = activate_picture_kit(&mut session, "bongocat-overlay-stream-kit");
+    let first = frames.latest().expect("an active kit publishes its frame");
+    assert_eq!(frames.revision(), 1);
+    assert_eq!((first.width, first.height), (64, 32));
+    // The kit's top-left pose pixel is transparent; the rest of the pose fills
+    // the frame with the picture colour.
+    assert_eq!(&first.pixels[..4], &[0, 0, 0, 0]);
+    let index = ((16 * first.width + 8) * 4) as usize;
+    assert_eq!(&first.pixels[index..index + 4], &PICTURE_COLOR);
+
+    // A tick with the same kit and pressed set keeps the same revision.
+    session.tick().unwrap();
+    assert_eq!(frames.revision(), 1);
+
+    session.picture_kits.publish(None);
+    session.tick().unwrap();
+    assert!(frames.latest().is_none());
+    assert_eq!(frames.revision(), 2);
 
     runtime.shutdown(RUNTIME_TIMEOUT).unwrap();
     session.finish_after_runtime_shutdown().unwrap();

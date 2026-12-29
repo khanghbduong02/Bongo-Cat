@@ -6,23 +6,26 @@
 
 use crate::{
     ModifierKey, SettingsBuildInfo, SettingsClient, SettingsCursorSettings, SettingsError,
-    SettingsErrorCode, SettingsGamepadAutoSwitch, SettingsGamepadAxisSettings, SettingsKitFailure,
-    SettingsKitPose, SettingsKitSnapshot, SettingsKitTestInput, SettingsKitWarning,
-    SettingsLanguage, SettingsLogLevel, SettingsLogging, SettingsModelAvailability,
-    SettingsModelBehavior, SettingsModelBehaviorBinding, SettingsModelBehaviorName,
-    SettingsModelDiagnostic, SettingsModelEntry, SettingsModelImportMonitor,
-    SettingsModelImportOperation, SettingsModelImportRequest, SettingsModelKey, SettingsModelMode,
-    SettingsModelOrigin, SettingsModelSettings, SettingsModelSourceCandidate,
-    SettingsModelSourceContent, SettingsMverMode, SettingsOperationId, SettingsOverlay,
-    SettingsRandomBehavior, SettingsRandomBehaviorMode, SettingsRuntimeErrorCode,
-    SettingsShortcutBinding, SettingsShortcuts, SettingsSnapshot, SettingsStartupItemState,
-    SettingsStartupItemStatus, SettingsStartupItemUnsupportedReason, SettingsTheme,
-    SettingsWindowPlacement, SettingsWindowState,
+    SettingsErrorCode, SettingsGamepadAutoSwitch, SettingsGamepadAxisSettings, SettingsKitEdit,
+    SettingsKitEditor, SettingsKitFailure, SettingsKitKeyShape, SettingsKitKeyboardSize,
+    SettingsKitPictureLayer, SettingsKitPlacement, SettingsKitPose, SettingsKitSnapshot,
+    SettingsKitTestInput, SettingsKitTheme, SettingsKitWarning, SettingsLanguage, SettingsLogLevel,
+    SettingsLogging, SettingsModelAvailability, SettingsModelBehavior,
+    SettingsModelBehaviorBinding, SettingsModelBehaviorName, SettingsModelDiagnostic,
+    SettingsModelEntry, SettingsModelImportMonitor, SettingsModelImportOperation,
+    SettingsModelImportRequest, SettingsModelKey, SettingsModelMode, SettingsModelOrigin,
+    SettingsModelSettings, SettingsModelSourceCandidate, SettingsModelSourceContent,
+    SettingsMverMode, SettingsOperationId, SettingsOverlay, SettingsRandomBehavior,
+    SettingsRandomBehaviorMode, SettingsRuntimeErrorCode, SettingsShortcutBinding,
+    SettingsShortcuts, SettingsSnapshot, SettingsStartupItemState, SettingsStartupItemStatus,
+    SettingsStartupItemUnsupportedReason, SettingsTheme, SettingsWindowPlacement,
+    SettingsWindowState,
 };
 use bongocat_config::ShortcutChord;
 use bongocat_platform::{
     KitSourcePickerError, KitSourcePickerOutcome, ModelSourcePickerError, ModelSourcePickerOutcome,
-    pick_kit_archive, pick_kit_folder, pick_model_cover, pick_model_folder, validate_model_folder,
+    pick_kit_archive, pick_kit_export_path, pick_kit_folder, pick_kit_picture, pick_model_cover,
+    pick_model_folder, validate_model_folder,
 };
 use gpui_kit::component::{
     ActiveTheme, Disableable, Icon, IndexPath, Root, Theme, ThemeMode, ThemeStyled, WindowExt,
@@ -78,6 +81,8 @@ mod hold_modifier;
 use hold_modifier::hold_modifier_row;
 mod import;
 mod kit_actions;
+mod kit_editor;
+use kit_editor::{KitColorKind, KitSliderKind};
 mod kit_page;
 mod model_import_card;
 mod model_mver_dialog;
@@ -150,6 +155,12 @@ struct ModelImportSuccessNotification;
 
 /// Marks the confirmation shown after the About page copies software info.
 struct AboutCopySuccessNotification;
+
+/// Marks the confirmation shown after a picture kit export succeeds.
+struct KitExportSuccessNotification;
+
+/// Marks the confirmation shown after the stream output URL is copied.
+struct KitStreamCopySuccessNotification;
 
 /// Marks the notification pushed when a model could not be prepared for
 /// display. It is a failure of the import itself, not of a later command: the
@@ -394,6 +405,29 @@ pub struct SettingsView {
     /// pressed set moved again while it was out.
     pub(crate) kit_preview_inflight: bool,
     pub(crate) kit_preview_dirty: bool,
+    /// The editor's slider and color picker entities, keyed by the value each
+    /// one edits. They live on the view because GPUI components own their
+    /// interactive state.
+    pub(crate) kit_sliders:
+        BTreeMap<KitSliderKind, Entity<gpui_kit::component::slider::SliderState>>,
+    pub(crate) kit_colors:
+        BTreeMap<KitColorKind, Entity<gpui_kit::component::color_picker::ColorPickerState>>,
+    /// The optimistic editor state the controls display while a change is on
+    /// its way to the worker, and the patch waiting for the in-flight command.
+    pub(crate) kit_edit_draft: Option<SettingsKitEditor>,
+    pub(crate) kit_edit_pending: Option<SettingsKitEdit>,
+    pub(crate) kit_edit_inflight: bool,
+    pub(crate) kit_edit_timer_generation: u64,
+    /// Whether an export save dialog or export command is in flight, and
+    /// whether the last export succeeded and still owes its success toast.
+    pub(crate) kit_export_pending: bool,
+    pub(crate) kit_export_success_pending: bool,
+    /// Whether a keyboard/mouse picture picker or its command is in flight.
+    pub(crate) kit_picture_pending: bool,
+    /// Whether a stream-output start or stop command is in flight, and whether
+    /// the last URL copy succeeded and still owes its success toast.
+    pub(crate) kit_stream_pending: bool,
+    pub(crate) kit_stream_copy_success_pending: bool,
 }
 
 #[derive(Clone)]

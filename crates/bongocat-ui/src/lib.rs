@@ -196,6 +196,7 @@ pub(crate) mod tests {
             }),
             model_catalog: SettingsModelCatalog::default(),
             kit: None,
+            kit_stream: SettingsKitStream::default(),
         }
     }
 

@@ -490,6 +490,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let gamepad_axis_producer = application.gamepad_axis_producer();
     let render_consumer = application.take_render_consumer()?;
     let picture_kits = application.picture_kit_handle();
+    let stream_frames = application.kit_stream_frames();
     let expect_visible_frame = true;
     let frame_runtime_client = runtime_client.clone();
     let frame_source_shutdown = FrameSourceShutdown::default();
@@ -542,7 +543,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if let Err(error) = bongocat_platform::apply_process_theme(initial_native_theme) {
             record_failure(&run_failures, format!("apply startup native theme: {error}"));
         }
-        let overlay = match ProductOverlaySession::start_with_interaction_sinks(
+        let overlay = match ProductOverlaySession::start(
             runtime_client,
             input_producer,
             cursor_producer,
@@ -563,6 +564,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .map(|handles| handles.viewport_reporter.clone()),
             },
             picture_kits,
+            stream_frames,
         ) {
             Ok(overlay) => overlay,
             Err(error) => {

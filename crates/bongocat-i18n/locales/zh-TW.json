@@ -99,7 +99,7 @@
     }
   },
   "kit": {
-    "description": "匯入圖片素材資料夾或 .bckit 壓縮檔，檢視姿勢圖片，並在下方測試框中試按按鍵。",
+    "description": "匯入圖片素材資料夾或 .bckit 壓縮檔，編輯輸入樣式與版面，檢視姿勢圖片，並在下方測試框中試按按鍵。",
     "clear": "清除素材",
     "active_hint": "已在模型視窗中顯示。清除素材即可回到 Live2D 模型。",
     "import": {
@@ -108,7 +108,7 @@
     },
     "empty": {
       "title": "尚未匯入圖片素材",
-      "body": "選擇含 kit.json 和姿勢圖片的素材資料夾，或一個 .bckit 壓縮檔。素材僅保留於本次工作階段，不會寫入磁碟。"
+      "body": "選擇含 kit.json 和姿勢圖片的素材資料夾，或一個 .bckit 壓縮檔。素材會儲存下來，下次啟動應用程式時自動顯示。"
     },
     "size_guide": "所有姿勢圖片必須使用同一畫布尺寸。建議使用含透明通道的 1024 × 1024 PNG，最低為 512 × 512。",
     "summary": {
@@ -149,6 +149,88 @@
       "wheel_up": "滾輪向上",
       "wheel_down": "滾輪向下",
       "release_all": "全部放開"
+    },
+    "export": {
+      "action": "匯出 .bckit",
+      "success": "素材已匯出"
+    },
+    "stream": {
+      "title": "OBS 瀏覽器來源",
+      "description": "在本機頁面上以透明背景顯示目前素材，用作 OBS Studio 瀏覽器來源。Live2D 模型仍使用視窗擷取。",
+      "start": "啟動本機輸出",
+      "stop": "停止本機輸出",
+      "url_label": "瀏覽器來源網址",
+      "url_hint": "在 OBS Studio 中將此網址新增為瀏覽器來源。OBS 擷取期間請保持輸出執行。",
+      "copy": "複製網址",
+      "copy_success": "已複製輸出網址"
+    },
+    "editor": {
+      "style": {
+        "title": "輸入樣式",
+        "theme": "主題",
+        "key_shape": "按鍵形狀"
+      },
+      "color": {
+        "key": "按鍵顏色",
+        "glow": "發光顏色",
+        "label": "標籤顏色",
+        "mouse": "滑鼠顏色",
+        "background": "背景顏色"
+      },
+      "glow_strength": "發光強度",
+      "key_gap": "按鍵間距",
+      "corner_roundness": "圓角程度",
+      "opacity": "不透明度",
+      "size": "大小",
+      "layout": {
+        "title": "鍵盤與滑鼠"
+      },
+      "keyboard_size": "鍵盤尺寸",
+      "keyboard_visible": "顯示鍵盤",
+      "mouse_visible": "顯示滑鼠",
+      "show_function_row": "顯示功能鍵列",
+      "show_number_row": "顯示數字鍵列",
+      "gaming_cluster": "遊戲鍵區（WASD）",
+      "show_key_labels": "顯示按鍵標籤",
+      "keyboard_x": "鍵盤水平位置",
+      "keyboard_y": "鍵盤垂直位置",
+      "keyboard_width": "鍵盤寬度",
+      "mouse_x": "滑鼠水平位置",
+      "mouse_y": "滑鼠垂直位置",
+      "mouse_width": "滑鼠寬度",
+      "mapping": {
+        "title": "左右爪分區"
+      },
+      "split_line": "分界線",
+      "pin_wasd_left": "WASD 固定為左爪",
+      "custom_picture": {
+        "title": "自訂圖片",
+        "hint": "選用：匯入你自己的鍵盤或滑鼠 PNG 圖片。按鍵發光、標籤與區域仍繪製在圖片上方。",
+        "keyboard": "鍵盤圖片",
+        "mouse": "滑鼠圖片",
+        "choose": "選擇圖片",
+        "remove": "移除"
+      }
+    },
+    "theme": {
+      "classic": "經典",
+      "dark": "深色",
+      "light": "淺色",
+      "neon": "霓虹",
+      "retro": "復古",
+      "minimal": "簡約"
+    },
+    "shape": {
+      "square": "方形",
+      "rounded": "圓角",
+      "pill": "膠囊"
+    },
+    "size": {
+      "sixty": "60%",
+      "sixty_five": "65%",
+      "seventy_five": "75%",
+      "tkl": "TKL",
+      "full": "全尺寸"
     }
   },
   "models": {
@@ -406,7 +488,11 @@
       "application_shutdown_failed": "BongoCat 未能完全關閉",
       "kit_import_failed": "無法匯入圖片素材",
       "kit_unavailable": "請先匯入素材再測試按鍵",
-      "kit_source_picker_unavailable": "無法完成檔案選擇。請重試。"
+      "kit_source_picker_unavailable": "無法完成檔案選擇。請重試。",
+      "kit_edit_failed": "無法套用素材變更",
+      "kit_export_failed": "無法匯出素材",
+      "kit_stream_failed": "無法啟動本機輸出",
+      "kit_stream_copy_failed": "無法複製網址"
     }
   },
   "settings": {

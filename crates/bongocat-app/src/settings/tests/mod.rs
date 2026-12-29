@@ -33,6 +33,7 @@ use std::{
 use tempfile::tempdir;
 
 mod kit;
+mod kit_stream;
 mod lifecycle;
 mod model_import;
 mod models;

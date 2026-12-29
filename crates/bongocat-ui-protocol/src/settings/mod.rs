@@ -49,8 +49,11 @@ pub use input_diagnostics::{
     SettingsInputServiceStatus,
 };
 pub use kit::{
-    SettingsKitFailure, SettingsKitInfo, SettingsKitKeyboardSize, SettingsKitPose,
-    SettingsKitPreview, SettingsKitSnapshot, SettingsKitTestInput, SettingsKitWarning,
+    SettingsKitEdit, SettingsKitEditor, SettingsKitFailure, SettingsKitInfo, SettingsKitKeyShape,
+    SettingsKitKeyboard, SettingsKitKeyboardEdit, SettingsKitKeyboardSize, SettingsKitMouse,
+    SettingsKitMouseEdit, SettingsKitPictureLayer, SettingsKitPlacement, SettingsKitPose,
+    SettingsKitPreview, SettingsKitSnapshot, SettingsKitStream, SettingsKitStyle,
+    SettingsKitStyleEdit, SettingsKitTestInput, SettingsKitTheme, SettingsKitWarning,
 };
 pub use logging::{SettingsLanguage, SettingsLogLevel, SettingsLogging};
 pub use model_catalog::{

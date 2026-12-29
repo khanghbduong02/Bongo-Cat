@@ -41,7 +41,7 @@ pub use images::{
     RECOMMENDED_POSE_DIMENSION,
 };
 pub use keys::{KeyCode, PawSide, WASD_KEYS};
-pub use kit::{KIT_ENTRY_FILE, Kit, KitLimits};
+pub use kit::{InputPictureLayer, KIT_ENTRY_FILE, Kit, KitLimits};
 pub use layout::{
     GAMING_CLUSTER_KEYS, KeyPlacement, KeyZone, KeyboardGeometry, KeyboardLayout, KeyboardSize,
     MOUSE_TEMPLATE_ASPECT_RATIO, MouseLayout, MouseZone, MouseZoneRect, mouse_template,

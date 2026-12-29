@@ -342,6 +342,53 @@ impl SettingsView {
             )
             .detach();
         }
+        let kit_sliders = KitSliderKind::ALL
+            .into_iter()
+            .map(|kind| {
+                let (min, max) = kind.bounds();
+                let state = cx.new(|_| {
+                    gpui_kit::component::slider::SliderState::new()
+                        .min(min)
+                        .max(max)
+                        .step(1.0)
+                });
+                cx.subscribe_in(
+                    &state,
+                    window,
+                    move |view, _, event: &gpui_kit::component::slider::SliderEvent, _, cx| {
+                        view.on_kit_slider_event(kind, event, cx);
+                    },
+                )
+                .detach();
+                (kind, state)
+            })
+            .collect::<BTreeMap<_, _>>();
+        let kit_colors = KitColorKind::ALL
+            .into_iter()
+            .map(|kind| {
+                let state = cx
+                    .new(|cx| gpui_kit::component::color_picker::ColorPickerState::new(window, cx));
+                cx.subscribe_in(
+                    &state,
+                    window,
+                    move |view,
+                          _,
+                          event: &gpui_kit::component::color_picker::ColorPickerEvent,
+                          _,
+                          cx| {
+                        let gpui_kit::component::color_picker::ColorPickerEvent::Change(Some(
+                            color,
+                        )) = event
+                        else {
+                            return;
+                        };
+                        view.on_kit_color_change(kind, *color, cx);
+                    },
+                )
+                .detach();
+                (kind, state)
+            })
+            .collect::<BTreeMap<_, _>>();
         Self {
             #[cfg(target_os = "windows")]
             window_background_color,
@@ -421,6 +468,17 @@ impl SettingsView {
             kit_clear_pending: false,
             kit_preview_inflight: false,
             kit_preview_dirty: false,
+            kit_sliders,
+            kit_colors,
+            kit_edit_draft: None,
+            kit_edit_pending: None,
+            kit_edit_inflight: false,
+            kit_edit_timer_generation: 0,
+            kit_export_pending: false,
+            kit_export_success_pending: false,
+            kit_picture_pending: false,
+            kit_stream_pending: false,
+            kit_stream_copy_success_pending: false,
         }
     }
 }

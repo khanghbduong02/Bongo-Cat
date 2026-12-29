@@ -1,8 +1,10 @@
 mod archive;
+mod edit;
 mod images;
 mod layout;
 mod manifest;
 mod mapping;
+mod pictures;
 mod style;
 
 use crate::{KitManifest, PoseSet};

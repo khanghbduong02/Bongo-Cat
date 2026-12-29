@@ -259,6 +259,32 @@ impl Render for SettingsView {
                 cx,
             );
         }
+        if self.kit_export_success_pending {
+            self.kit_export_success_pending = false;
+            window.push_notification(
+                Notification::new()
+                    .id::<KitExportSuccessNotification>()
+                    .message(bongocat_i18n::text(
+                        language.catalog_locale(),
+                        "kit.export.success",
+                    ))
+                    .with_type(NotificationType::Success),
+                cx,
+            );
+        }
+        if self.kit_stream_copy_success_pending {
+            self.kit_stream_copy_success_pending = false;
+            window.push_notification(
+                Notification::new()
+                    .id::<KitStreamCopySuccessNotification>()
+                    .message(bongocat_i18n::text(
+                        language.catalog_locale(),
+                        "kit.stream.copy_success",
+                    ))
+                    .with_type(NotificationType::Success),
+                cx,
+            );
+        }
         self.sync_shortcut_row_focus(
             &shortcuts,
             active_model,

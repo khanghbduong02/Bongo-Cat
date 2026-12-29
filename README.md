@@ -59,6 +59,8 @@ Inspired by [Bongo-Cat-Mver](https://github.com/MMmmmoko/Bongo-Cat-Mver) by
 - Runs on macOS and Windows.
 - Matches the right motion to every key, mouse button or gamepad button you press.
 - Bring your own Live2D models and make the cat your own.
+- Import picture kits: use your own art as a folder or a `.bckit` file, edit its style and keyboard layout in the app, add your own keyboard or mouse pictures, and export it to share.
+- Stream picture kits to OBS Studio through a one-click local browser source with a transparent background.
 - Fully open source, public code, and no collection of user data.
 - Works offline with no network access, so your privacy is protected.
 

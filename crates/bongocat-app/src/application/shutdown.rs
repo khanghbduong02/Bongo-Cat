@@ -9,7 +9,10 @@ use crate::{ApplicationError, RUNTIME_TIMEOUT, combine_shutdown_results};
 use bongocat_runtime::RuntimeSnapshot;
 
 impl Application {
-    pub fn shutdown(self) -> Result<RuntimeSnapshot, ApplicationError> {
+    pub fn shutdown(mut self) -> Result<RuntimeSnapshot, ApplicationError> {
+        // The local OBS output holds a loopback listener; dropping the server
+        // stops its worker and closes the port before the runtime winds down.
+        drop(self.stream_server.take());
         self.application_log
             .record(ApplicationLogEvent::shutdown_started());
         let marker_start = self.run_marker.mark_shutdown_started();

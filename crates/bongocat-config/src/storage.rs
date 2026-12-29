@@ -29,6 +29,8 @@ pub struct StorageLayout {
     pub config: PathBuf,
     pub window_state: PathBuf,
     pub models: PathBuf,
+    /// Picture kits the user imported, including the persisted active kit.
+    pub kits: PathBuf,
     /// The user side of the models the build ships.
     ///
     /// A preset's package lives inside the application bundle — a signed
@@ -55,6 +57,7 @@ impl StorageLayout {
             config: root.join("config.json"),
             window_state: root.join(WINDOW_STATE_FILE_NAME),
             models: root.join("models"),
+            kits: root.join("kits"),
             model_overrides: root.join("model-overrides"),
             backups: root.join("backups"),
             logs: root.join("logs"),
@@ -72,6 +75,7 @@ impl StorageLayout {
         create_private_dir_all(&self.root)?;
         for directory in [
             &self.models,
+            &self.kits,
             &self.model_overrides,
             &self.backups,
             &self.logs,

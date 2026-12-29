@@ -99,7 +99,7 @@
     }
   },
   "kit": {
-    "description": "Nhập thư mục bộ ảnh hoặc tệp lưu trữ .bckit, xem ảnh tư thế và thử phím trong ô kiểm tra bên dưới.",
+    "description": "Nhập thư mục bộ ảnh hoặc tệp lưu trữ .bckit, chỉnh kiểu và bố cục phần nhập, xem ảnh tư thế và thử phím trong ô kiểm tra bên dưới.",
     "clear": "Xóa bộ ảnh",
     "active_hint": "Đang hiển thị trong cửa sổ mô hình. Xóa bộ ảnh để quay lại mô hình Live2D.",
     "import": {
@@ -108,7 +108,7 @@
     },
     "empty": {
       "title": "Chưa nhập bộ ảnh",
-      "body": "Chọn thư mục bộ ảnh có kit.json và ảnh tư thế, hoặc một tệp .bckit. Bộ ảnh chỉ tồn tại trong phiên này và không ghi gì lên đĩa."
+      "body": "Chọn thư mục bộ ảnh có kit.json và ảnh tư thế, hoặc một tệp .bckit. Bộ ảnh được lưu lại và hiển thị lại khi bạn mở ứng dụng lần sau."
     },
     "size_guide": "Các ảnh tư thế phải dùng chung một kích thước khung. Nên dùng PNG có độ trong suốt 1024 × 1024; mức tối thiểu là 512 × 512.",
     "summary": {
@@ -149,6 +149,88 @@
       "wheel_up": "Cuộn lên",
       "wheel_down": "Cuộn xuống",
       "release_all": "Nhả tất cả"
+    },
+    "export": {
+      "action": "Xuất .bckit",
+      "success": "Đã xuất bộ ảnh"
+    },
+    "stream": {
+      "title": "Nguồn trình duyệt OBS",
+      "description": "Hiển thị bộ ảnh đang dùng trên một trang cục bộ với nền trong suốt để làm nguồn trình duyệt cho OBS Studio. Mô hình Live2D vẫn dùng cách chụp cửa sổ.",
+      "start": "Bắt đầu đầu ra cục bộ",
+      "stop": "Dừng đầu ra cục bộ",
+      "url_label": "Địa chỉ nguồn trình duyệt",
+      "url_hint": "Thêm địa chỉ này làm nguồn trình duyệt trong OBS Studio. Giữ đầu ra này chạy trong khi OBS ghi hình.",
+      "copy": "Sao chép địa chỉ",
+      "copy_success": "Đã sao chép địa chỉ đầu ra"
+    },
+    "editor": {
+      "style": {
+        "title": "Kiểu phần nhập",
+        "theme": "Chủ đề",
+        "key_shape": "Hình dạng phím"
+      },
+      "color": {
+        "key": "Màu phím",
+        "glow": "Màu phát sáng",
+        "label": "Màu nhãn",
+        "mouse": "Màu chuột",
+        "background": "Màu nền"
+      },
+      "glow_strength": "Độ mạnh phát sáng",
+      "key_gap": "Khoảng cách phím",
+      "corner_roundness": "Độ bo góc",
+      "opacity": "Độ mờ",
+      "size": "Kích thước",
+      "layout": {
+        "title": "Bàn phím và chuột"
+      },
+      "keyboard_size": "Kích thước bàn phím",
+      "keyboard_visible": "Hiện bàn phím",
+      "mouse_visible": "Hiện chuột",
+      "show_function_row": "Hiện hàng phím chức năng",
+      "show_number_row": "Hiện hàng số",
+      "gaming_cluster": "Cụm phím chơi game (WASD)",
+      "show_key_labels": "Hiện nhãn phím",
+      "keyboard_x": "Vị trí ngang bàn phím",
+      "keyboard_y": "Vị trí dọc bàn phím",
+      "keyboard_width": "Chiều rộng bàn phím",
+      "mouse_x": "Vị trí ngang chuột",
+      "mouse_y": "Vị trí dọc chuột",
+      "mouse_width": "Chiều rộng chuột",
+      "mapping": {
+        "title": "Chia chân trái phải"
+      },
+      "split_line": "Đường chia",
+      "pin_wasd_left": "Giữ WASD ở chân trái",
+      "custom_picture": {
+        "title": "Hình ảnh tùy chỉnh",
+        "hint": "Hình PNG tùy chọn của bàn phím hoặc chuột của bạn. Độ phát sáng của phím, nhãn và vùng phím vẫn được vẽ lên trên.",
+        "keyboard": "Hình bàn phím",
+        "mouse": "Hình chuột",
+        "choose": "Chọn hình ảnh",
+        "remove": "Gỡ bỏ"
+      }
+    },
+    "theme": {
+      "classic": "Cổ điển",
+      "dark": "Tối",
+      "light": "Sáng",
+      "neon": "Neon",
+      "retro": "Hoài cổ",
+      "minimal": "Tối giản"
+    },
+    "shape": {
+      "square": "Vuông",
+      "rounded": "Bo tròn",
+      "pill": "Viên thuốc"
+    },
+    "size": {
+      "sixty": "60%",
+      "sixty_five": "65%",
+      "seventy_five": "75%",
+      "tkl": "TKL",
+      "full": "Đầy đủ"
     }
   },
   "models": {
@@ -406,7 +488,11 @@
       "application_shutdown_failed": "BongoCat không thể đóng hoàn toàn",
       "kit_import_failed": "Không thể nhập bộ ảnh",
       "kit_unavailable": "Hãy nhập bộ ảnh trước khi thử phím",
-      "kit_source_picker_unavailable": "Không thể hoàn tất hộp thoại tệp. Hãy thử lại."
+      "kit_source_picker_unavailable": "Không thể hoàn tất hộp thoại tệp. Hãy thử lại.",
+      "kit_edit_failed": "Không thể áp dụng thay đổi bộ ảnh",
+      "kit_export_failed": "Không thể xuất bộ ảnh",
+      "kit_stream_failed": "Không thể khởi động đầu ra cục bộ",
+      "kit_stream_copy_failed": "Không thể sao chép địa chỉ"
     }
   },
   "settings": {

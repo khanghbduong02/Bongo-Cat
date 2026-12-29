@@ -60,6 +60,7 @@ pub(crate) fn snapshot(
         }),
         model_catalog: SettingsModelCatalog::default(),
         kit: None,
+        kit_stream: SettingsKitStream::default(),
     }
 }
 

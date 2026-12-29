@@ -99,7 +99,7 @@
     }
   },
   "kit": {
-    "description": "Importez un dossier de kit d'images ou une archive .bckit, vérifiez ses images de pose et testez les touches dans la zone ci-dessous.",
+    "description": "Importez un dossier de kit d'images ou une archive .bckit, modifiez le style et la disposition de l'entrée, vérifiez ses images de pose et testez les touches dans la zone ci-dessous.",
     "clear": "Effacer le kit",
     "active_hint": "Affiché dans la fenêtre du modèle. Effacez le kit pour revenir au modèle Live2D.",
     "import": {
@@ -108,7 +108,7 @@
     },
     "empty": {
       "title": "Aucun kit d'images importé",
-      "body": "Choisissez un dossier contenant kit.json et ses images de pose, ou une archive .bckit. Le kit reste dans cette session et rien n'est écrit sur le disque."
+      "body": "Choisissez un dossier contenant kit.json et ses images de pose, ou une archive .bckit. Le kit est enregistré et réaffiché au prochain démarrage de l'application."
     },
     "size_guide": "Les images de pose doivent partager une même taille de canevas. Un PNG transparent de 1024 × 1024 est recommandé ; le minimum est 512 × 512.",
     "summary": {
@@ -149,6 +149,88 @@
       "wheel_up": "Molette haut",
       "wheel_down": "Molette bas",
       "release_all": "Tout relâcher"
+    },
+    "export": {
+      "action": "Exporter en .bckit",
+      "success": "Kit exporté"
+    },
+    "stream": {
+      "title": "Source navigateur OBS",
+      "description": "Affiche le kit d'images actif sur une page locale à fond transparent, à utiliser comme source navigateur dans OBS Studio. Les modèles Live2D utilisent toujours la capture de fenêtre.",
+      "start": "Démarrer la sortie locale",
+      "stop": "Arrêter la sortie locale",
+      "url_label": "Adresse de la source navigateur",
+      "url_hint": "Ajoutez cette adresse comme source navigateur dans OBS Studio. Gardez cette sortie active pendant la capture OBS.",
+      "copy": "Copier l'adresse",
+      "copy_success": "Adresse de sortie copiée"
+    },
+    "editor": {
+      "style": {
+        "title": "Style de l'entrée",
+        "theme": "Thème",
+        "key_shape": "Forme des touches"
+      },
+      "color": {
+        "key": "Couleur des touches",
+        "glow": "Couleur de la lueur",
+        "label": "Couleur des libellés",
+        "mouse": "Couleur de la souris",
+        "background": "Couleur du fond"
+      },
+      "glow_strength": "Intensité de la lueur",
+      "key_gap": "Espace entre les touches",
+      "corner_roundness": "Arrondi des coins",
+      "opacity": "Opacité",
+      "size": "Taille",
+      "layout": {
+        "title": "Clavier et souris"
+      },
+      "keyboard_size": "Taille du clavier",
+      "keyboard_visible": "Afficher le clavier",
+      "mouse_visible": "Afficher la souris",
+      "show_function_row": "Afficher la rangée de fonctions",
+      "show_number_row": "Afficher la rangée de chiffres",
+      "gaming_cluster": "Bloc gamer (WASD)",
+      "show_key_labels": "Afficher les libellés des touches",
+      "keyboard_x": "Position horizontale du clavier",
+      "keyboard_y": "Position verticale du clavier",
+      "keyboard_width": "Largeur du clavier",
+      "mouse_x": "Position horizontale de la souris",
+      "mouse_y": "Position verticale de la souris",
+      "mouse_width": "Largeur de la souris",
+      "mapping": {
+        "title": "Répartition des pattes"
+      },
+      "split_line": "Ligne de séparation",
+      "pin_wasd_left": "Garder WASD sur la patte gauche",
+      "custom_picture": {
+        "title": "Images personnalisées",
+        "hint": "Images PNG facultatives de votre clavier ou de votre souris. La lueur des touches, les libellés et les zones restent dessinés par-dessus.",
+        "keyboard": "Image du clavier",
+        "mouse": "Image de la souris",
+        "choose": "Choisir une image",
+        "remove": "Retirer"
+      }
+    },
+    "theme": {
+      "classic": "Classique",
+      "dark": "Sombre",
+      "light": "Clair",
+      "neon": "Néon",
+      "retro": "Rétro",
+      "minimal": "Minimal"
+    },
+    "shape": {
+      "square": "Carrée",
+      "rounded": "Arrondie",
+      "pill": "Gélule"
+    },
+    "size": {
+      "sixty": "60 %",
+      "sixty_five": "65 %",
+      "seventy_five": "75 %",
+      "tkl": "TKL",
+      "full": "Complète"
     }
   },
   "models": {
@@ -406,7 +488,11 @@
       "application_shutdown_failed": "BongoCat n’a pas pu se fermer complètement",
       "kit_import_failed": "Le kit n'a pas pu être importé",
       "kit_unavailable": "Importez un kit avant de tester les touches",
-      "kit_source_picker_unavailable": "La boîte de dialogue n'a pas pu aboutir. Réessayez."
+      "kit_source_picker_unavailable": "La boîte de dialogue n'a pas pu aboutir. Réessayez.",
+      "kit_edit_failed": "La modification du kit n'a pas pu être appliquée",
+      "kit_export_failed": "Le kit n'a pas pu être exporté",
+      "kit_stream_failed": "La sortie locale n'a pas pu démarrer",
+      "kit_stream_copy_failed": "L'adresse n'a pas pu être copiée"
     }
   },
   "settings": {

@@ -166,6 +166,10 @@ pub(super) fn settings_error(language: SettingsLanguage, error: SettingsError) -
         }
         SettingsErrorCode::KitImportFailed => "errors.settings.kit_import_failed",
         SettingsErrorCode::KitUnavailable => "errors.settings.kit_unavailable",
+        SettingsErrorCode::KitEditFailed => "errors.settings.kit_edit_failed",
+        SettingsErrorCode::KitExportFailed => "errors.settings.kit_export_failed",
+        SettingsErrorCode::KitStreamFailed => "errors.settings.kit_stream_failed",
+        SettingsErrorCode::KitStreamCopyFailed => "errors.settings.kit_stream_copy_failed",
         SettingsErrorCode::DiagnosticsExportFailed => "errors.settings.diagnostics_export_failed",
         SettingsErrorCode::SoftwareInfoCopyFailed => "errors.settings.software_info_copy_failed",
         SettingsErrorCode::ExternalLinkOpenFailed => "errors.settings.external_link_open_failed",
