@@ -11,7 +11,7 @@ body:
         - The **problem** comes first: what are you trying to do that BongoCat does not let you do?
         - The **solution** comes second, and a rough description is better than none.
 
-        If BongoCat already does this but gets it wrong, a [bug report](https://github.com/ayangweb/BongoCat/issues/new/choose) gets it fixed faster. If the same idea already exists as an issue, add your use case to it instead of opening a new one.
+        If BongoCat already does this but gets it wrong, a [bug report](https://github.com/khanghbduong02/Bongo-Cat/issues/new/choose) gets it fixed faster. If the same idea already exists as an issue, add your use case to it instead of opening a new one.
 
   - type: dropdown
     id: platform

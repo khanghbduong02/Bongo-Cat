@@ -107,9 +107,3 @@ guidance, update both `CHANGELOG.md` and `CHANGELOG.zh-CN.md` unless maintainers
 
 Never include real user paths, key sequences, clipboard contents, private model data, credentials, or
 signing keys in issues, pull requests, logs, screenshots, or test fixtures.
-
-## Earlier versions
-
-The previous implementation remains available on the protected
-[`pre-refactor-tauri`](https://github.com/ayangweb/BongoCat/tree/pre-refactor-tauri) branch. Use it
-only as a historical reference; do not modify or reintroduce that implementation.

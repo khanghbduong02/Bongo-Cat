@@ -11,7 +11,7 @@ body:
         - 先说**问题**：你现在想做什么，而 BongoCat 让你做不成？
         - 再说**方案**：你的想法可以很粗略，写下来总比不写好。
 
-        如果 BongoCat 已经有这个功能但表现不对，走[问题反馈](https://github.com/ayangweb/BongoCat/issues/new/choose)会更快修好；如果同样的想法已经有 issue，请在下面补充你的使用场景，不要重复开一个。
+        如果 BongoCat 已经有这个功能但表现不对，走[问题反馈](https://github.com/khanghbduong02/Bongo-Cat/issues/new/choose)会更快修好；如果同样的想法已经有 issue，请在下面补充你的使用场景，不要重复开一个。
 
   - type: dropdown
     id: platform

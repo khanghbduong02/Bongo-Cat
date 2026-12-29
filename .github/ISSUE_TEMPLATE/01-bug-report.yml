@@ -10,8 +10,8 @@ body:
 
         Before you send it:
 
-        1. [Search the open issues](https://github.com/ayangweb/BongoCat/issues?q=is%3Aissue) — the bug may already be known or fixed.
-        2. Reproduce it on the [latest release](https://github.com/ayangweb/BongoCat/releases/latest). A problem that only happens on your machine is often an older version.
+        1. [Search the open issues](https://github.com/khanghbduong02/Bongo-Cat/issues?q=is%3Aissue) — the bug may already be known or fixed.
+        2. Reproduce it on the [latest release](https://github.com/khanghbduong02/Bongo-Cat/releases/latest). A problem that only happens on your machine is often an older version.
         3. Open **Settings > About > Software information**, click **Copy**, and paste the JSON below. It carries the version, the system and the runtime state, and no file path, model name or key sequence, so it is safe to share.
 
   - type: dropdown

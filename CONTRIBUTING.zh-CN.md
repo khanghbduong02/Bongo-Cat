@@ -92,9 +92,3 @@ just schema
 
 不得在议题、拉取请求、日志、截图或测试数据中包含真实用户路径、按键序列、剪贴板内容、私有模型
 数据、凭据或签名密钥。
-
-## 历史版本
-
-重构前的实现仅保留在受保护的
-[`pre-refactor-tauri`](https://github.com/ayangweb/BongoCat/tree/pre-refactor-tauri) 分支中。该分支仅供历史参考；
-请勿修改或重新接入其中的实现。

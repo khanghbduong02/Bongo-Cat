@@ -10,8 +10,8 @@ body:
 
         提交前请先做三件事：
 
-        1. [搜索现有 issue](https://github.com/ayangweb/BongoCat/issues?q=is%3Aissue)，这个问题可能已经有人反馈或修复。
-        2. 确认能在[最新版本](https://github.com/ayangweb/BongoCat/releases/latest)上复现。很多「只有我这儿有问题」其实是版本落后。
+        1. [搜索现有 issue](https://github.com/khanghbduong02/Bongo-Cat/issues?q=is%3Aissue)，这个问题可能已经有人反馈或修复。
+        2. 确认能在[最新版本](https://github.com/khanghbduong02/Bongo-Cat/releases/latest)上复现。很多「只有我这儿有问题」其实是版本落后。
         3. 打开「设置 > 关于 > 软件信息」点击**复制**，把 JSON 粘贴到下面的输入框。它包含版本、系统与运行状态，不含文件路径、模型名称和按键序列，可以放心分享。
 
   - type: dropdown

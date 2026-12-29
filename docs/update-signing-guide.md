@@ -14,7 +14,7 @@
 > `cargo-packager-updater 0.2.3`，签名端由 `crates/bongocat-packaging` 调用
 > `cargo_packager::sign`，macOS 载荷是 `.app.tar.gz`、Windows 载荷复用 NSIS 安装器，
 > 各附一个 `.sig`。检查地址是
-> `https://github.com/ayangweb/BongoCat/releases/latest/download/latest.json`：**一份共享
+> `https://github.com/khanghbduong02/Bongo-Cat/releases/latest/download/latest.json`：**一份共享
 > manifest**（`platforms` 映射按 `<os>-<arch>` 给出每个 target 的载荷），由每个构建 job 写出的
 > `<os>-<arch>.json` fragment 在发布前用 `just manifest` 合并而成。
 >
