@@ -493,12 +493,18 @@ on-screen session with a custom picture, and the macOS build.
   facts and a generated Windows x64 portable zip under `website/download/`.
   `website/README.md` covers Vercel deployment and package rebuild steps.
 - The hero and the OBS illustration show the real cat, not an icon mock:
-  `website/assets/bongo-cat.webp` is a 6 s transparent loop (breath, eye
-  blink, A/S/D presses with the model's own key images, mouse click) and
-  `website/assets/bongo-cat-idle.png` is the still poster that `app.js` swaps
-  in for `prefers-reduced-motion: reduce`. Both are rendered from the bundled
-  `standard` Live2D model by `tools/render_bongo_cat_animation.py` (Cubism Core
-  DLL plus a CPU rasterizer; see `website/README.md`).
+  `website/assets/bongo-cat-demo.webp` (8 s, 612x414) adds a browser bar to the
+  612x354 cat render: after a fixed `github.com/` prefix the cat types the
+  account name `khanghbduong02` key by key, the cursor and the cat's mouse paw
+  move back and forth, then it clicks "Open GitHub" (the button changes to
+  "Opened"). `bongo-cat-demo-idle.png` is the poster `app.js` swaps in for
+  `prefers-reduced-motion: reduce`. `website/assets/bongo-cat.webp` is the same
+  8 s cat timeline without the browser bar, used by the OBS illustration, with
+  `bongo-cat-idle.png` as its poster. All four are produced by
+  `tools/render_bongo_cat_animation.py` (Cubism Core DLL plus a CPU rasterizer;
+  see `website/README.md`): the cat frames come from the bundled `standard`
+  Live2D model, and the browser bar and pointer are drawn over them with
+  Pillow.
 - Local package build for this round: `bongocat-app` release build with the
   GNU toolchain, thin LTO and 16 codegen units, plus
   `--config 'profile.release.package.gpui-pre-windows.debug-assertions=true'`

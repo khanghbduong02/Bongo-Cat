@@ -6,7 +6,7 @@
 
 - Added "Settings → Picture kits" to import a picture kit folder or a `.bckit` archive, preview its poses in a test box, show the imported kit in the model window, edit its style, colors, keyboard layout, placement and paw split line, choose your own PNG picture for the keyboard or mouse layer (or remove it), export it as a `.bckit` file, and clear it to return to the Live2D model. The active kit is saved automatically and restored on the next start.
 - Added "OBS browser source" on the Picture kits page to start a local transparent page for OBS Studio, copy its address with one click, and stop it when you are done.
-- Added the static download website under `website/`, showing the real Bongo Cat animation (breath, eye blink, A/S/D key presses and a mouse click rendered from the bundled Live2D model), plus a release-checked Windows x64 portable download.
+- Added the static download website under `website/`, showing the real Bongo Cat animation (breath, eye blink, typing the account name `khanghbduong02` after a fixed `github.com/` prefix with the model's own key images, moving the mouse back and forth and clicking Open GitHub, rendered from the bundled Live2D model), plus a release-checked Windows x64 portable download.
 
 ## 2.4.1 - 2026-10-28
 

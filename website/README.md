@@ -14,28 +14,42 @@ passes the Content-Security-Policy in `vercel.json` unchanged.
 | `app.js` | Reads `release.json` (version, size, SHA-256), wires the copy button. |
 | `release.json` | Generated when a package is built; the page falls back to HTML text if missing. |
 | `download/` | The downloadable Windows x64 zip, produced from a local build (see below). |
-| `assets/` | App icon (`icon.png`, `favicon.ico`) copied from `resources/icons/`, and the real cat animation (`bongo-cat.webp`, `bongo-cat-idle.png`). |
+| `assets/` | App icon (`icon.png`, `favicon.ico`) copied from `resources/icons/`, and the real cat animations (`bongo-cat-demo.webp` / `bongo-cat-demo-idle.png` for the hero, `bongo-cat.webp` / `bongo-cat-idle.png` for the OBS illustration). |
 | `vercel.json` | Security headers, CSP and cache rules for Vercel. |
 
-## Real cat animation
+## Real cat animations
 
-`assets/bongo-cat.webp` (6 s transparent loop, 612x354) and its still poster
-`assets/bongo-cat-idle.png` are rendered from the bundled `standard` Live2D
-model, not drawn by hand. The loop shows the app's cat with its breath and eye
-blink, pressing A, S and D with the model's own key images, and clicking the
-mouse. `app.js` swaps the loop for the poster when the visitor sets
-`prefers-reduced-motion: reduce`.
+The cat frames in all four files are rendered from the bundled `standard` Live2D
+model, not drawn by hand. The 8 s timeline drives the model's breath and eye
+blink and presses the model's own key images to type the account name
+`khanghbduong02` after a fixed `github.com/` prefix. The cursor and the cat's
+mouse paw then move back and forth, and the pointer clicks "Open GitHub". The
+browser bar, text, button and cursor are drawn with Pillow in the same frames.
 
-To regenerate both files from the repository root:
+- `assets/bongo-cat-demo.webp` (612x414, hero): the cat under the browser bar.
+  After the fixed `github.com/` prefix, the account name appears character by
+  character in the address field with the matching key pressed on the keyboard,
+  the cursor and the cat's mouse paw move back and forth, and the "Open GitHub"
+  button changes to "Opened" on the click.
+- `assets/bongo-cat-demo-idle.png`: the hero frame shown when the visitor sets
+  `prefers-reduced-motion: reduce`, with the full account name and "Opened".
+- `assets/bongo-cat.webp` (612x354, transparent) and `assets/bongo-cat-idle.png`:
+  the same cat timeline without the browser bar, used by the OBS illustration.
+
+`app.js` swaps an animation for the image named by its `data-still` attribute
+when the visitor asks for reduced motion.
+
+To regenerate the four files from the repository root:
 
 ```sh
 python tools/render_bongo_cat_animation.py
 ```
 
-The script needs Python 3 with `numpy` and `Pillow`. It drives the model through
-the vendored Cubism Core DLL and rasterizes the drawables on the CPU; a run
-takes a few minutes. The timeline (key times, mouse click, loop length) is at
-the top of the script.
+The script needs Python 3 with `numpy` and `Pillow`. The browser bar uses
+Consolas and Segoe UI on Windows, with a Pillow fallback on other systems. It
+drives the model through the vendored Cubism Core DLL and rasterizes the
+drawables on the CPU; a run takes a few minutes. The timeline (account name, key
+times, cursor path, click, loop length) is at the top of the script.
 
 ## Deploy to Vercel
 

@@ -1,6 +1,6 @@
 // Small, dependency-free enhancements for the static download page:
 // reads release.json for version/size/hash facts, wires the SHA-256 copy
-// button, swaps the real cat animation for its still poster when the visitor
+// button, swaps each real cat animation for its still poster when the visitor
 // asks for reduced motion, and keeps the footer year current. Without
 // JavaScript the page still works with its built-in fallbacks.
 (() => {
@@ -111,7 +111,8 @@
     if (!window.matchMedia) return;
     if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     document.querySelectorAll("img[data-animated-cat]").forEach((image) => {
-      image.src = "assets/bongo-cat-idle.png";
+      const still = image.dataset.still;
+      if (still) image.src = still;
     });
   };
 
