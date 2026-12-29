@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BongoCat — a cat that plays along with your keyboard and mouse</title>
+  <meta name="description" content="BongoCat is a desktop cat that reacts to your keyboard, mouse and gamepad. Import picture kits, edit their style in the app, and stream them to OBS as a transparent browser source.">
+  <meta name="theme-color" content="#0b0d12">
+  <meta property="og:title" content="BongoCat — a cat that plays along with your keyboard and mouse">
+  <meta property="og:description" content="Desktop cat overlay with Live2D models, editable picture kits and a local OBS browser source. Download the Windows preview build.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="assets/favicon.ico" sizes="any">
+  <link rel="icon" href="assets/icon.png" type="image/png">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="#top">
+        <img src="assets/icon.png" alt="" width="36" height="36">
+        <span>BongoCat</span>
+      </a>
+      <nav aria-label="Main navigation">
+        <a href="#features">Features</a>
+        <a href="#kits">Picture kits</a>
+        <a href="#obs">OBS output</a>
+        <a href="#download">Download</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+      <a class="header-link" href="https://github.com/khanghbduong02/Bongo-Cat" rel="noopener">Source on GitHub</a>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="pulse-dot"></span><span>Windows x64 preview · v<span data-release-version>2.4.1</span></span></p>
+          <h1>A cat that plays along with your <span class="accent">keyboard</span> and <span class="accent-2">mouse</span>.</h1>
+          <p class="lead">BongoCat sits on your desktop and reacts to every key press, click and gamepad move. Import your own art as a picture kit, style it in the app, and send it to OBS as a transparent browser source.</p>
+          <div class="cta-row">
+            <a class="button primary" data-release-link href="download/BongoCat-2.4.1-windows-x64-portable.zip" download>
+              Download for Windows <span class="button-note">.zip</span>
+            </a>
+            <a class="button ghost" href="#download">How to install</a>
+          </div>
+          <dl class="release-facts">
+            <div>
+              <dt>Version</dt>
+              <dd>v<span data-release-version>2.4.1</span></dd>
+            </div>
+            <div>
+              <dt>Size</dt>
+              <dd data-release-size>See download</dd>
+            </div>
+            <div>
+              <dt>System</dt>
+              <dd>Windows 10 / 11 · x64</dd>
+            </div>
+          </dl>
+          <div class="hash-row" data-release-hash hidden>
+            <span class="hash-label">SHA-256</span>
+            <code data-release-sha></code>
+            <button type="button" class="copy-button" data-copy-sha>Copy</button>
+          </div>
+          <p class="fine">Portable build: unzip it, run <code>bongocat-app.exe</code>, done. <a href="#download">See what is inside</a>.</p>
+        </div>
+
+        <div class="hero-art" aria-hidden="true">
+          <div class="stage">
+            <div class="stage-glow"></div>
+            <div class="cat-frame">
+              <img data-animated-cat src="assets/bongo-cat.webp" alt="" width="612" height="354" decoding="async">
+            </div>
+            <div class="chip chip-obs"><span class="chip-dot"></span> Local only · 127.0.0.1</div>
+            <div class="chip chip-kit">Live2D cat · reacts to every key</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="features">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">Features</p>
+          <h2>Everything on your desktop, nothing in the cloud.</h2>
+          <p class="section-lead">A small companion app for Windows and macOS. It watches your real input, draws the cat's reactions on an overlay window, and stays out of the way in the system tray.</p>
+        </div>
+        <div class="card-grid">
+          <article class="feature-card">
+            <div class="icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M7.5 14h9"/></svg>
+            </div>
+            <h3>Live2D cat models</h3>
+            <p>Three bundled models — standard, keyboard and gamepad. The cat's eyes and paws follow your cursor and react to keys, mouse buttons and gamepad sticks in real time.</p>
+          </article>
+          <article class="feature-card">
+            <div class="icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-4.5-4.5L7 20"/></svg>
+            </div>
+            <h3>Picture kits</h3>
+            <p>Bring your own character as a folder or a single <code>.bckit</code> archive. A kit supplies four pose pictures — idle, left paw, right paw, both paws — and the look of the keyboard and mouse.</p>
+          </article>
+          <article class="feature-card">
+            <div class="icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+            </div>
+            <h3>Kit editor in the app</h3>
+            <p>Pick a theme, key shape and colors. Tune glow, key gap, roundness, opacity and size. Choose keyboard size, visible rows and layers, placement, the paw split line and WASD pinning while the preview updates. You can also use your own PNG picture for the keyboard or mouse layer, then replace or remove it.</p>
+          </article>
+          <article class="feature-card">
+            <div class="icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M7 12l3 3 7-7"/></svg>
+            </div>
+            <h3>Saved and restored</h3>
+            <p>Your active kit is saved automatically and loaded again on the next start. Use <strong>Export .bckit</strong> to write the same archive to any folder and share it with others.</p>
+          </article>
+          <article class="feature-card">
+            <div class="icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="13" rx="2.5"/><path d="M8 21h8M12 17v4"/><circle cx="12" cy="10.5" r="2.5"/></svg>
+            </div>
+            <h3>OBS browser source</h3>
+            <p>Start a local transparent page with one click and add its address as an OBS Studio Browser Source. No keying, no window capture, no internet connection. Live2D models keep using window capture.</p>
+          </article>
+          <article class="feature-card">
+            <div class="icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"/><path d="m9 12 2 2 4-4"/></svg>
+            </div>
+            <h3>Local and private</h3>
+            <p>No accounts, no telemetry, no network calls. Gamepad, shortcuts, tray controls and a settings window in nine languages round out the app.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section--alt" id="kits">
+      <div class="wrap split">
+        <div class="split-copy">
+          <p class="kicker">Picture kits</p>
+          <h2>Your art, your keyboard, your pose rules.</h2>
+          <p class="section-lead">A picture kit is a folder or a <code>.bckit</code> file. The app checks every picture and value on import, so a bad file never breaks the overlay.</p>
+          <ol class="steps">
+            <li>
+              <span class="step-num">1</span>
+              <div>
+                <h3>Open the picture kits page</h3>
+                <p>Right-click the tray icon, open Settings, and go to <strong>Picture kits</strong>.</p>
+              </div>
+            </li>
+            <li>
+              <span class="step-num">2</span>
+              <div>
+                <h3>Import a kit</h3>
+                <p>Pick a kit folder or a <code>.bckit</code> archive. Use the test box to press keys and check the pose preview.</p>
+              </div>
+            </li>
+            <li>
+              <span class="step-num">3</span>
+              <div>
+                <h3>Style it live</h3>
+                <p>Change colors, key shape, layout and the paw split line. Add your own keyboard or mouse PNG picture. Every change is validated, saved and drawn on the overlay immediately.</p>
+              </div>
+            </li>
+            <li>
+              <span class="step-num">4</span>
+              <div>
+                <h3>Export and share</h3>
+                <p>Write the edited kit to a new <code>.bckit</code> file and send it to a friend.</p>
+              </div>
+            </li>
+          </ol>
+        </div>
+        <aside class="code-card" aria-label="Kit folder layout example">
+          <div class="code-card-head">
+            <span class="dot-row"><i></i><i></i><i></i></span>
+            <span>my-cat/</span>
+          </div>
+          <pre><code>my-cat/
+├─ kit.json
+├─ poses/
+│  ├─ idle.png
+│  ├─ left-paw.png
+│  ├─ right-paw.png
+│  └─ both-paws.png
+└─ input/
+   ├─ keyboard.png   <span class="c-muted">optional</span>
+   └─ mouse.png      <span class="c-muted">optional</span></code></pre>
+          <div class="code-card-foot">
+            <p>Style, layout, placement and split line live in <code>kit.json</code>. All paths are relative; only PNG pictures are accepted.</p>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="section" id="obs">
+      <div class="wrap split split--reverse">
+        <div class="obs-card" aria-label="OBS window capture example">
+          <div class="obs-window">
+            <div class="obs-titlebar">
+              <span class="dot-row"><i></i><i></i><i></i></span>
+              <span>OBS Studio — Window Capture</span>
+            </div>
+            <div class="obs-preview">
+              <div class="checker" aria-hidden="true"></div>
+              <div class="obs-cat">
+                <img data-animated-cat src="assets/bongo-cat.webp" alt="" width="612" height="354" loading="lazy" decoding="async">
+              </div>
+            </div>
+            <div class="obs-props">
+              <div class="obs-row"><span>Source</span><code>Window Capture</code></div>
+              <div class="obs-row"><span>Window</span><code>BongoCat</code></div>
+              <div class="obs-row"><span>Canvas</span><code>1920 × 1080</code></div>
+            </div>
+          </div>
+          <p class="art-caption">Illustration: the real Live2D cat captured with OBS Window Capture. The one-click browser source serves picture kits.</p>
+        </div>
+        <div class="split-copy">
+          <p class="kicker">OBS output</p>
+          <h2>Transparent output for OBS in one click.</h2>
+          <p class="section-lead">BongoCat can serve the picture-kit overlay from a local address with a transparent background. Add it as a Browser Source in OBS Studio and it drops straight over your scene or webcam.</p>
+          <ol class="steps">
+            <li>
+              <span class="step-num">1</span>
+              <div>
+                <h3>Start the local output</h3>
+                <p>On the Picture kits page, open <strong>OBS browser source</strong> and press <strong>Start local output</strong>. A local address appears, for example <code>http://127.0.0.1:51234/</code>.</p>
+              </div>
+            </li>
+            <li>
+              <span class="step-num">2</span>
+              <div>
+                <h3>Add a Browser Source in OBS</h3>
+                <p>Press <strong>Copy URL</strong> next to the address and paste it into the URL field of a new Browser Source. Set the size to your canvas, for example 1920 × 1080.</p>
+              </div>
+            </li>
+            <li>
+              <span class="step-num">3</span>
+              <div>
+                <h3>Go live</h3>
+                <p>The source shows the cat and its input layers with a real transparent background and follows every key press. Press <strong>Stop</strong> when you are done.</p>
+              </div>
+            </li>
+          </ol>
+          <div class="note">
+            <strong>Good to know</strong>
+            <ul>
+              <li>The page is served on <code>127.0.0.1</code> only and needs no internet connection.</li>
+              <li>Browser source output carries picture kits. Live2D models still work best with OBS window capture.</li>
+              <li>The output starts stopped each time you open the app.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section--alt" id="download">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">Download</p>
+          <h2>Get BongoCat for Windows.</h2>
+          <p class="section-lead">A portable preview build of this site's app version. No installer, no background service: unzip the folder and run the executable.</p>
+        </div>
+        <div class="download-grid">
+          <div class="download-card">
+            <div class="download-head">
+              <img src="assets/icon.png" alt="" width="56" height="56">
+              <div>
+                <h3>BongoCat for Windows x64</h3>
+                <p>Portable preview · v<span data-release-version>2.4.1</span> · <span data-release-size>see release.json</span></p>
+              </div>
+            </div>
+            <a class="button primary wide" data-release-link href="download/BongoCat-2.4.1-windows-x64-portable.zip" download>Download .zip</a>
+            <dl class="download-meta">
+              <div><dt>Requirements</dt><dd>Windows 10 or 11, 64-bit</dd></div>
+              <div><dt>Package</dt><dd><code>bongocat-app.exe</code>, models and runtime files</dd></div>
+              <div><dt>License</dt><dd>Apache-2.0 (Live2D Cubism Core under its own terms)</dd></div>
+              <div data-release-hash hidden><dt>SHA-256</dt><dd><code class="break" data-release-sha></code></dd></div>
+            </dl>
+          </div>
+          <div class="install-card">
+            <h3>Install in four steps</h3>
+            <ol class="plain-steps">
+              <li>Download the zip and extract it to a folder you can write to, for example <code>Documents\BongoCat</code>. Keep the files together.</li>
+              <li>Run <code>bongocat-app.exe</code>. A cat appears on your desktop and a tray icon appears in the taskbar.</li>
+              <li>Right-click the tray icon and open <strong>Settings</strong> to pick a model, import a picture kit, or start the OBS browser source.</li>
+              <li>To close the app, use <strong>Quit</strong> in the tray menu.</li>
+            </ol>
+            <div class="note note--warn">
+              <strong>Before you run it</strong>
+              <ul>
+                <li>This build is not code-signed yet. Windows SmartScreen may show a warning: choose <strong>More info</strong>, then <strong>Run anyway</strong>.</li>
+                <li>The package includes Live2D Cubism Core and Live2D sample models. Their licenses are in the <code>licenses</code> folder of the zip; review the Live2D Cubism SDK terms before you redistribute the package.</li>
+                <li>Only the Windows x64 build is in this download. macOS builds come from the repository's release pipeline.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="faq">
+      <div class="wrap faq-wrap">
+        <div class="section-head">
+          <p class="kicker">FAQ</p>
+          <h2>Common questions</h2>
+        </div>
+        <details>
+          <summary>Does BongoCat need an internet connection?</summary>
+          <p>No. The app works offline: input, models, picture kits and the OBS browser source all stay on your computer. The OBS page is served on <code>127.0.0.1</code> and loads nothing from other sites.</p>
+        </details>
+        <details>
+          <summary>How is this different from the Live2D models?</summary>
+          <p>Live2D models are animated characters that follow your input. Picture kits are static pose pictures with a drawn keyboard and mouse layer that the app styles and splits between the left and right paw. You can switch between them at any time; the last picture kit you used is restored on the next start.</p>
+        </details>
+        <details>
+          <summary>Can I stream the Live2D cat with the OBS browser source?</summary>
+          <p>Not yet. The browser source output serves picture kits. For Live2D models, add the transparent BongoCat window to OBS with window capture.</p>
+        </details>
+        <details>
+          <summary>Is it free?</summary>
+          <p>Yes. BongoCat is open source under the Apache-2.0 license. The bundled Live2D Cubism Core and models follow Live2D's own license terms, listed in the package's <code>licenses</code> folder and in the source repository.</p>
+        </details>
+        <details>
+          <summary>Which languages does the app speak?</summary>
+          <p>English, Simplified Chinese, Traditional Chinese, Arabic, Vietnamese, Brazilian Portuguese, Korean, French and Russian.</p>
+        </details>
+        <details>
+          <summary>How do I remove it?</summary>
+          <p>Quit the app from the tray menu and delete the folder you extracted. Settings, saved models and your saved picture kit live in the app's data folder (<code>%APPDATA%\com.ayangweb.bongo-cat</code>, in its <code>development</code> or <code>production</code> subfolder); delete that folder too if you want a clean slate.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <div class="footer-brand">
+        <img src="assets/icon.png" alt="" width="28" height="28">
+        <span>BongoCat</span>
+      </div>
+      <p class="footer-note">© <span data-year>2026</span> BongoCat contributors. Open source under Apache-2.0. Live2D Cubism Core © Live2D, Inc., used under the Live2D Cubism SDK terms. Inspired by Bongo-Cat-Mver by MMmmmoko.</p>
+      <div class="footer-links">
+        <a href="https://github.com/khanghbduong02/Bongo-Cat" rel="noopener">Source code</a>
+        <a href="#top">Back to top</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
