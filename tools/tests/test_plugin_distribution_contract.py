@@ -131,7 +131,7 @@ class PluginDistributionContractTests(unittest.TestCase):
     def test_production_uses_one_fixed_signed_catalog_url(self):
         self.assertEqual(
             rust_constant("PLUGIN_CATALOG_URL"),
-            "https://raw.githubusercontent.com/ayangweb/BongoCat/plugin-catalog/plugins.json",
+            "https://raw.githubusercontent.com/khanghbduong02/Bongo-Cat/plugin-catalog/plugins.json",
         )
         source = read(APP_SOURCE)
         self.assertIn("PLUGIN_CATALOG_URL", source)

@@ -40,7 +40,7 @@ version = "2.4.1"
 edition = "2024"
 rust-version = "1.97"
 license = "Apache-2.0"
-repository = "https://github.com/ayangweb/BongoCat"
+repository = "https://github.com/khanghbduong02/Bongo-Cat"
 publish = false
 
 [workspace.dependencies]

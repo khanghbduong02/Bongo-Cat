@@ -28,8 +28,8 @@
 //!
 //! `--extract-release-notes` is the fourth, and it composes the document the other two
 //! entry points publish: each changelog's entry for this version, followed by the download
-//! links, the model gallery and the sponsor list. Those last three are generated here
-//! rather than authored in the changelogs, because the asset names, the download URLs and
+//! links and the sponsor list. Those are generated here rather than authored in the
+//! changelogs, because the asset names, the download URLs and
 //! the version are all facts this crate already owns — a hand-written copy in
 //! `CHANGELOG.md` would be a second place to correct on every release, with no gate that
 //! could tell it had drifted.
@@ -219,7 +219,7 @@ const UPDATE_MANIFEST_NAME: &str = "latest.json";
 /// under. A release job can therefore only announce the payload it produced itself.
 const UPDATE_FRAGMENT_SUFFIX: &str = ".json";
 /// The repository that publishes releases; the manifest links its assets from here.
-const RELEASE_REPOSITORY_URL: &str = "https://github.com/ayangweb/BongoCat";
+const RELEASE_REPOSITORY_URL: &str = "https://github.com/khanghbduong02/Bongo-Cat";
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
@@ -458,7 +458,7 @@ options:
   --extract-release-notes <file>
                            compose this version's release notes from CHANGELOG.md
                            and CHANGELOG.zh-CN.md, followed by the download
-                           links, model gallery and sponsors this tool knows, and
+                           links and sponsors this tool knows, and
                            write them to <file>, instead of packaging; takes no
                            other option
   --generate-signing-key <file>
@@ -889,7 +889,7 @@ fn packaging_config(
     config.identifier = Some(BUNDLE_IDENTIFIER.to_owned());
     config.description =
         Some("A desktop pet that reacts to your keyboard, mouse and gamepad input.".to_owned());
-    config.homepage = Some("https://github.com/ayangweb/BongoCat".to_owned());
+    config.homepage = Some(RELEASE_REPOSITORY_URL.to_owned());
     config.authors = Some(vec!["ayangweb".to_owned()]);
     // No `license_file`: cargo-packager uses it only to add an end-user EULA page
     // to the NSIS installer, which the product does not ask for. The Apache-2.0
@@ -1328,31 +1328,6 @@ const RELEASE_CHANGELOG_ZH_NAME: &str = "CHANGELOG.zh-CN.md";
 /// has.
 const RELEASE_NOTES_LANGUAGE_SEPARATOR: &str = "---";
 
-/// The model gallery every release points readers at.
-///
-/// A link, not prose: the gallery is the answer to "where do I get more models",
-/// and it is the same for every version, so a changelog entry is the wrong place for
-/// it — two files would have to be edited per release to restate a URL that never
-/// changes. The URL is composed here rather than read from the repository's
-/// `repository` field, because that field names the source tree and this is a
-/// different repository.
-const MODELS_GALLERY_NAME: &str = "Awesome-BongoCat";
-const MODELS_GALLERY_URL: &str = "https://github.com/ayangweb/Awesome-BongoCat";
-
-/// The Homebrew tap macOS readers are pointed at as a third option.
-///
-/// The link goes to the tap's repository rather than to an install command, because
-/// this document is also rendered by the update window, which shows prose and links
-/// but has nowhere to put a shell command a reader could copy. The tap's own README
-/// carries `brew tap` and `brew install`.
-///
-/// `Homebrew` is the tool's own name, so the label is the same in both languages and
-/// is deliberately not a translation slot. The tap is a distribution channel this
-/// project does not build or sign, so it is named as one option among the two
-/// official disk images rather than as the recommended way to install.
-const HOMEBREW_TAP_NAME: &str = "Homebrew";
-const HOMEBREW_TAP_URL: &str = "https://github.com/ayangweb/Homebrew-BongoCat";
-
 /// The sponsors every release lists, in the order they are shown.
 ///
 /// Names and URLs only, so both languages link the same two entries under their own
@@ -1367,8 +1342,8 @@ const RELEASE_SPONSORS: [(&str, &str); 2] = [
 /// One language's copy for the block the release appends after the changelog entry.
 ///
 /// The changelog says what changed; this says the things a reader of a release page
-/// cannot get out of it — where to get this version, where to get more models, and
-/// who sponsors the project. It is generated rather than authored in
+/// cannot get out of it — where to get this version and who sponsors the project.
+/// It is generated rather than authored in
 /// `CHANGELOG.md` because every fact in it is one this crate already owns: the asset
 /// names come from [`ReleaseTarget::download_asset`], the URLs from
 /// [`release_asset_url`], and the version from the same `CARGO_PKG_VERSION` the
@@ -1405,9 +1380,6 @@ struct ReleaseNoteAppendix {
     /// The two macOS variants, which are separate downloads.
     apple_silicon_label: &'static str,
     intel_label: &'static str,
-    /// Heading of the models section. Its single row is a bare link: the gallery's own
-    /// name says what it is, so a sentence describing it only repeats the heading.
-    models_heading: &'static str,
     /// Heading of the sponsors section.
     sponsors_heading: &'static str,
 }
@@ -1421,7 +1393,6 @@ const APPENDIX_ENGLISH: ReleaseNoteAppendix = ReleaseNoteAppendix {
     macos_label: "macOS 12+",
     apple_silicon_label: "Apple Silicon",
     intel_label: "Intel",
-    models_heading: "More models",
     sponsors_heading: "Sponsors",
 };
 
@@ -1443,7 +1414,6 @@ const APPENDIX_CHINESE: ReleaseNoteAppendix = ReleaseNoteAppendix {
     macos_label: "macOS 12+",
     apple_silicon_label: "Apple Silicon",
     intel_label: "Intel",
-    models_heading: "更多模型",
     sponsors_heading: "赞助商",
 };
 
@@ -1494,7 +1464,7 @@ fn truncate_release_notes(notes: &str) -> String {
 /// thematic break into the one document the release page and the update window both show.
 ///
 /// What changed is only half of what a reader of a release page needs: the download
-/// links, the model gallery and the sponsor disclosure are the same for every version
+/// links and the sponsor disclosure are the same for every version
 /// and are facts this crate already holds, so they are generated here and appended to
 /// each language's block. They are deliberately *not* in the changelog files — a
 /// versioned record of a release is the wrong home for text that has to be restated by
@@ -1576,17 +1546,12 @@ fn render_release_note_appendix(copy: &ReleaseNoteAppendix) -> String {
         copy.windows_note,
     ));
     appendix.push_str(&format!(
-        "- **{}**: [{}]({}) | [{}]({}) | [{HOMEBREW_TAP_NAME}]({HOMEBREW_TAP_URL})\n\n",
+        "- **{}**: [{}]({}) | [{}]({})\n\n",
         copy.macos_label,
         copy.apple_silicon_label,
         release_asset_url(&ReleaseTarget::MacosAarch64.download_asset()),
         copy.intel_label,
         release_asset_url(&ReleaseTarget::MacosX86_64.download_asset()),
-    ));
-
-    appendix.push_str(&format!("## {}\n\n", copy.models_heading));
-    appendix.push_str(&format!(
-        "- [{MODELS_GALLERY_NAME}]({MODELS_GALLERY_URL})\n\n"
     ));
 
     appendix.push_str(&format!("## {}\n\n", copy.sponsors_heading));
@@ -2864,7 +2829,7 @@ mod tests {
                     version: version.to_owned(),
                     entry: super::ManifestEntry {
                         url: format!(
-                            "https://github.com/ayangweb/BongoCat/releases/download/v{version}/BongoCat-{key}.{extension}"
+                            "https://github.com/khanghbduong02/Bongo-Cat/releases/download/v{version}/BongoCat-{key}.{extension}"
                         ),
                         signature: format!("signature-for-{key}"),
                         format: format.to_owned(),
@@ -2938,7 +2903,7 @@ mod tests {
             serde_json::to_vec_pretty(&super::ManifestFragment {
                 version: version.to_owned(),
                 entry: super::ManifestEntry {
-                    url: format!("https://github.com/ayangweb/BongoCat/releases/download/v{version}/x.app.tar.gz"),
+                    url: format!("https://github.com/khanghbduong02/Bongo-Cat/releases/download/v{version}/x.app.tar.gz"),
                     signature: "signature".to_owned(),
                     format: "app".to_owned(),
                 },
@@ -3022,7 +2987,7 @@ mod tests {
                 serde_json::to_vec_pretty(&super::ManifestFragment {
                     version: version.to_owned(),
                     entry: super::ManifestEntry {
-                        url: "https://github.com/ayangweb/BongoCat/releases/download/v0.0.1/x"
+                        url: "https://github.com/khanghbduong02/Bongo-Cat/releases/download/v0.0.1/x"
                             .to_owned(),
                         signature: "signature".to_owned(),
                         format: "app".to_owned(),
@@ -3238,10 +3203,7 @@ mod tests {
             format!(
                 "## {downloads}\n\n\
                  - **{windows_label}**: [{windows_arch}]({windows_url}) | {windows_note}\n\
-                 - **{macos_label}**: [{apple_silicon}]({apple_url}) | [{intel}]({intel_url}) | \
-                 [Homebrew](https://github.com/ayangweb/Homebrew-BongoCat)\n\n\
-                 ## {models}\n\n\
-                 - [{gallery}]({gallery_url})\n\n\
+                 - **{macos_label}**: [{apple_silicon}]({apple_url}) | [{intel}]({intel_url})\n\n\
                  ## {sponsors}\n\n\
                  - [NexaRelay](https://api.nexarelay.com)\n\
                  - [ChooseC API](https://api.choosec.cn)",
@@ -3255,9 +3217,6 @@ mod tests {
                 apple_url = super::release_asset_url(&apple),
                 intel = copy.intel_label,
                 intel_url = super::release_asset_url(&intel),
-                models = copy.models_heading,
-                gallery = super::MODELS_GALLERY_NAME,
-                gallery_url = super::MODELS_GALLERY_URL,
                 sponsors = copy.sponsors_heading,
             )
         };
@@ -3328,9 +3287,8 @@ mod tests {
                  plain text",
             );
         }
-        // Per language: one installer, two disk images, the tap, the gallery and both
-        // sponsors.
-        assert_eq!(links, 14, "unexpected link count in {notes}");
+        // Per language: one installer, two disk images and both sponsors.
+        assert_eq!(links, 10, "unexpected link count in {notes}");
     }
 
     /// The two sources sit at the same level and in a fixed order: the changelog's own

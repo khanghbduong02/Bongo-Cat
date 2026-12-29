@@ -8,9 +8,9 @@
 //! a build behind a corporate proxy has to work without being configured twice.
 
 /// The repository that publishes BongoCat releases.
-pub const RELEASE_REPOSITORY_OWNER: &str = "ayangweb";
+pub const RELEASE_REPOSITORY_OWNER: &str = "khanghbduong02";
 
-pub const RELEASE_REPOSITORY_NAME: &str = "BongoCat";
+pub const RELEASE_REPOSITORY_NAME: &str = "Bongo-Cat";
 
 /// The mutable branch that holds only the current signed plugin catalog.
 ///
@@ -19,7 +19,7 @@ pub const RELEASE_REPOSITORY_NAME: &str = "BongoCat";
 /// Keeping it off `releases/latest` means an application release can never
 /// displace plugin discovery.
 pub const PLUGIN_CATALOG_URL: &str =
-    "https://raw.githubusercontent.com/ayangweb/BongoCat/plugin-catalog/plugins.json";
+    "https://raw.githubusercontent.com/khanghbduong02/Bongo-Cat/plugin-catalog/plugins.json";
 
 /// The plugin-owned Minisign public key, base64 of the complete public-key box.
 ///

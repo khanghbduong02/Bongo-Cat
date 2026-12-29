@@ -56,7 +56,7 @@ mod tests {
             } => {
                 assert_eq!(
                     catalog_url,
-                    "https://raw.githubusercontent.com/ayangweb/BongoCat/plugin-catalog/plugins.json"
+                    "https://raw.githubusercontent.com/khanghbduong02/Bongo-Cat/plugin-catalog/plugins.json"
                 );
                 assert!(!platform.is_empty());
                 assert!(!public_key.is_empty());
