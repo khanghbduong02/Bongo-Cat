@@ -15,8 +15,8 @@ English | [Tiếng Việt](README.vi-VN.md)
   </thead>
   <tbody>
     <tr>
-      <td width="50%" align="center"><img src="https://i0.hdslb.com/bfs/openplatform/56f72568579bb44284382fe1f9b9049a700282d3.png" alt="macOS" width="100%" /></td>
-      <td width="50%" align="center"><img src="https://i0.hdslb.com/bfs/openplatform/65129576aa3062f840d0640c060298c1d52b9be2.png" alt="Windows" width="100%" /></td>
+      <td width="50%" align="center"><img src="docs/images/readme-en-macos.png" alt="BongoCat Settings on macOS in English" width="100%" /></td>
+      <td width="50%" align="center"><img src="docs/images/readme-en-windows.png" alt="BongoCat Settings on Windows in English" width="100%" /></td>
     </tr>
   </tbody>
 </table>

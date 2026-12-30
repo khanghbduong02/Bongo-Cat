@@ -716,7 +716,7 @@ mod tests {
     #[test]
     fn the_platform_face_draws_the_scripts_a_plugin_may_publish() {
         let font = crate::load_platform_font().expect("platform font");
-        for text in ["Ready", "Start / スタート", "Restart / やり直し", "25:00"] {
+        for text in ["Ready", "Start / スタート", "Restart / やりなおし", "25:00"] {
             for character in text.chars() {
                 assert!(
                     font.has_glyph(character),

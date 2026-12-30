@@ -15,8 +15,8 @@
   </thead>
   <tbody>
     <tr>
-      <td width="50%" align="center"><img src="https://i0.hdslb.com/bfs/openplatform/56f72568579bb44284382fe1f9b9049a700282d3.png" alt="macOS" width="100%" /></td>
-      <td width="50%" align="center"><img src="https://i0.hdslb.com/bfs/openplatform/65129576aa3062f840d0640c060298c1d52b9be2.png" alt="Windows" width="100%" /></td>
+      <td width="50%" align="center"><img src="docs/images/readme-vi-macos.png" alt="Cài đặt BongoCat trên macOS bằng tiếng Việt" width="100%" /></td>
+      <td width="50%" align="center"><img src="docs/images/readme-vi-windows.png" alt="Cài đặt BongoCat trên Windows bằng tiếng Việt" width="100%" /></td>
     </tr>
   </tbody>
 </table>
