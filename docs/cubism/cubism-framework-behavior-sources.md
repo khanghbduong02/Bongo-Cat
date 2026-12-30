@@ -1,20 +1,18 @@
 # Cubism Framework Behavior Sources
 
-状态：R5 `5-r.5` 行为来源已固定；最终发布合规清单待完成
-初始记录日期：2026-08-30
-最后核对日期：2026-09-24
+Status: R5 `5-r.5` behavior sources are pinned; the final release compliance checklist is pending
+Initially recorded: 2026-08-30
+Last reviewed: 2026-09-24
 
-> 本文是工程溯源与测试设计，不构成法律意见，也不授权复制、翻译或重新许可 Live2D 源码。
+> This document is engineering provenance and test design. It is not legal advice and does not authorize copying, translating or relicensing Live2D source.
 
 ## 1. Pinned Source Tree
 
-当前本地验证使用 Cubism Native Framework R5 tag `5-r.5`，commit
-`145155d2c5bdd8d23475cef9cc3ab46d3220190c`。Samples tag `5-r.5` 为 commit
-`b8024738f108e6003e4925193e8d5ec04cd18196`。
+Current local verification uses Cubism Native Framework R5 tag `5-r.5`, commit `145155d2c5bdd8d23475cef9cc3ab46d3220190c`. Samples tag `5-r.5` is commit `b8024738f108e6003e4925193e8d5ec04cd18196`.
 
-`tools/inspect-cubism-sdk.py` 会在维护者合法取得的 SDK ZIP 中校验以下关键文件的 Git blob SHA，并同时输出每个文件的 SHA-256。Git blob SHA 用于证明文件属于固定 tree；最终 SDK archive SHA-256 仍是发布供应链门禁。
+`tools/inspect-cubism-sdk.py` verifies the Git blob SHA of the following key files in the SDK ZIP the maintainer legally obtained, and also outputs each file's SHA-256. The Git blob SHA proves the file belongs to the pinned tree; the final SDK archive SHA-256 remains the release supply-chain gate.
 
-| 行为域                   | R5 文件                                                    | Git blob SHA                               |
+| Behavior domain          | R5 file                                                    | Git blob SHA                               |
 | ------------------------ | ---------------------------------------------------------- | ------------------------------------------ |
 | model3 resource setting  | `Framework/src/CubismModelSettingJson.cpp`                 | `8b9fa84d5d74a0882b2d5f20322862606207c6a6` |
 | breath                   | `Framework/src/Effect/CubismBreath.cpp`                    | `9312b1f96b25380670856f9cecc3dee33ea9ad02` |
@@ -34,14 +32,12 @@
 | Metal renderer           | `Framework/src/Rendering/Metal/CubismRenderer_Metal.mm`    | `d46eddfb748669a55e6c47ea22bfba5774ec4504` |
 | Metal shader set         | `Framework/src/Rendering/Metal/Shaders/MetalShaders.metal` | `696adec0e2e38e1fa83d499f1369c388bab1576a` |
 
-OpenGL 条目是独立的 R5 renderer 行为来源，用于审查 encoded-space 兼容假设；它们不证明
-Mver commit 所链接的实际 Cubism/SFML build 版本。颜色验收仍需 Mver provenance 与目标机
-readback 证据。
+The OpenGL entries are an independent R5 renderer behavior source used to review encoded-space compatibility assumptions; they do not prove the actual Cubism/SFML build version linked by the Mver commit. Color acceptance still needs Mver provenance and target-machine readback evidence.
 
-平台 Samples 只用于观察官方装配顺序，不作为 BongoCat 架构模板：
+Platform Samples are used only to observe the official assembly order and are not an architecture template for BongoCat:
 
-| 平台  | Sample source                                           | Git blob SHA                               |
-| ----- | ------------------------------------------------------- | ------------------------------------------ |
+| Platform | Sample source                                           | Git blob SHA                               |
+| -------- | ------------------------------------------------------- | ------------------------------------------ |
 | D3D11 | `Samples/D3D11/Demo/proj.d3d11.cmake/src/LAppModel.cpp` | `7e9a02c5e650a84e64e50db1569fc576a9906a81` |
 | Metal | `Samples/Metal/Demo/proj.ios.cmake/src/LAppModel.mm`    | `70773176cd224fc8ed3db8d62c0c5ffaba365dcf` |
 
@@ -55,12 +51,11 @@ readback 证据。
 | expression     | Preserve add, multiply and overwrite semantics, fade weight, replacement and overlap behavior                                                                           | Multiple expressions applied in different orders with normalized parameter snapshots                                       |
 | update order   | Make ordering explicit and stable across eye blink, expression, look, breath, physics, lip sync and pose                                                                | One fixture where reordering produces a different result, checked against an approved R5 oracle                            |
 | physics        | Parse physics3 inputs/outputs/vertices, normalize parameter ranges, use deterministic delta time, stabilize and interpolate consistently                                | Temporary standard-package contract plus local imported-model diagnosis; authorized physics3 model sampled across fixed delta sequences and large-frame recovery remains required |
+| pose           | Parse groups/links, initialize parts, fade visible parts and copy linked opacity                                                                                        | Authorized pose3 fixture with group switch and exact time checkpoints                                                      |
+| renderer       | Consume Core drawable/offscreen order, texture, opacity, culling, packed color/alpha blend, multiply/screen color and mask/inverted-mask data using premultiplied alpha | D3D11 and Metal capture plus normalized draw/offscreen command trace; platform pixels may differ within declared tolerance |
+| lifecycle      | Keep moc bytes alive through Model, release Model before Moc, and release GPU resources after the last snapshot                                                         | Repeated load/switch/destroy and failed prepare/validate/commit tests                                                      |
 
-2026-09-29 补充：`PhysicsSettings[].Output` 可以是空数组。官方 `physics3.json` schema
-（`Live2D/CubismSpecs` 的 `FileFormats/physics3.json.md`）把 `Output` 列为 required **键**但
-不约束数组长度，编辑器导出的模型普遍带有模拟了粒子却不写回任何参数的设置项。本仓库曾要求
-非空输出，拒绝了本可用的真实模型；`bongocat-live2d` 的求值器本就按官方语义处理（逐设置
-分配输出缓冲并按输出列表迭代，空列表即无回写），因此校验层与求值层已对齐（ADR-0077）。
+2026-09-29 addendum: `PhysicsSettings[].Output` may be an empty array. The official `physics3.json` schema (`FileFormats/physics3.json.md` in `Live2D/CubismSpecs`) lists `Output` as a required **key** but does not constrain array length; models exported by editors commonly contain settings that simulate particles without writing back any parameter. This repository once required non-empty output and rejected real models that were usable; the `bongocat-live2d` evaluator already handled the official semantics (allocating an output buffer per setting and iterating the output list, with an empty list meaning no write-back), so validation and evaluation are now aligned (ADR-0077).
 | pose           | Parse groups/links, initialize parts, fade visible parts and copy linked opacity                                                                                        | Authorized pose3 fixture with group switch and exact time checkpoints                                                      |
 | renderer       | Consume Core drawable/offscreen order, texture, opacity, culling, packed color/alpha blend, multiply/screen color and mask/inverted-mask data using premultiplied alpha | D3D11 and Metal capture plus normalized draw/offscreen command trace; platform pixels may differ within declared tolerance |
 | lifecycle      | Keep moc bytes alive through Model, release Model before Moc, and release GPU resources after the last snapshot                                                         | Repeated load/switch/destroy and failed prepare/validate/commit tests                                                      |
@@ -69,23 +64,9 @@ BongoCat must freeze the product-visible update order as a typed Rust contract a
 
 The three shipped models do not reference physics3 or pose3. They can validate motion, expression and renderer paths, but cannot satisfy physics/pose acceptance. A separately authorized fixture is required; user models found on a developer machine are not copied into the repository or CI.
 
-The SDK-independent motion3/exp3 parser and numeric evaluator now lives in
-`bongocat-live2d-playback`; model-package resource preparation and key-image
-resolution live in `bongocat-live2d-render`; `bongocat-live2d` retains the Core
-adapter, reference breath, and bounded physics3 evaluation. These crate splits do
-not change the R5 oracle, license, or the remaining authorized-fixture/black-box
-physics/pose evidence gates.
+The SDK-independent motion3/exp3 parser and numeric evaluator now lives in `bongocat-live2d-playback`; model-package resource preparation and key-image resolution live in `bongocat-live2d-render`; `bongocat-live2d` retains the Core adapter, reference breath, and bounded physics3 evaluation. These crate splits do not change the R5 oracle, license, or the remaining authorized-fixture/black-box physics/pose evidence gates.
 
-2026-09-24 follow-up: the fixed Mver `CubismBreath` path calls
-`AddParameterValue`, so the BongoCat reference-breath contribution is additive
-(`current + value * weight`) before Core clamping; it must not use the
-motion/expression-style target blend. The Mver source tree does not identify its
-linked Framework revision. Its update shape is consistent with the 4-r.x
-sample, while BongoCat deliberately retains the pinned R5 fixed-step/interpolation
-contract. The Rust evaluator also converts sub-rig angles from degrees to radians exactly once; a
-second conversion would reduce a 30-degree input to roughly 0.52 degrees. The evaluator also
-skips root-particle outputs and clamps raw physics values before applying `Output.Weight`, matching
-the R5 path. This correction does not claim a complete Mver physics oracle.
+2026-09-24 follow-up: the pinned Mver `CubismBreath` path calls `AddParameterValue`, so the BongoCat reference-breath contribution is additive (`current + value * weight`) before Core clamping; it must not use the motion/expression-style target blend. The Mver source tree does not identify its linked Framework revision. Its update shape is consistent with the 4-r.x sample, while BongoCat deliberately retains the pinned R5 fixed-step/interpolation contract. The Rust evaluator also converts sub-rig angles from degrees to radians exactly once; a second conversion would reduce a 30-degree input to roughly 0.52 degrees. The evaluator also skips root-particle outputs and clamps raw physics values before applying `Output.Weight`, matching the R5 path. This correction does not claim a complete Mver physics oracle.
 
 ## 3. License Boundary
 

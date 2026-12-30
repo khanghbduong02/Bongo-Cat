@@ -1,73 +1,37 @@
 # ADR-0043: Startup Item Backend via auto-launch
 
-状态：Accepted；Windows 后端由 ADR-0095 取代，macOS 保持不变
-日期：2026-09-17
-取代：ADR-0013
-修订：ADR-0051 取代了"Development 构建从此支持启动项"这一条决策——开发构建现在按构建环境汇报
-`Unsupported(BuildEnvironment)`，不再注册登录项。本文档的其余部分（`auto-launch` 后端、
-LaunchAgent plist、HKCU Run、`--run-seconds 0`、契约变体保留、环境隔离命名）继续有效。
+Status: Accepted; the Windows backend was superseded by ADR-0095, macOS is unchanged
+Date: 2026-09-17
+Supersedes: ADR-0013
+Revision: ADR-0051 superseded the decision that "Development builds now support startup items" — development builds now report `Unsupported(BuildEnvironment)` according to the build environment and no longer register a login item. The rest of this document (`auto-launch` backend, LaunchAgent plist, HKCU Run, `--run-seconds 0`, retained contract variants, environment-isolated naming) remains valid.
 
 ## Context
 
-ADR-0013 建立了环境隔离的双平台启动项能力：Windows 使用 HKCU Run，macOS 13+
-Production `.app` 使用 `SMAppService.mainAppService`，macOS 12 与 Development
-构建明确报告 unsupported。该实现（`P7-STARTUP-ITEM-PLATFORM`、
-`P5-STARTUP-ITEM-UI`）已通过双平台 smoke 与 CI 验收。
+ADR-0013 established an environment-isolated two-platform startup item capability: Windows used HKCU Run, macOS 13+ Production `.app` used `SMAppService.mainAppService`, and macOS 12 and Development builds explicitly reported unsupported. That implementation (`P7-STARTUP-ITEM-PLATFORM`, `P5-STARTUP-ITEM-UI`) passed two-platform smoke and CI acceptance.
 
-产品决策改变：启动项是用户可直接感知的功能，macOS 12 用户（产品声明的首发
-平台）和 Development 构建不应被排除。同时，维护两套平台后端（HKCU 注册表
-raw binding、objc2 ServiceManagement）只为一项可选能力付出不成比例的成本。
-经评审选择成熟的开源方案 `auto-launch` crate（crates.io 最新稳定版 0.6.0，
-MIT，活跃维护）统一双平台后端。
+The product decision changed: the startup item is a feature users directly notice, and macOS 12 users (a launch platform declared by the product) and Development builds should not be excluded. At the same time, maintaining two platform backends (HKCU registry raw binding, objc2 ServiceManagement) for one optional capability cost disproportionately. After review, the mature open-source `auto-launch` crate was chosen (latest stable on crates.io 0.6.0, MIT, actively maintained) to unify the two-platform backend.
 
 ## Decision
 
-- 引入 `auto-launch = "=0.6.0"` 作为 `bongocat-platform` 的双平台启动项后端，
-  替换 `startup_item_macos.rs` 与 `startup_item_windows.rs` 的手写实现。
-- macOS 使用 `MacOSLaunchMode::LaunchAgent`：enable 写
-  `~/Library/LaunchAgents/{app_name}.plist`（`Label`、
-  `AssociatedBundleIdentifiers`、`ProgramArguments`、`RunAtLoad`），disable
-  删除 plist，`is_enabled` 检查 plist 存在。该机制在 macOS 12/13+ 行为一致，
-  无 TCC 授权、无特权要求、不触碰 SMAppService 状态。注册项在系统设置的
-  后台项目列表中可见（经 `AssociatedBundleIdentifiers` 关联应用）。
-- Windows 使用 `WindowsEnableMode::CurrentUser`：写入
-  `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`，并同步写入
-  `StartupApproved\Run` 启用标记，`is_enabled` 同时尊重任务管理器的禁用覆盖。
-- 环境隔离保留：`StartupItemEnvironment` 仍映射为不同的
-  `app_name`（`BongoCat Development` / `BongoCat Production`）。macOS 上是
-  不同的 plist Label 与文件名，Windows 上是不同的注册表 value name，开发与
-  生产互不覆盖，Development 构建从此支持启动项。
-- 启动命令统一携带 `--run-seconds 0`（显式产品启动语义）；Windows 侧由
-  auto-launch 按 MSVCRT 参数规则对 executable 加引号拼接。
-- 共享 contract（`StartupItemState`、`StartupItemError`、
-  `StartupItemUnsupportedReason`）保持不变以稳定 UI/typed command 边界；
-  后端现只会产生 `Enabled`、`Disabled` 与错误。`Stale`、`RequiresApproval`、
-  `NotFound` 与 `Unsupported(OperatingSystem/BuildEnvironment)` 保留为契约
-  变体但当前无生产者，UI 对其的处理分支继续作为防御性路径存在。
-- 启用、禁用仍只能由显式用户 command 触发；失败不改变配置、不阻塞
-  input/runtime/renderer，与 ADR-0013 的隔离与容错原则一致。
+- Introduce `auto-launch = "=0.6.0"` as the two-platform startup item backend of `bongocat-platform`, replacing the hand-written implementations in `startup_item_macos.rs` and `startup_item_windows.rs`.
+- macOS uses `MacOSLaunchMode::LaunchAgent`: enable writes `~/Library/LaunchAgents/{app_name}.plist` (`Label`, `AssociatedBundleIdentifiers`, `ProgramArguments`, `RunAtLoad`), disable deletes the plist, and `is_enabled` checks whether the plist exists. This mechanism behaves the same on macOS 12/13+, requires no TCC authorization or privileges and does not touch SMAppService state. The registered item is visible in the system settings login items list (linked to the application through `AssociatedBundleIdentifiers`).
+- Windows uses `WindowsEnableMode::CurrentUser`: it writes `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` and also writes the `StartupApproved\Run` enable marker, and `is_enabled` respects the Task Manager disable override as well.
+- Environment isolation is kept: `StartupItemEnvironment` still maps to distinct `app_name` values (`BongoCat Development` / `BongoCat Production`). On macOS these are different plist labels and file names; on Windows they are different registry value names, so development and production never overwrite each other, and Development builds now support startup items.
+- The startup command always carries `--run-seconds 0` (explicit product startup semantics); on Windows, auto-launch quotes the executable and joins arguments following MSVCRT rules.
+- The shared contract (`StartupItemState`, `StartupItemError`, `StartupItemUnsupportedReason`) is unchanged to keep the UI/typed command boundary stable; the backend now only produces `Enabled`, `Disabled` and errors. `Stale`, `RequiresApproval`, `NotFound` and `Unsupported(OperatingSystem/BuildEnvironment)` remain contract variants with no current producer, and the UI handling branches for them remain as defensive paths.
+- Enabling and disabling can still only be triggered by an explicit user command; failures do not change configuration or block input/runtime/renderer, consistent with the isolation and fault-tolerance principles of ADR-0013.
 
 ## Consequences
 
-- macOS 12 获得启动项支持；macOS 13+ 的注册方式从 SMAppService 变为
-  LaunchAgent plist，不再有 requires-approval 状态。
-- LaunchAgent 项随登录由 launchd 拉起（`RunAtLoad`），enable 后不立即启动、
-  也无 launchctl bootstrap；ProgramArguments 直接运行 bundle 内可执行文件，
-  与用户双击 `.app` 的启动语义存在差异（工作目录、环境变量更空），属已知
-  且可接受的行为。
-- Windows 不再检测 stale（安装位置变化后 `is_enabled` 仍为 enabled，启动时
-  才会失败）；用户重新开关一次即可修复。ADR-0013 的 stale 状态由此退役。
-- plist 由 auto-launch 以字符串模板生成，路径含 XML 特殊字符时可能生成
-  无效 plist；产品路径不含此类字符，作为上游已知边界记录。
-- `objc2-service-management` 依赖随 SMAppService 后端一并移除。
+- macOS 12 gains startup item support; on macOS 13+ the registration method changes from SMAppService to a LaunchAgent plist, and there is no requires-approval state anymore.
+- The LaunchAgent item is launched by launchd at login (`RunAtLoad`); enabling it does not start it immediately and there is no launchctl bootstrap. ProgramArguments runs the executable inside the bundle directly, which differs from the user double-clicking `.app` (emptier working directory and environment variables); this is known and acceptable behavior.
+- Windows no longer detects stale entries (after the install location changes, `is_enabled` still reports enabled and failure only appears at startup); the user can fix it by toggling once. The stale state of ADR-0013 is thereby retired.
+- The plist is generated by auto-launch from a string template; paths containing XML special characters could produce an invalid plist. Product paths contain no such characters; this is recorded as a known upstream boundary.
+- The `objc2-service-management` dependency is removed together with the SMAppService backend.
 
 ## Verification
 
-- 单元测试覆盖环境命名隔离、错误 code 稳定性与后端构造。
-- opt-in smoke（`cargo test -p bongocat-platform -- --ignored`）驱动当前
-  平台 disabled -> enabled -> disabled 并恢复原状态，且不触及另一环境的
-  注册项。
-- macOS `--startup-item-smoke` 产品 smoke 继续验证 Production 安装态
-  lifecycle（现映射到 LaunchAgent plist）。
-- 双平台完整门禁（fmt、严格 Clippy、workspace test）通过；Windows
-  实机回归由 CI 承担。
+- Unit tests cover environment naming isolation, error code stability and backend construction.
+- The opt-in smoke (`cargo test -p bongocat-platform -- --ignored`) drives disabled -> enabled -> disabled on the current platform and restores the original state, without touching the other environment's registration.
+- The macOS `--startup-item-smoke` product smoke continues to verify the Production installed lifecycle (now mapped to a LaunchAgent plist).
+- The full two-platform gate (fmt, strict Clippy, workspace test) passes; real Windows regression is covered by CI.

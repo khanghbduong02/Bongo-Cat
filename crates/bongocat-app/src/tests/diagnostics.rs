@@ -8,7 +8,7 @@ use bongocat_model_store::{ModelStoreDiagnostic, ModelStoreError};
 ///
 /// Twelve store codes reach this arm, and the issue template asks a reporter to
 /// paste the `reason` field. A log that folded them all into one
-/// `model_store_failed` answered nothing — the reported symptom ("模型包无效",
+/// `model_store_failed` answered nothing — the reported symptom ("invalid model package",
 /// one message for an invalid package, a held lock, a source that moved) is
 /// indistinguishable in it. The resource that would have narrowed it further
 /// can be a user path, so it stays out of the log on purpose; the code is the

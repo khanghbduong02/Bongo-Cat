@@ -180,9 +180,10 @@ impl Render for UpdateView {
             .gap_2()
             .w_full();
         if phase.offers_check() {
-            // Idle 是首次检查；UpToDate 和 Failed 都意味着至少检查过一次，动作是"再来一次"。
-            // 用"重新检查"而不是"重试"：点击走的是完整的 check → available → 重新下载，
-            // 不是续传，措辞必须与真实动作一致。
+            // Idle is the first check; UpToDate and Failed both mean a check has
+            // already run, so the action is "check again". Use "recheck" rather
+            // than "retry": the click runs the full check -> available -> download
+            // flow, not a resume, so the wording must match the real action.
             let check_key = if matches!(phase, UpdatePhase::UpToDate | UpdatePhase::Failed { .. }) {
                 "update.action.recheck"
             } else {

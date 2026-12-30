@@ -23,7 +23,7 @@ fn an_annotated_key_table_is_still_a_legacy_key_table() {
         root.path(),
         LEGACY_CONFIG_FILE,
         r#"{
-	//键鼠模式下的表情快捷键
+	// Expression shortcuts in keyboard/mouse mode
 	"standard" : {
 		"hand" : [
 			[ 9 ],   //Tab
@@ -111,7 +111,7 @@ fn comments_are_removed_outside_strings_and_nowhere_else() {
 /// UTF-8 — which detection would again report as an ordinary package.
 #[test]
 fn comment_removal_leaves_multibyte_text_intact() {
-    let text = "{\n  // 默认表情\n  \"standard\": { \"hand\": [[9]] }\n}";
+    let text = "{\n  // biểu cảm mặc định\n  \"standard\": { \"hand\": [[9]] }\n}";
     assert_eq!(
         without_json_comments(text),
         "{\n  \n  \"standard\": { \"hand\": [[9]] }\n}"

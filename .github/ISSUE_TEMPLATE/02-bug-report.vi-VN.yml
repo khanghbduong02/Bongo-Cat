@@ -1,0 +1,134 @@
+name: 🐞 Báo cáo lỗi
+description: Một tính năng không hoạt động như tài liệu mô tả
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Cảm ơn bạn đã dành thời gian báo cáo. BongoCat phát hành cho Windows và macOS.
+
+        Trước khi gửi:
+
+        1. [Tìm trong các issue đang mở](https://github.com/khanghbduong02/Bongo-Cat/issues?q=is%3Aissue) — lỗi có thể đã được biết hoặc đã được sửa.
+        2. Thử lại trên [bản phát hành mới nhất](https://github.com/khanghbduong02/Bongo-Cat/releases/latest). Lỗi chỉ xảy ra trên máy bạn thường là do phiên bản cũ.
+        3. Mở **Cài đặt > Giới thiệu > Thông tin phần mềm**, nhấp **Sao chép**, rồi dán JSON vào ô bên dưới. JSON chứa phiên bản, hệ thống và trạng thái runtime, không chứa đường dẫn tệp, tên mô hình hay chuỗi phím, nên có thể chia sẻ an toàn.
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Nền tảng
+      description: Lỗi xảy ra trên hệ điều hành nào? Linux không nằm trong phạm vi phát hành, nên các báo cáo về Linux sẽ không được xử lý.
+      options:
+        - Windows
+        - macOS
+        - Linux (không nằm trong phạm vi phát hành)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Lỗi xảy ra ở đâu?
+      description: Phần nào của BongoCat liên quan, để báo cáo đến đúng bộ phận phân loại.
+      options:
+        - Hiển thị, chuyển động hoặc biểu cảm của mô hình
+        - "Thư viện mô hình: nhập, xóa hoặc trạng thái mô hình"
+        - "Cửa sổ mô hình: kích thước, vị trí, độ mờ, xuyên qua chuột"
+        - "Nhập liệu: bàn phím"
+        - "Nhập liệu: chuột"
+        - "Nhập liệu: tay cầm"
+        - Phím tắt
+        - "Ngoại hình & ngôn ngữ"
+        - "Ứng dụng & hệ thống: khởi động cùng hệ thống, biểu tượng khay hoặc thanh menu, nhật ký"
+        - Cập nhật
+        - Bố cục hoặc câu chữ trong cửa sổ cài đặt
+        - Cài đặt, khởi chạy hoặc lời nhắc quyền
+        - Vấn đề khác
+    validations:
+      required: true
+
+  - type: textarea
+    id: software-information
+    attributes:
+      label: Thông tin phần mềm
+      description: 'Mở **Cài đặt > Giới thiệu**, nhấp **Sao chép** dưới Thông tin phần mềm, rồi dán JSON vào đây. Nếu cửa sổ cài đặt không mở được, hãy ghi phiên bản bạn đã cài.'
+      render: json
+      placeholder: |
+        {
+          "app_version": "2.0.0",
+          "platform": "macos",
+          "runtime_health": "ready"
+        }
+    validations:
+      required: true
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: Chuyện gì đã xảy ra?
+      description: Bạn thấy gì, bạn mong đợi gì, và có thông báo nào trên màn hình. Hãy mô tả kết quả, không cần đoán nguyên nhân.
+      placeholder: Chú mèo biến mất ngay khi tôi nhấn phím, và cửa sổ mô hình không còn trên thanh tác vụ.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Các bước tái hiện
+      description: Bộ bước ngắn nhất để thấy lỗi lại từ lúc khởi động. Ghi rõ bạn đang dùng mô hình nào.
+      placeholder: |
+        1. Khởi động BongoCat và chờ cửa sổ mô hình
+        2. Mở Cài đặt > Cửa sổ mô hình, đặt Tỉ lệ cửa sổ thành 50%
+        3. Nhấn phím A
+        4. Mô hình bị cắt ở mép phải
+    validations:
+      required: true
+
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: Lỗi xảy ra thường xuyên đến mức nào?
+      options:
+        - Lần nào cũng xảy ra
+        - Thường xuyên
+        - Thỉnh thoảng
+        - Chỉ một lần
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Nhật ký ứng dụng
+      description: 'Không bắt buộc, nhưng hữu ích nhất cho lỗi nhập liệu và hiển thị. Đặt **Mức nhật ký** thành **Chi tiết chẩn đoán** trong **Cài đặt > Ứng dụng & hệ thống > Nhật ký**, tái hiện lỗi một lần, rồi mở thư mục nhật ký từ **Cài đặt > Giới thiệu > Nhật ký ứng dụng** và kéo tệp nhật ký hôm nay vào đây. Nhật ký không bao giờ ghi nội dung phím, clipboard hay nội dung tệp.'
+      render: text
+    validations:
+      required: false
+
+  - type: upload
+    id: screenshots
+    attributes:
+      label: Ảnh chụp hoặc đoạn ghi ngắn
+      description: Ảnh chụp lỗi, hoặc đoạn ghi ngắn khi chú mèo chơi sai chuyển động hoặc biểu cảm.
+    validations:
+      required: false
+      accept: .png,.jpg,.jpeg,.gif,.webm,.mp4,.mov,.log,.txt,.zip
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Thông tin thêm
+      description: Bạn đang làm gì lúc đó, ứng dụng khác liên quan, hoặc liên kết đến mô hình bạn đang dùng.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Trước khi gửi
+      options:
+        - label: Tôi đã tìm trong các issue đang mở và đây không phải báo cáo trùng lặp.
+          required: true
+        - label: Tôi đã xóa dữ liệu riêng tư khỏi báo cáo — đường dẫn tệp, chuỗi phím, nội dung clipboard và tệp mô hình cá nhân.
+          required: true

@@ -1,57 +1,50 @@
-# ADR-0068: 设置窗口销毁与进程内导航记忆
+# ADR-0068: Settings window destruction and in-process navigation memory
 
-状态：已接受（2026-09-25）
-依赖：ADR-0002（GPUI 设置 UI）、ADR-0035（更新 worker 与更新窗口）
+Status: Accepted (2026-09-25)
+Depends on: ADR-0002 (GPUI settings UI), ADR-0035 (update worker and update window)
 
-## 背景
+## Background
 
-设置窗口过去关闭后只隐藏，根 `Entity` 和 GPUI 窗口会一直保留到进程退出；更新窗口过去关闭后立即销毁。
-两种行为不一致，也让不常打开的设置窗口长期保留窗口级资源。
+The settings window used to hide on close: its root `Entity` and GPUI window stayed alive until the process exited. The update window used to be destroyed immediately on close. The two behaviors were inconsistent, and the rarely opened settings window kept window-level resources for a long time.
 
-设置窗口的侧边栏选择由 `gpui-kit` 的 `Settings` 组件保存在 window-keyed state 中。窗口销毁后这份
-状态会随窗口一起释放；如果不做桥接，用户每次重新打开设置都会回到第一个页面。
+The settings window sidebar selection is stored in window-keyed state by the `gpui-kit` `Settings` component. When the window is destroyed, this state is released with it; without a bridge, the user would return to the first page every time they reopened settings.
 
-## 决策
+## Decision
 
-### 1. 设置和更新窗口关闭即销毁
+### 1. Settings and update windows are destroyed on close
 
-- 设置窗口标题栏 close、设置窗口 toggle 和显式关闭路径统一销毁 GPUI 窗口；
-- 更新窗口保持既有的关闭即销毁行为；
-- 窗口销毁不停止 runtime、输入、音频、frame source、overlay 或更新 worker；
-- 两次打开之间不保留窗口实例，下一次打开重新创建 GPUI window、根 `Entity` 和组件状态；
-- Windows 任务栏按钮的期望可见性由 coordinator 保留，窗口不存在时先保存意图，下一次创建时应用，
-  不因设置窗口已销毁而把合法的配置变更报告为失败。
+- The settings window title bar close, the settings window toggle and explicit close paths all destroy the GPUI window;
+- the update window keeps its existing destroy-on-close behavior;
+- window destruction does not stop the runtime, input, audio, frame source, overlay or update worker;
+- no window instance survives between two opens; the next open recreates the GPUI window, root `Entity` and component state;
+- the coordinator retains the desired visibility of the Windows taskbar button: when the window does not exist it saves the intent first and applies it on the next creation, so a valid configuration change is not reported as a failure just because the settings window was destroyed.
 
-### 2. 进程内记住设置侧边栏页面
+### 2. Remember the settings sidebar page in-process
 
-`ProductCoordinator` 持有一个 `SettingsNavigationMemory`。它是进程内、非持久化的单一 owner：
+`ProductCoordinator` holds a `SettingsNavigationMemory`. It is the single in-process, non-persistent owner:
 
-1. 设置页面通过 `SettingPage::title_suffix` 的公开渲染回调报告当前一级页面；
-2. 报告只更新 `SettingsNavigationMemory`，不把导航选择写入配置文件或 runtime snapshot；
-3. 新设置窗口把 memory 中的 page index 传给 `Settings::default_selected_index`；
-4. 应用重启重新创建 coordinator，导航回到 Appearance。
+1. The settings page reports the current top-level page through the public render callback `SettingPage::title_suffix`;
+2. the report only updates `SettingsNavigationMemory`, and navigation choices are not written to the configuration file or runtime snapshot;
+3. a new settings window passes the page index from memory to `Settings::default_selected_index`;
+4. restarting the application recreates the coordinator, and navigation returns to Appearance.
 
-这样既利用了 `gpui-kit` 现有的 sidebar 行为，又不复制或接管第三方 `SettingsState`。导航记忆只覆盖
-一级页面；页面内的草稿、搜索词和未完成表单仍随窗口销毁，不跨窗口保存。
+This uses the existing sidebar behavior of `gpui-kit` without copying or taking over the third-party `SettingsState`. Navigation memory covers top-level pages only; drafts, search terms and unfinished forms inside a page are still destroyed with the window and are not kept across windows.
 
-### 3. Shutdown 与窗口回调
+### 3. Shutdown and window callbacks
 
-普通 close 的 UI 清理发生在窗口销毁前：取消快捷键捕获、清理模型拖放并请求 flush 待提交设置。
-runtime、输入和后台 worker 的 shutdown 顺序不变。Windows GPUI 0.2.2 的最终 `WM_DESTROY` 兼容
-退出路径仍只用于显式 Quit 后的产品 owner 关闭阶段；普通设置/更新窗口销毁必须由双平台原生 smoke
-验证。
+Normal close UI cleanup happens before window destruction: it cancels shortcut capture, clears model drag-and-drop and requests a flush of pending settings. The shutdown order of the runtime, input and background workers is unchanged. The Windows GPUI 0.2.2 final `WM_DESTROY` compatibility exit path is still used only for the product owner shutdown phase after an explicit Quit; normal settings/update window destruction must be verified by native smoke on both platforms.
 
-## 结果
+## Consequences
 
-- 不再长期保留不常打开的设置窗口资源；
-- 更新窗口行为回到原有的即时销毁语义；
-- 设置窗口仍能在同一进程内恢复上次一级侧边栏页面；
-- 应用重启后不会恢复旧进程中的 UI 导航选择；
-- 窗口级 GPUI state 不跨窗口保存，避免把草稿、搜索和异步操作意外带到下一次打开。
+- Resources of the rarely opened settings window are no longer kept for a long time;
+- update window behavior returns to its original immediate-destroy semantics;
+- the settings window can still restore the last top-level sidebar page within the same process;
+- an application restart does not restore UI navigation choices from an old process;
+- window-level GPUI state is not kept across windows, avoiding accidentally carrying drafts, search terms and async operations into the next open.
 
-## 验证
+## Verification
 
-- `SettingsNavigationMemory` contract 覆盖默认值、页面更新和 clone 后的进程内保持；
-- 设置窗口 smoke 覆盖 close 后 handle/window 被清除、重新 open 使用新实例并恢复 snapshot；
-- Windows/macOS 原生 smoke 仍需分别覆盖真实标题栏 close、窗口销毁、重建和侧边栏页面恢复；
-- 显式 Quit 的双平台 shutdown 顺序和 GPUI `WM_DESTROY` 兼容门禁保持不变。
+- The `SettingsNavigationMemory` contract covers defaults, page updates and in-process retention after clone;
+- settings window smoke covers clearing the handle/window after close, reopening with a new instance and restoring the snapshot;
+- native Windows/macOS smoke must still separately cover real title bar close, window destruction, recreation and sidebar page restoration;
+- the two-platform shutdown order for explicit Quit and the GPUI `WM_DESTROY` compatibility gate remain unchanged.

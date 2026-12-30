@@ -11,9 +11,9 @@ target
 *.sln
 *.sw?
 
-# WorkBuddy AI 本地项目数据（工作记忆、项目级 skill），不属于构建产物
+# WorkBuddy AI local project data (working memory, project-level skill) — not a build artifact
 .workbuddy-ai/
 .workbuddy/
 
-# Freebuff 本地项目数据（项目级会话状态），不属于构建产物
+# Freebuff local project data (project-level session state) — not a build artifact
 .freebuff/

@@ -14,7 +14,7 @@ fn missing_selected_model_falls_back_to_the_standard_preset_at_startup() {
     });
     configured.model.imported_models = vec![ImportedModelMetadata {
         id: "ghost".to_owned(),
-        title: "幽灵模型".to_owned(),
+        title: "Mô hình ma".to_owned(),
         input_mode: ModelInputMode::Standard,
     }];
     store.commit(&configured).expect("seed selection");
@@ -55,12 +55,12 @@ fn metadata_records_for_missing_model_directories_are_pruned_at_startup() {
     configured.model.imported_models = vec![
         ImportedModelMetadata {
             id: "ghost".to_owned(),
-            title: "被手动删除".to_owned(),
+            title: "Bị xóa thủ công".to_owned(),
             input_mode: ModelInputMode::Standard,
         },
         ImportedModelMetadata {
             id: "still-there".to_owned(),
-            title: "目录仍在".to_owned(),
+            title: "Thư mục vẫn còn".to_owned(),
             input_mode: ModelInputMode::Standard,
         },
     ];
@@ -72,7 +72,7 @@ fn metadata_records_for_missing_model_directories_are_pruned_at_startup() {
         application.config().model.imported_models,
         vec![ImportedModelMetadata {
             id: "still-there".to_owned(),
-            title: "目录仍在".to_owned(),
+            title: "Thư mục vẫn còn".to_owned(),
             input_mode: ModelInputMode::Standard,
         }]
     );
@@ -92,7 +92,7 @@ fn hand_deleted_model_beside_file_manager_metadata_keeps_the_catalog_available()
     let mut configured = store.load_or_default().expect("default config").config;
     configured.model.imported_models = vec![ImportedModelMetadata {
         id: "deleted-by-hand".to_owned(),
-        title: "被手动删除".to_owned(),
+        title: "Bị xóa thủ công".to_owned(),
         input_mode: ModelInputMode::Standard,
     }];
     store.commit(&configured).expect("seed metadata");
@@ -149,7 +149,7 @@ fn model_catalog_lists_presets_in_mode_order_then_installed_models_in_import_ord
     let layout = StorageLayout::under(base.path(), BUILD_ENVIRONMENT);
     let mut application =
         Application::start_with_layout(layout.clone()).expect("start application");
-    let source = repository_root().join("shared/fixtures/model-fixtures/cases/非 ASCII 模型");
+    let source = repository_root().join("shared/fixtures/model-fixtures/cases/Mô hình không ASCII");
 
     assert_eq!(
         catalog_ids(&application),
@@ -157,8 +157,8 @@ fn model_catalog_lists_presets_in_mode_order_then_installed_models_in_import_ord
         "the presets are the three modes, in mode order"
     );
 
-    let first = import_one(&mut application, "第一只猫", source.clone());
-    let second = import_one(&mut application, "第二只猫", source);
+    let first = import_one(&mut application, "Mèo thứ nhất", source.clone());
+    let second = import_one(&mut application, "Mèo thứ hai", source);
     let imported = vec![
         "standard".to_owned(),
         "keyboard".to_owned(),
@@ -207,8 +207,8 @@ fn hand_copied_model_lands_after_the_imports_in_id_order() {
     let layout = StorageLayout::under(base.path(), BUILD_ENVIRONMENT);
     let mut application =
         Application::start_with_layout(layout.clone()).expect("start application");
-    let source = repository_root().join("shared/fixtures/model-fixtures/cases/非 ASCII 模型");
-    let imported = import_one(&mut application, "导入的猫", source);
+    let source = repository_root().join("shared/fixtures/model-fixtures/cases/Mô hình không ASCII");
+    let imported = import_one(&mut application, "Mèo đã nhập", source);
 
     // Deliberately seeded in the opposite order to the ids, so passing this
     // cannot come from the order the scan walked the directory in.
@@ -281,7 +281,7 @@ fn deleting_the_live_installed_model_falls_back_to_the_standard_preset() {
     let base = tempdir().expect("temp directory");
     let layout = StorageLayout::under(base.path(), BUILD_ENVIRONMENT);
     let mut application = Application::start_with_layout(layout).expect("start application");
-    let source = repository_root().join("shared/fixtures/model-fixtures/cases/非 ASCII 模型");
+    let source = repository_root().join("shared/fixtures/model-fixtures/cases/Mô hình không ASCII");
     let active_id = import_one(&mut application, "active", source)
         .id()
         .as_str()
@@ -334,7 +334,7 @@ fn installed_duplicate_can_be_deleted_while_same_id_preset_is_selected() {
 fn configured_installed_model_deletion_falls_back_before_restart_activation() {
     let base = tempdir().expect("temp directory");
     let layout = StorageLayout::under(base.path(), BUILD_ENVIRONMENT);
-    let source = repository_root().join("shared/fixtures/model-fixtures/cases/非 ASCII 模型");
+    let source = repository_root().join("shared/fixtures/model-fixtures/cases/Mô hình không ASCII");
     let mut application =
         Application::start_with_layout(layout.clone()).expect("start application");
     let selected_id = import_one(&mut application, "selected", source)

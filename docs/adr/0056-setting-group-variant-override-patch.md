@@ -1,45 +1,27 @@
-# ADR-0056: SettingGroup variant 与上游 GPUI Kit 固定 revision
+# ADR-0056: SettingGroup variant and a pinned upstream GPUI Kit revision
 
-状态：已接受（2026-09-23；2026-09-24、2026-09-25、2026-09-28、2026-10-06、2026-10-12 修订）
+Status: Accepted (2026-09-23; revised 2026-09-24, 2026-09-25, 2026-09-28, 2026-10-06, 2026-10-12)
 
-## 背景
+## Context
 
-模型库页面的内容是自绘卡片网格。设置窗口的组容器使用官方
-`Settings::with_group_variant(GroupBoxVariant::Outline)`，因此该页在外层多出一个卡片容器：
-边框、内边距与圆角包裹在自绘网格外面。`SettingGroup::variant(GroupBoxVariant::Normal)`
-可以在不改变其它页面的情况下移除这一层容器。
+The Model library page content is a self-drawn card grid. The settings window's group container uses the official `Settings::with_group_variant(GroupBoxVariant::Outline)`, so that page gets an extra card container on the outside: border, padding and corner radius wrap around the self-drawn grid. `SettingGroup::variant(GroupBoxVariant::Normal)` can remove that container layer without changing other pages.
 
-`gpui-kit 0.6.6` 的文档已经承诺 group variant 可单独覆盖，但实现没有对应 API。维护者向
-`longbridge/gpui-kit` 提交 issue #3202 与 PR #3203；PR 已于 2026-09-23 合并，merge commit
-为 `500852f449c05dc01920ec82f3ae2656a61d0387`。同一上游 revision 还包含
-`Popover::arrow(bool)`，可供项目内 `PopConfirm` 转发。对应能力尚未发布到 crates.io。
+The `gpui-kit 0.6.6` documentation already promised that the group variant could be overridden individually, but the implementation had no matching API. The maintainer filed issue #3202 and PR #3203 with `longbridge/gpui-kit`; the PR merged on 2026-09-23 with merge commit `500852f449c05dc01920ec82f3ae2656a61d0387`. The same upstream revision also contains `Popover::arrow(bool)`, which the project's `PopConfirm` can forward. The corresponding capability had not yet been published to crates.io.
 
-修订（2026-09-25）：ADR-0066 将模型对象拆为 Model library 与 Model behavior 两个独立页面。
-`SettingGroup::variant(GroupBoxVariant::Normal)` 只用于前者——它承载自绘卡片网格；后者是
-独立页面并使用窗口默认 Outline。这个 variant 边界不因模型行为独立成页而扩大。
+Revision (2026-09-25): ADR-0066 splits the model object into two independent pages, Model library and Model behavior. `SettingGroup::variant(GroupBoxVariant::Normal)` is used only on the former — it hosts the self-drawn card grid; the latter is an independent page and uses the window's default Outline. This variant boundary does not expand because model behavior became its own page.
 
-修订（2026-09-28）：上述能力已随 `gpui-kit v0.7.0` 发布到 crates.io，本 ADR 声明的临时
-git source 条件因此解除。
+Revision (2026-09-28): the above capability has been published to crates.io as `gpui-kit v0.7.0`, so the temporary git source condition declared in this ADR is lifted.
 
-## 决策
+## Decision
 
-- 根 workspace 直接依赖 `gpui-kit` 的 crates.io 精确 pin。2026-09-28 起该 pin 为 `=0.7.0`，
-  2026-10-06 随 v0.7.1 补丁版升到 `=0.7.1`，2026-10-12 升到 `=0.7.3`，
-  `[patch.crates-io]`、维护者 fork 依赖与 `longbridge/gpui-kit` git source 一并删除；仍禁止
-  改用未固定的 `main` branch。
-- lockfile 中 `gpui-kit`、`gpui-component`、`gpui-base`、`gpui-component-macros` 与
-  `gpui-kit-assets` 全部从同一 registry 版本解析；GPUI 本身仍来自 crates.io
-  `gpui-pre` 同步包（`=0.7.3` 要求 `0.3.9`），不引入第二套 GPUI 类型。
-- Model library 页面继续调用 `SettingGroup::variant(GroupBoxVariant::Normal)`；独立的
-  Model behavior 页面不覆盖 variant，调用点与测试 harness 不因依赖来源或页面拆分而改变。
-- `PopConfirm` 增加 `arrow(bool)` 转发，模型删除确认在按钮上方显示并启用 anchor-aligned arrow。上游同时改为由 `Root` 自动挂载 dialog、sheet 与 notification layer，因此业务根视图删除旧的 `Root::render_*_layer` 调用。
-- `deny.toml` 2026-09-28 起只允许 `https://github.com/ayangweb/gilrs`；其它 git source 仍拒绝。
+- The root workspace depends directly on an exact crates.io pin of `gpui-kit`. Since 2026-09-28 that pin is `=0.7.0`; on 2026-10-06 it moved to `=0.7.1` with the v0.7.1 patch release, and on 2026-10-12 to `=0.7.3`. `[patch.crates-io]`, the maintainer fork dependency and the `longbridge/gpui-kit` git source have all been removed; switching to an unpinned `main` branch is still forbidden.
+- In the lockfile, `gpui-kit`, `gpui-component`, `gpui-base`, `gpui-component-macros` and `gpui-kit-assets` all resolve from the same registry version; GPUI itself still comes from the crates.io `gpui-pre` synchronized package (`=0.7.3` requires `0.3.9`), and no second set of GPUI types is introduced.
+- The Model library page continues to call `SettingGroup::variant(GroupBoxVariant::Normal)`; the independent Model behavior page does not override the variant, and the call site and test harness do not change because of the dependency source or the page split.
+- `PopConfirm` gains forwarding for `arrow(bool)`; the model delete confirmation displays above the button and enables an anchor-aligned arrow. Upstream also changed `Root` to mount the dialog, sheet and notification layers automatically, so business root views remove the old `Root::render_*_layer` calls.
+- Since 2026-09-28 `deny.toml` allows only `https://github.com/ayangweb/gilrs`; other git sources are still rejected.
 
-## 影响
+## Consequences
 
-- 依赖来源最终从维护者 fork patch 切换为上游固定 commit，再切换为上游 crates.io 精确 pin；
-  两者都不再维护或信任 fork 分支。
-- `Root` layer API 迁移只删除重复挂载；窗口仍使用 `gpui_kit::component::Root`，dialog、
-  sheet 与 notification 的 owner 仍为 GPUI Kit。
-- `PopConfirm::arrow` 默认关闭以保持调用方显式选择；当前模型删除确认使用 `BottomRight` 向上显示并显式启用箭头。组件几何测试
-  固定 arrow 会为 trigger 与 surface 预留额外间距。
+- The dependency source eventually moved from the maintainer fork patch to a pinned upstream commit, and then to an exact upstream crates.io pin; neither fork branch is maintained or trusted anymore.
+- The `Root` layer API migration only removes duplicate mounts; windows still use `gpui_kit::component::Root`, and GPUI Kit remains the owner of dialog, sheet and notification layers.
+- `PopConfirm::arrow` is off by default so callers opt in explicitly; the current model delete confirmation displays upward with `BottomRight` and explicitly enables the arrow. Component geometry tests pin that the arrow reserves extra spacing for the trigger and surface.

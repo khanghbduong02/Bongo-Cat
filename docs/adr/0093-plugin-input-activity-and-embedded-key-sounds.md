@@ -27,11 +27,11 @@ a way to publish a list of choices rather than a single number.
 
 ### One name covers keyboard keys and mouse buttons
 
-The plugin is named **Key Sounds** in English and **按键音效** in Simplified
-Chinese. The name matches the product's key-sound vocabulary without suggesting
+The plugin is named **Key Sounds** in English and **Âm thanh bàn phím** in
+Vietnamese. The name matches the product's key-sound vocabulary without suggesting
 UI button feedback. Because "key" alone can suggest keyboard-only behavior, the
 description names both devices ("Adds lively sound feedback to keyboard and mouse
-actions, making every interaction more fun." / "为键盘和鼠标操作添加生动的声音反馈，让每次交互更有趣。")
+actions, making every interaction more fun." / "Thêm phản hồi âm thanh sống động cho thao tác bàn phím và chuột, giúp mỗi lần tương tác thú vị hơn.")
 without implying gamepad, pointer movement or scroll sounds. A description states
 the plugin's core function and the value the user gets from it, and nothing else:
 which devices it covers, not how it configures them, because the card's settings
@@ -47,7 +47,7 @@ format do not change. The package version remains 1.0.0.
 Previously installed Development packages and their data are left untouched;
 testing the new identity requires installing its newly built package.
 
-The complete Chinese name/description pair and plugin controls follow `zh-CN`;
+The complete Vietnamese name/description pair and plugin controls follow `vi-VN`;
 all other application languages use English, as required by the existing plugin
 locale contract.
 
@@ -123,7 +123,7 @@ catalog follows Thock's author-then-name option order.
 Option labels show only the soundpack name, without repeating the brand or
 author; a set without a release recording appends the localized warning.
 Source attribution remains in the resource index. Group headings and the
-missing-release warning use the same English/Chinese locale selection and
+missing-release warning use the same English/Vietnamese locale selection and
 English fallback as the rest of the panel; changing language never changes
 option ids or persisted selections. Menu width includes section titles as well
 as option labels.

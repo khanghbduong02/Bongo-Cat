@@ -33,8 +33,8 @@ background executor and retires the mark when the reply lands (typed
 `PluginInFlight` keys, counted so two overlapping sends stay apart), and a plugin
 reports its own long-running state through `UiNode::Button::loading` (a preview
 that is still audible). A busy control renders `Button::loading` and is disabled.
-The per-action placeholder the key-sounds plugin published ("Playing /
-正在播放", a second text node beside the preview control) is removed rather than
+The per-action placeholder the key-sounds plugin published (a "Playing" text node,
+a second text node beside the preview control) is removed rather than
 kept next to the button: the button the user pressed is the thing that shows the
 action is still running. The page's own first-load state stays a page state — the
 empty catalog says it is discovering — because that
@@ -55,13 +55,13 @@ dialog dismissed by the overlay or by Escape never reaches a callback, so the
 draft is reconciled on the next frame instead of leaking an open panel.
 
 Plugin copy belongs to the plugin. `plugin.json` carries a `localizations` map
-keyed by locale tag. The SDK resolves only `zh-CN` and English; every other
+keyed by locale tag. The SDK resolves only `vi-VN` and English; every other
 resolved application language uses English, even if a manifest declares another
 translation. The map is the only copy: English is an entry in it like every other
 language, and an entry missing a name or a description is an invalid manifest
 rather than a pair the host completes. The same map declares the plugin's
 available translated catalogs, so its published views receive English when no
-Chinese entry exists. The shipped plugins use required copy-struct fields rather
+Vietnamese entry exists. The shipped plugins use required copy-struct fields rather
 than optional per-key lookups, with no independent language setting or persisted
 locale. Further languages are deferred until needed; the application's own
 language catalogs remain unchanged.
@@ -257,11 +257,11 @@ deciding whether to install the plugin, and a bare function phrase repeated the
 name back at them:
 
 - Input Source: "Shows the current input source in real time, so you always know
-  the input state." / "实时显示当前使用的输入法，方便随时了解输入状态。"
+  the input state." / "Hiển thị nguồn nhập hiện tại theo thời gian thực để bạn luôn biết trạng thái nhập."
 - Key Sounds: "Adds lively sound feedback to keyboard and mouse actions, making
-  every interaction more fun." / "为键盘和鼠标操作添加生动的声音反馈，让每次交互更有趣。"
+  every interaction more fun." / "Thêm phản hồi âm thanh sống động cho thao tác bàn phím và chuột, giúp mỗi lần tương tác thú vị hơn."
 - Pomodoro: "A focus timer that helps you stay focused and plan your time." /
-  "通过专注计时帮助你保持专注、合理安排时间。"
+  "Bộ hẹn giờ tập trung giúp bạn giữ tập trung và sắp xếp thời gian."
 
 The rule keeps its other halves: one sentence, no settings enumeration, no usage
 instructions, and no feature the plugin does not have. Pomodoro still does not

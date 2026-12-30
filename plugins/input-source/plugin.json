@@ -16,9 +16,9 @@
       "icon_text_v1"
     ],
     "localizations": {
-      "zh-CN": {
-        "name": "输入法状态",
-        "description": "实时显示当前使用的输入法，方便随时了解输入状态。"
+      "vi-VN": {
+        "name": "Nguồn nhập",
+        "description": "Hiển thị nguồn nhập hiện tại theo thời gian thực để bạn luôn biết trạng thái nhập."
       }
     }
   }

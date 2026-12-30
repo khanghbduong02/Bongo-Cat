@@ -1,107 +1,73 @@
 # Bongo-Cat-Mver Reference Baseline
 
-状态：行为参考已固定
-初始记录日期：2026-08-30
-最后核对日期：2026-09-24
+Status: behavior reference is fixed
+Initially recorded: 2026-08-30
+Last reviewed: 2026-09-24
 
-## 1. 固定来源
+## 1. Pinned source
 
-- 仓库：<https://github.com/MMmmmoko/Bongo-Cat-Mver>
-- 固定 commit：`4da0b9468ad3b6ffaa096eba3f080501d6ab0b5c`
-- 本项目关系：BongoCat 的上游原版实现与产品行为参考，不是 Cargo dependency、
-  vendor source 或当前架构模板。
+- Repository: <https://github.com/MMmmmoko/Bongo-Cat-Mver>
+- Pinned commit: `4da0b9468ad3b6ffaa096eba3f080501d6ab0b5c`
+- Relation to this project: the original upstream implementation and a product-behavior reference for BongoCat, not a Cargo dependency, vendored source or current architecture template.
 
-后续考古必须先确认所观察源码的 commit。若需要改用更新 commit，先记录 diff、
-行为变化和采用理由，不用浮动的默认分支结论覆盖本基线。
+Later archaeology must first confirm the commit of the source being observed. If a newer commit is needed, first record the diff, behavior changes and reason for adopting it; do not overwrite this baseline with conclusions from a floating default branch.
 
-## 2. 优先查阅入口
+## 2. Primary lookup entry points
 
-| 问题                  | 参考文件                                           | 需要观察的证据                                                            |
+| Question | Reference file | Evidence to observe |
 | --------------------- | -------------------------------------------------- | ------------------------------------------------------------------------- |
-| Cubism model 生命周期 | `BongoCatMver/src/myUserModel.cpp`                 | model3 资源装配、motion/expression/physics/pose、renderer 创建与销毁      |
-| 模型布局与绘制        | `BongoCatMver/src/myUserModel.cpp`                 | `SetupFromLayout`、MVP、texture binding、premultiplied alpha、`DrawModel` |
-| standard 模式         | `BongoCatMver/src/mode/mode98_live2d_standard.cpp` | Core update/draw 与背景、设备、手部、按键和音效资源的组合顺序             |
-| 应用与窗口循环        | `BongoCatMver/src/main.cpp`                        | 窗口创建、消息/绘制循环、模式切换和 shutdown                              |
-| 帧率与动画时间        | `BongoCatMver/include/catmain.h`、`src/main.cpp`   | 窗口帧预算、呈现节拍与动画时间源                                          |
-| 输入采集              | `BongoCatMver/src/input*.cpp`、mode 文件           | down/up 来源、设备状态查询、模式映射和丢失 release 场景                   |
-| 模型资源约定          | `BongoCatMver/model`、`BongoCatMver/img`           | 预置模型、背景、键帽、鼠标/手柄资源和目录关系                             |
+| Cubism model lifecycle | `BongoCatMver/src/myUserModel.cpp` | model3 resource assembly, motion/expression/physics/pose, renderer creation and destruction |
+| Model layout and drawing | `BongoCatMver/src/myUserModel.cpp` | `SetupFromLayout`, MVP, texture binding, premultiplied alpha, `DrawModel` |
+| Standard mode | `BongoCatMver/src/mode/mode98_live2d_standard.cpp` | Combination order of Core update/draw with background, device, hand, key and sound resources |
+| Application and window loop | `BongoCatMver/src/main.cpp` | Window creation, message/draw loop, mode switching and shutdown |
+| Frame rate and animation time | `BongoCatMver/include/catmain.h`, `src/main.cpp` | Window frame budget, present cadence and animation time source |
+| Input capture | `BongoCatMver/src/input*.cpp`, mode files | Down/up sources, device state queries, mode mapping and lost-release cases |
+| Model resource conventions | `BongoCatMver/model`, `BongoCatMver/img` | Preset models, backgrounds, keycaps, mouse/gamepad resources and directory relations |
 
-文件名随上游版本变化时用 `rg` 搜索相关 API 或产品字段，不凭记忆推断行为。
+When file names change with upstream versions, search for the relevant API or product field with `rg`; do not infer behavior from memory.
 
-帧率限制的完整语义——窗口帧预算与呈现节拍、动画时间源与帧率的解耦、以及明确不采纳的做法——见
-`docs/migration/bongo-cat-mver-frame-rate-semantics.md`；该文档只是本基线在帧率一项上的展开，commit 与使用规则
-仍以本文件为准。
+For the complete semantics of the frame-rate limit — window frame budget and present cadence, decoupling of the animation time source from frame rate, and explicitly rejected practices — see `docs/migration/bongo-cat-mver-frame-rate-semantics.md`; that document only expands this baseline on the single topic of frame rate, and the commit and usage rules still follow this file.
 
-## 3. 已确认与待核对的渲染证据
+## 3. Confirmed and still-to-check rendering evidence
 
-固定 commit 的源码树能直接确认：
+The source tree of the pinned commit directly confirms:
 
-- `myUserModel.cpp` 通过官方 Cubism Framework 的 OpenGL renderer 绘制模型。
-- model3 layout 交给 model matrix 处理；调用方再组合 projection/MVP。
-- texture 按 model setting 的 index 绑定，并通过 `LAppTextureManager::CreateTextureFromPngFile`
-  交给外部依赖加载。
-- `myUserModel.cpp` 在 `PREMULTIPLIED_ALPHA_ENABLE` 未定义时调用
-  `IsPremultipliedAlpha(false)`；但该宏是否在实际 Mver build 中定义，固定 commit 没有提供
-  足够的构建配置证明。
-- clipping、drawable order 和 blend 交由官方 renderer；standard/gamepad 等最终画面还会叠加
-  背景、设备和按键资源，组合顺序在 mode 层。
+- `myUserModel.cpp` draws the model through the official Cubism Framework OpenGL renderer.
+- The model3 layout is handled by the model matrix; the caller then combines projection/MVP.
+- Textures are bound by model setting index and handed to an external dependency for loading through `LAppTextureManager::CreateTextureFromPngFile`.
+- `myUserModel.cpp` calls `IsPremultipliedAlpha(false)` when `PREMULTIPLIED_ALPHA_ENABLE` is undefined; however, whether that macro was defined in the actual Mver build cannot be proven from the pinned commit because it lacks sufficient build configuration.
+- Clipping, drawable order and blending are left to the official renderer; final frames in standard/gamepad modes also overlay background, device and key resources, with the combination order in the mode layer.
 
-该 commit **不包含** `LAppTextureManager` 实现、官方 OpenGL shader、Cubism Framework/SFML
-版本锁定或完整 build flags，因此不能仅凭它断言实际二进制的纹理上传格式、shader 数学和所有
-背景/按键 compositor 细节。另行固定的 Cubism Native Framework R5 `5-r.5` 行为来源
-（见 `docs/cubism/cubism-framework-behavior-sources.md`）确实展示了普通 `GL_RGBA` render target
-与 encoded-space shader 参考路径，但它是独立的 R5 oracle，不是该 Mver 二进制来源的直接证明。
+That commit **does not include** the `LAppTextureManager` implementation, official OpenGL shaders, pinned Cubism Framework/SFML versions, or full build flags, so it cannot by itself prove the actual binary's texture upload formats, shader math, or every background/key compositor detail. The separately pinned Cubism Native Framework R5 `5-r.5` behavior source (see `docs/cubism/cubism-framework-behavior-sources.md`) does show an ordinary `GL_RGBA` render target and an encoded-space shader reference path, but it is an independent R5 oracle, not direct proof of that Mver binary's source.
 
-因此，encoded-space 颜色契约目前是基于用户报告、固定 Mver 调用关系和独立 R5 参考来源的
-兼容性选择；精确来源链、背景/按键上传语义和最终像素一致性仍由 TODO 的实机/readback 门禁
-确认。行为清单基线 `44f44bc` 的旧版 `src/pages/main/index.vue` 另直接确认窗口 opacity 施加于
-包含背景、Live2D canvas 和按键图的根容器；这属于 legacy 产品行为证据，不是固定 Mver C++ commit
-对 opacity 或 shader 的直接证明。BongoCat 的 Metal/D3D11 renderer、safe wrapper、runtime
-和资源 compositor 仍须按 Technical Design 的 Rust 边界实现，并遵守 ADR-0030 规定的现有方案复用顺序。
+Therefore the encoded-space color contract is currently a compatibility choice based on user reports, pinned Mver call relations and an independent R5 reference source; the exact source chain, background/key upload semantics and final pixel consistency are still confirmed by the TODO's real-device/readback gate. The behavior-inventory baseline `44f44bc`'s old `src/pages/main/index.vue` separately directly confirms that window opacity applied to the root container holding the background, Live2D canvas and key images; that is legacy product-behavior evidence, not direct proof of opacity or shaders from the pinned Mver C++ commit. BongoCat's Metal/D3D11 renderer, safe wrapper, runtime and resource compositor still have to be implemented within the Technical Design's Rust boundaries and follow the existing-solution reuse order in ADR-0030.
 
-## 4. 动作与表情生命周期证据
+## 4. Motion and expression lifecycle evidence
 
-固定提交中的 `BongoCatMver/src/myUserModel.cpp` 显示：
+The pinned commit's `BongoCatMver/src/myUserModel.cpp` shows:
 
-- `Update()` 每帧先恢复模型参数，再更新 motion，随后独立更新 expression manager；motion 与
-  expression 是两个不同生命周期的层。
-- `SetExpression()` 以 force priority 启动目标 expression。固定 R5 expression manager 会在最新
-  expression 淡入完成后删除旧层，但保留最新层；最新 expression 没有 duration，也不会自行
-  清除。因此 BongoCat 的“最新表情淡入后持续应用，直到替换、模型切换或 shutdown”是既有参考语义，
-  不是需要新增的定时播放行为。
-- 同一文件在 `_motionManager->IsFinished()` 为真时会启动 idle motion。因此“一次性 motion 播放
-  完后保持最终姿态”不是该 C++ 文件逐字实现的行为，而是 2026-09-24 维护者明确要求并写入
-  产品的决策。实现只把它与 Mver expression 的持久最新层原则对齐，不把固定提交的
-  idle 自动切换误写成来源事实。
+- Each frame, `Update()` first restores model parameters, then updates motion, then updates the expression manager independently; motion and expression are two layers with different lifecycles.
+- `SetExpression()` starts the target expression with force priority. The pinned R5 expression manager deletes old layers once the newest expression finishes fading in but keeps the newest layer; the newest expression has no duration and does not clear itself. Thus BongoCat's "the newest expression stays applied after fading in until replaced, the model switches, or shutdown" is existing reference semantics, not a new timed-playback behavior.
+- The same file starts an idle motion when `_motionManager->IsFinished()` is true. Therefore "keep the final pose after a one-shot motion finishes" is not literally implemented by that C++ file; it is a decision explicitly requested by maintainers on 2026-09-24 and written into the product. The implementation only aligns it with Mver expression's persistent-newest-layer principle and does not misstate the pinned commit's automatic idle switching as source fact.
 
-该差异只涉及产品可见的完成语义；仍遵守本文的提交固定、只作行为证据、不复制 C++ 业务代码的
-规则。
+That difference concerns only the product-visible completion semantics; it still follows this document's rules of pinning the commit, using it only as behavior evidence, and not copying C++ business code.
 
-## 5. 自动呼吸与 physics 证据
+## 5. Automatic breathing and physics evidence
 
-同一固定提交的 `BongoCatMver/src/myUserModel.cpp` 还显示了待机运动的另一条来源：
+The same pinned commit's `BongoCatMver/src/myUserModel.cpp` also shows another source of idle motion:
 
-- 每次加载模型都会创建 `CubismBreath`，固定配置 `ParamAngleX`、`ParamAngleY`、`ParamAngleZ`、
-  `ParamBodyAngleX` 和 `ParamBreath` 的 offset/peak/cycle，并以 `0.5` 权重通过
-  `AddParameterValue` 加法写回；这不依赖 model3 是否声明 `Breath` 组。
-- `Update()` 在 motion、expression 和产品拖动之后调用 breath，再对 model3 声明的 `physics3`
-  执行 `Evaluate()`，最后调用 Core update。physics 的输入/输出、粒子延迟、移动性以及其链接
-  Framework 的时间步/插值语义共同产生头发等部件的待机飘动；固定仓库没有包含 SDK 版本或
-  Framework 源码，不能把 R5 的 fixed-step 细节直接归给 Mver。
-- 因此“模型没有 motion 文件”不等于“没有待机动画”；本仓库当前的 Rust physics3 v3 求值和
-  reference breath 只能以固定提交的结构证据与本地真实模型诊断为依据，不能把整个 Cubism
-  Framework 兼容性宣称为完成。
+- Every model load creates `CubismBreath`, with fixed offset/peak/cycle configuration for `ParamAngleX`, `ParamAngleY`, `ParamAngleZ`, `ParamBodyAngleX` and `ParamBreath`, added back through `AddParameterValue` with weight `0.5`; this does not depend on whether model3 declares a `Breath` group.
+- `Update()` calls breath after motion, expression and product drag, then runs `Evaluate()` on the `physics3` declared by model3, and finally calls Core update. Physics inputs/outputs, particle delay, mobility, and the Framework's linked time-step/interpolation semantics together produce idle sway of hair and similar parts; the pinned repository does not include the SDK version or Framework source, so R5's fixed-step details cannot be attributed directly to Mver.
+- Therefore "the model has no motion file" does not mean "there is no idle animation"; this repository's current Rust physics3 v3 evaluation and reference breath can only rest on the pinned commit's structural evidence and local real-model diagnostics, and must not claim full Cubism Framework compatibility as complete.
 
-## 6. 使用规则
+## 6. Usage rules
 
-遇到输入、模型、渲染、窗口或模式行为问题时：
+When facing input, model, rendering, window or mode behavior questions:
 
-1. 先在远端 `pre-refactor-tauri` 分支、fixture 和该固定 Mver commit 中找到实际证据。
-2. 区分“产品可见语义”和“旧技术实现细节”；只把前者写入当前 contract。
-3. 按 ADR-0030 评估现有方案，再在当前平台 API、Rust owner 和强类型 runtime 边界内实现。
-4. 为结论增加 fixture、snapshot、截图或实机复现，不能仅以“原版这样写”验收。
-5. 若 Mver、远端 legacy 行为和 Technical Design 冲突，Technical Design 是架构事实
-   来源；产品语义冲突写入 TODO/ADR 并明确选择，不静默猜测。
+1. First find actual evidence in the remote `pre-refactor-tauri` branch, fixtures, and this pinned Mver commit.
+2. Separate "product-visible semantics" from "old technical implementation details"; write only the former into current contracts.
+3. Evaluate existing solutions per ADR-0030, then implement within the current platform API, Rust owner and strongly typed runtime boundaries.
+4. Add a fixture, snapshot, screenshot or real-device reproduction for conclusions; acceptance cannot rely only on "the original did it this way".
+5. If Mver, remote legacy behavior and the Technical Design conflict, the Technical Design is the architecture source of truth; write product-semantics conflicts into TODO/ADR and make an explicit choice instead of guessing silently.
 
-禁止直接复制 C++ 业务实现、把 SFML/OpenGL/DirectInput 重新引入生产依赖，或用
-旧版全局状态和线程模型绕过当前 runtime、input、renderer 与 platform 边界。
+Do not copy C++ business implementations directly, reintroduce SFML/OpenGL/DirectInput as production dependencies, or bypass current runtime, input, renderer and platform boundaries with old global state and thread models.

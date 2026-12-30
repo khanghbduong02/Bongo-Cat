@@ -1,148 +1,113 @@
 # Legacy Behavior Inventory
 
-状态：功能范围与优先级已冻结
-基线 commit：`44f44bc`
-记录日期：2026-08-28
+Status: feature scope and priorities are frozen
+Baseline commit: `44f44bc`
+Recorded: 2026-08-28
 
-## 优先级
+## Priorities
 
-- `P0 首发`：Windows/macOS 首发必须具备；可以修复旧缺陷，但产品能力不能静默消失。
-- `不迁移`：只作为行为对照或反例，不进入 BongoCat 产品实现。
+- `P0 launch`: required for the first Windows/macOS release; old defects may be fixed, but product capabilities must not silently disappear.
+- `Not migrated`: kept only as behavior comparison or counter-examples; it does not enter the BongoCat product implementation.
 
-优先级描述产品能力，不承诺复制旧实现。列为 `P0 首发` 的行为仍须通过 fixture、平台 contract 或实机验收后才能宣称兼容。
+The priority describes a product capability and does not promise to copy the old implementation. A behavior listed as `P0 launch` still has to pass a fixture, a platform contract, or on-device acceptance before compatibility can be claimed.
 
-修订记录（2026-09-16）：主窗口圆角由 `P1 首发后` 上调为 `P0 首发`。维护者要求新版同步支持旧版已有的
-窗口圆角配置项，因此该能力进入首发范围；本行同时把待确认项从"原生窗口边缘与背景资源一致性"改为
-"抗锯齿边缘与多层重叠"，因为新版沿用片元着色器按窗口宽高百分比裁剪的路径，不再引入原生窗口形状 API。
+Revision (2026-09-16): main-window corner radius was raised from `P1 post-launch` to `P0 launch`. Maintainers asked the new version to support the old version's existing window corner-radius setting, so this capability enters the launch scope; this line also changes the open question from "consistency between native window edges and background resources" to "anti-aliased edges and multi-layer overlap", because the new version keeps the fragment-shader path that clips by percentage of window width and height and no longer introduces a native window-shape API.
 
-修订记录（2026-09-16）：主窗口 hover 延迟隐藏由 `P1 首发后` 上调为 `P0 首发`。维护者要求新版同步支持
-旧版已有的"鼠标移入隐藏 + 悬停延迟"配置项，因此该能力进入首发范围；待确认项由"多显示器边界与丢失离开
-事件"改为"实机淡出观感与穿透时序"，因为新版把隐藏实现为窗口 alpha 淡出加临时穿透，而旧版是 DOM
-`opacity` 加 `setIgnoreCursorEvents`，两者的观感与穿透时序需要在真机上对照确认。
+Revision (2026-09-16): main-window hover-delay hiding was raised from `P1 post-launch` to `P0 launch`. Maintainers asked the new version to support the old version's existing "hide on mouse enter + hover delay" setting, so this capability enters the launch scope; the open question changes from "multi-display bounds and lost leave events" to "real-device fade-out feel and click-through timing", because the new version implements hiding as a window alpha fade plus temporary click-through, while the old version used DOM `opacity` plus `setIgnoreCursorEvents`; the visual feel and click-through timing of the two need a side-by-side check on real hardware.
 
-修订记录（2026-09-19）：行为快捷键由 `P1 首发后` 上调为 `P0 首发`。维护者要求新版保留旧版"模型加载
-后即为每个 motion 和 expression 自动分配组合键"的行为，否则快捷键页面在用户录制之前整页为空，属于
-产品能力静默消失。自动分配的分层、顺序与容量与旧版一致；有意差异是已占用的组合键跳过而非重用（旧版
-按位置索引，用户改过一项后可能把已被占用的组合键再发一次，而 配置会因重复组合键整份失效），
-以及应用级 command 绑定同样计入占用。开关 `shortcuts.model_behaviors_enabled` 仍默认 `false`：分配
-照常写入配置并在页面上可见可改，但不在用户开启前进入平台匹配表。
+Revision (2026-09-19): behavior shortcuts were raised from `P1 post-launch` to `P0 launch`. Maintainers asked the new version to keep the old version's behavior of "after a model loads, automatically assign a key chord to every motion and expression"; otherwise the shortcuts page stays entirely empty until the user records a shortcut, which is a silent loss of product capability. The layering, order and capacity of automatic assignment match the old version; the intentional difference is that an occupied chord is skipped instead of reused (the old version indexed by position, so after a user changed one entry it could issue an already-occupied chord again, and the whole configuration file becomes invalid because of duplicate chords), and application-level command bindings also count as occupied. The `shortcuts.model_behaviors_enabled` switch still defaults to `false`: assignments are still written to configuration and remain visible and editable on the page, but they do not enter the platform match table before the user enables them.
 
-修订记录（2026-09-21）：行为快捷键的占用范围收窄到"同一模型 + 应用级 command"。维护者反馈：切换模型
-后应只有当前模型的快捷键生效，且每个模型都从 `Cmd+1`（macOS）/ `Ctrl+1` 重新编号，而不是多个模型接着
-前一个模型往后排。原实现把配置里所有模型的组合键都算作已占用，于是第二个激活的模型拿到的是
-`Cmd+8` 起的一段；同时整份配置（含非活动模型）都被注册为全局热键，其中只有当前模型那一半可能触发。
-现在冲突判定按作用域进行（命令内唯一、同一模型内唯一、模型绑定不得与命令冲突），跨模型允许复用组合键，
-平台表只编译当前模型的绑定；切换模型时立即重建该表，被离开的模型不再占用任何组合键。
+Revision (2026-09-21): the occupation scope of behavior shortcuts was narrowed to "same model + application-level command". Maintainer feedback: after switching models, only the current model's shortcuts should take effect, and each model should renumber from `Cmd+1` (macOS) / `Ctrl+1` rather than continuing after the previous model. The original implementation counted chords of every model in configuration as occupied, so the second activated model received a range starting at `Cmd+8`; the whole configuration (including inactive models) was also registered as global hotkeys, of which only the current model's half could ever trigger. Conflict checks are now scoped (unique within commands, unique within the same model, and model bindings must not conflict with commands); chords may be reused across models, and the platform table compiles only the current model's bindings; switching models rebuilds that table immediately, so the model being left occupies no chords anymore.
 
-修订记录（2026-09-21）：两个门禁各自跟随所属分组。模型行为快捷键开关从"交互"页面搬到快捷键页面的
-"模型行为快捷键"分组第一行，改名为"启用模型行为快捷键"；应用级快捷键新增自己的门禁"启用窗口快捷键"
-（`shortcuts.commands_enabled`，默认 `true`）。两个开关都是正向字段的直出（无取反）、只带标题不带
-描述。默认值不变：窗口快捷键默认生效、模型行为快捷键默认关闭。门禁都只把对应的一半排除在平台匹配表之外，
-不清空、不改写绑定。决策见 ADR-0052。
+Revision (2026-09-21): each of the two gates follows its own group. The model-behavior shortcut switch moved from the "Interaction" page to the first row of the "Model behavior shortcuts" group on the shortcuts page and was renamed "Enable model behavior shortcuts"; application-level shortcuts gained their own gate "Enable window shortcuts" (`shortcuts.commands_enabled`, default `true`). Both switches expose a positive field directly (no negation) and carry only a title without a description. Defaults are unchanged: window shortcuts take effect by default, model-behavior shortcuts are off by default. Each gate only excludes its corresponding half from the platform match table; it does not clear or rewrite bindings. See ADR-0052.
 
-修订记录（2026-09-24）：行为清单基线 `44f44bc` 的 `src/pages/main/index.vue` 将
-`window.opacity / 100` 施加到包含背景、Live2D canvas 和按键图的根容器，而不是分别修改每个
-Live2D drawable。BongoCat 因此将窗口 presentation opacity 定义为最终 surface 的一次性
-alpha；平台实现细节仍需实机 readback 验证。
+Revision (2026-09-24): the behavior-inventory baseline `44f44bc`'s `src/pages/main/index.vue` applies `window.opacity / 100` to the root container that holds the background, the Live2D canvas and the key images, instead of changing each Live2D drawable separately. BongoCat therefore defines window presentation opacity as one alpha applied to the final surface; the platform implementation details still need on-device readback verification.
 
-## 功能矩阵
+## Feature matrix
 
-| 领域       | 行为                                                | 优先级    | 源码结论                                             | 待确认                          |
-| ---------- | --------------------------------------------------- | --------- | ---------------------------------------------------- | ------------------------------- |
-| 主窗口     | 透明、无边框、默认跳过任务栏                        | P0 首发   | 主窗口配置为透明、无装饰、无阴影并默认跳过任务栏     | 原生 alpha、任务栏与阴影        |
-| 主窗口     | 显示/隐藏、置顶、穿透                               | P0 首发   | 配置、快捷键和菜单可直接控制                         | 双平台层级、焦点和恢复          |
-| 主窗口     | 左键拖动                                            | P0 首发   | 主窗口按下后调用窗口拖动                             | 穿透开启时的临时操作入口        |
-| 主窗口     | 10%-500% 缩放和 10%-100% 透明度                     | P0 首发   | 设置页和右键拖动可修改；不再在托盘/右键菜单重复放置数值项 | 逻辑尺寸、Retina/DPI 和手势     |
-| 主窗口     | 圆角                                                | P0 首发   | 旧版通过内容裁剪百分比实现                           | 抗锯齿边缘与多层重叠            |
-| 主窗口     | hover 延迟隐藏                                      | P0 首发   | 光标进入后隐藏内容并临时穿透，离开后恢复             | 实机淡出观感与穿透时序          |
-| 主窗口     | 保持在屏幕内                                        | P0 首发   | 移动/缩放后按光标所在显示器边界 clamp                | 显示器移除和负坐标 fallback     |
-| 窗口状态   | 恢复主窗口与设置窗口的位置和尺寸                    | P0 首发   | 旧版保存两个窗口的物理 x/y/width/height              | 稳定显示器 id 与 DPI 变化       |
-| 主窗口菜单 | 打开设置、模型窗口显隐/穿透/置顶/鼠标移入隐藏、可用的检查更新和退出；托盘与模型窗口右键共用同一套菜单 | P0 首发   | 两个入口复用同一 popup 根和模型窗口分组 | 共用菜单的层级、状态与实机点击   |
-| 键盘       | 按键图片按 left/right key 目录分手                  | P0 首发   | 同一手只保留最后一个 pressed key                     | 多键同手产品语义确认            |
-| 键盘       | 不支持的 F 键降级为 Fn，左右修饰键降级为通用键      | P0 首发   | `key.replace(/F(\d+)/, 'Fn')`：`Fn.png` 是 F1–F24 的共享回退图，**不是 Fn 键**（ADR-0049） | 已闭合：`Fn` 保持原义，`Fn.png` 不改名 |
-| 键盘       | macOS 左下角地球键（Fn 键）                          | P0 首发   | 旧版名 `Function`（`rdev` 的 `Key::Function`，keycode 63），可达但无已知模型提供该图 | 已闭合：产品名 `Globe`，`Function` 作末位别名（ADR-0049）；实机未验证 |
-| 键盘       | CapsLock 短暂触发                                   | P0 首发   | 已恢复固定 100ms 自动释放                            | 已闭合：实测 macOS 27.0 该键为锁存，物理松开不投递事件，释放由 adapter 合成（ADR-0004） |
-| 键盘       | 每次 KeyDown 创建 3 秒自动释放 timer                | 不迁移    | Windows 旧兜底会破坏长按且不能证明真实释放           | 由 KeyUp、reconcile、Reset 替代 |
-| 鼠标       | 左右按钮驱动专用模型参数                            | P0 首发   | 左键映射 Left，旧版把其他所有按钮映射为 Right        | 中键和侧键独立语义              |
-| 鼠标       | 非 Left 按钮全部当作 Right                          | 不迁移    | 会把中键和侧键错误映射为右键                         | 新协议显式枚举或忽略            |
-| 鼠标       | 当前显示器归一化坐标驱动角度和眼球参数              | P0 首发   | X/Y 映射 parameter range，Z 使用 X/Y 乘积            | 混合 DPI、负坐标与边界          |
-| 鼠标       | 位置指数平滑、忽略鼠标和水平镜像                    | P0 首发   | 60 FPS 基准 decay 为 0.75，距离 <0.5 时收敛          | 确定性 tick 与 mirror fixture   |
-| 手柄       | 按钮、D-pad 和 trigger 驱动左右按键图片             | P0 首发   | gamepad 模式启停独立监听                             | dead-zone、断开复位和重连       |
-| 手柄       | 双摇杆显示、按下和 XY 参数                          | P0 首发   | 使用 `CatParamStick*` 系列参数                       | 多手柄选择与 profile 差异       |
-| Live2D     | model3、moc、texture 和 cdi 加载                    | P0 首发   | 旧版选择目录中的第一个 model3                        | 新版多入口必须拒绝并诊断        |
-| Live2D     | motion group/index、normal priority 与 lock group   | P0 首发   | motion 可预览并绑定快捷键                            | priority、并发和停止语义        |
-| Live2D     | expression 按 index 切换                            | P0 首发   | expression 绑定使用 model id + index                 | 稳定资源 id 与模型切换          |
-| Live2D     | physics、pose、fade、EyeBlink 和 parameter 更新     | P0 首发   | 预置模型不含 physics/pose，自定义模型会包含 physics  | 授权真实样本和 Framework 依据   |
-| Live2D     | motion sound 和最大 FPS                             | P0 首发   | 默认音效开、60 FPS                                   | 音频后端、无声资源与不可见降频  |
-| 模型       | standard、keyboard、gamepad 三个预置和自定义模型    | P0 首发   | 启动时重建预置项并保留自定义项                       | 用户模型 schema、稳定 id 与模式来源 |
-| 模型       | 目录选择、拖放、多选导入并复制到当前环境数据根      | P0 首发   | 旧版直接复制选择目录                                 | 安全 preflight、取消和冲突      |
-| 模型       | 普通包按 `left-keys`/`right-keys` 键图判定输入模式    | P0 首发   | 旧版 `East` 判 gamepad、否则 right-keys 判 keyboard  | ModelStore staging 判定、失败拒绝并持久化 `input_mode` |
-| 模型       | 删除、切换、预置保护和在文件管理器显示              | P0 首发   | 预置不可删除；自定义模型可删除                       | prepare/commit 与删除事务       |
-| 模型       | 删除失败后仍从模型列表移除                          | 不迁移    | `finally` 无条件更新列表，可能制造磁盘/配置不一致    | 失败必须保留原模型              |
-| 快捷键     | 显示猫、打开设置、镜像、穿透和置顶                  | P0 首发   | 只在 Pressed 执行；修改时旧版先解绑旧值              | 冲突检测和事务回滚              |
-| 行为快捷键 | motion/expression 自动分配和用户编辑组合键          | P0 首发   | 模型加载后按 primary + Shift/Alt 与数字/字母分层自动分配，旧版无开关 | 已闭合：稳定行为 id 与冲突策略（ADR-0041/0042）；分层与容量见 `shared/config/contract.md` |
-| 托盘       | 可隐藏的托盘/菜单栏图标与动态状态菜单               | P0 首发   | 菜单按设置、模型窗口、检查更新和退出分组             | 图标隐藏后的可恢复入口          |
-| 系统       | 任务栏图标与托盘/菜单栏图标分别显示或隐藏           | P0 首发   | 设置页分别保存 taskbar/tray visibility               | 双入口均隐藏时的恢复路径        |
-| 系统       | 登录启动、单实例、正常重启/退出和结构化日志         | P0 首发   | 旧版由 Tauri 插件提供                                | 原生失败状态和 shutdown         |
-| 权限       | Windows 管理员状态提示                              | P0 首发   | 非管理员时提示退出，但旧版没有原地提权               | 默认不提权及高权限应用输入差异  |
-| 权限       | macOS Input Monitoring 状态、请求和再次引导         | P0 首发   | 旧版只处理 Input Monitoring，没有 Accessibility 流程 | 拒绝、撤销、重启和 TCC 差异     |
-| 设置       | 设置页关闭时隐藏、可从托盘/快捷键/单实例唤回        | P0 首发   | CloseRequested 被拦截并隐藏                          | GPUI 窗口重建与焦点             |
-| 设置       | 首次启动依次初始化配置、模型、窗口恢复和系统 locale | P0 首发   | UI 等待窗口恢复完成后显示                            | 部分失败时的 degraded 页面      |
-| 设置       | 原样复刻旧 Vue/Ant Design 页面结构和视觉            | 不迁移    | 旧布局只作为功能入口证据                             | GPUI 使用新 design system       |
-| 更新       | 自动/手动检查、进度、稍后安装和安装后重启           | P0 首发   | 自动检查周期为 24 小时                               | HTTPS、签名、channel 和回滚     |
-| 更新       | HTTP endpoint、嵌入请求凭据和旧 updater payload     | 不迁移    | 旧配置允许不安全传输且前端带固定 access key          | 新协议只允许 HTTPS 与签名       |
-| 外观       | system/light/dark 与五种既有语言                    | P0 首发   | 首次语言从系统 locale 获取，不支持时回退英文         | GPUI 字体、输入法和布局         |
-| 错误       | 模型、更新、文件和快捷键失败具有用户可见反馈        | P0 首发   | 旧版多为未分类字符串 toast/dialog                    | 稳定 error code、重试和详情     |
-| 诊断       | 复制脱敏 app/platform 信息、打开日志目录和反馈链接  | P0 首发   | About 页已有复制、日志和外部链接入口                 | 脱敏诊断包的内容与隐私边界      |
-| 配置       | 读取、探测、导入或 alias 旧 Tauri/Pinia 配置        | 不迁移    | 仅保留只读考古 fixture                               | configuration schema 从 v1 开始        |
-| 配置       | 原样恢复旧物理像素坐标和旧模型 id                   | 不迁移    | 旧状态不具备稳定显示器 id，且 BongoCat 不导入旧配置    | 新状态使用逻辑坐标和自有 id     |
-| 平台       | Linux 窗口、输入、托盘、安装包和旧条件分支          | 不迁移    | Linux 只属于首发后单独能力评估                       | 不进入 Windows/macOS 首发范围   |
+| Area          | Behavior                                                | Priority      | Source conclusion                                             | Open question                          |
+| ------------- | ------------------------------------------------------- | ------------- | ------------------------------------------------------------- | -------------------------------------- |
+| Main window   | Transparent, borderless, skips taskbar by default       | P0 launch     | Main window is transparent, undecorated, shadowless and skips the taskbar by default | Native alpha, taskbar and shadow       |
+| Main window   | Show/hide, always-on-top, click-through                 | P0 launch     | Directly controlled by configuration, shortcuts and menu      | Layering, focus and recovery on both platforms |
+| Main window   | Left-button drag                                        | P0 launch     | Window drag is invoked on main-window press                   | Temporary operation entry while click-through is on |
+| Main window   | 10%-500% scale and 10%-100% opacity                     | P0 launch     | Changed in the settings page and by right-button drag; numeric entries are no longer duplicated in the tray/context menu | Logical size, Retina/DPI and gestures  |
+| Main window   | Corner radius                                           | P0 launch     | The old version clipped content by percentage                 | Anti-aliased edges and multi-layer overlap |
+| Main window   | Hover-delay hiding                                      | P0 launch     | Hides content and becomes temporarily click-through when the cursor enters; restores on leave | Real-device fade-out feel and click-through timing |
+| Main window   | Keeps itself on screen                                  | P0 launch     | After move/resize, clamps to the bounds of the display holding the cursor | Display removal and negative-coordinate fallback |
+| Window state  | Restores positions and sizes of the main and settings windows | P0 launch | The old version saves physical x/y/width/height for both windows | Stable display id and DPI changes      |
+| Main menu     | Opens settings, shows/hides, click-through, always-on-top and hover-hide for the model window, available check-for-updates, and quit; tray and model-window context menu share one menu | P0 launch | Both entries reuse the same popup root and model-window group | Shared-menu layering, state and real-device clicks |
+| Keyboard      | Key pictures are split by left/right key directories    | P0 launch     | Only the last pressed key per hand is kept                    | Confirm product semantics for multiple keys on one hand |
+| Keyboard      | Unsupported F keys fall back to Fn; left/right modifiers fall back to the generic key | P0 launch | `key.replace(/F(\d+)/, 'Fn')`: `Fn.png` is the shared fallback image for F1–F24, **not the Fn key** (ADR-0049) | Closed: `Fn` keeps its original meaning, `Fn.png` is not renamed |
+| Keyboard      | macOS bottom-left Globe key (Fn key)                    | P0 launch     | Old name `Function` (`rdev`'s `Key::Function`, keycode 63); reachable, but no known model provides that image | Closed: product name `Globe`, `Function` as last alias (ADR-0049); not verified on real hardware |
+| Keyboard      | CapsLock fires briefly                                  | P0 launch     | Restored fixed 100ms automatic release                        | Closed: on macOS 27.0 this key is latched, physical release delivers no event, and the adapter synthesizes release (ADR-0004) |
+| Keyboard      | A 3-second auto-release timer on every KeyDown          | Not migrated  | The old Windows fallback breaks long presses and cannot prove a real release | Replaced by KeyUp, reconcile and Reset |
+| Mouse         | Left and right buttons drive dedicated model parameters | P0 launch     | Left maps to Left; the old version mapped every other button to Right | Independent semantics for middle and side buttons |
+| Mouse         | Every non-Left button is treated as Right               | Not migrated  | Would map middle and side buttons incorrectly to right click | New protocol enumerates explicitly or ignores |
+| Mouse         | Current-display normalized coordinates drive angle and eye-ball parameters | P0 launch | X/Y map to parameter range; Z uses X/Y product          | Mixed DPI, negative coordinates and bounds |
+| Mouse         | Exponential position smoothing, ignore mouse and horizontal mirror | P0 launch | 60 FPS baseline decay is 0.75, converges when distance <0.5 | Deterministic tick and mirror fixture  |
+| Gamepad       | Buttons, D-pad and trigger drive left/right key pictures | P0 launch     | Gamepad-mode on/off controls independent listening            | Dead-zone, disconnect reset and reconnect |
+| Gamepad       | Both sticks display, press and XY parameters            | P0 launch     | Uses the `CatParamStick*` parameter family                    | Multiple-gamepad selection and profile differences |
+| Live2D        | Loading model3, moc, texture and cdi                    | P0 launch     | The old version picks the first model3 in the directory       | New version must reject multiple entries and diagnose |
+| Live2D        | Motion group/index, normal priority and lock group      | P0 launch     | Motions can be previewed and bound to shortcuts               | Priority, concurrency and stop semantics |
+| Live2D        | Expression switching by index                           | P0 launch     | Expression bindings use model id + index                      | Stable resource id and model switching |
+| Live2D        | Physics, pose, fade, EyeBlink and parameter updates     | P0 launch     | Bundled models have no physics/pose; custom models do include physics | Licensed real samples and Framework basis |
+| Live2D        | Motion sound and maximum FPS                            | P0 launch     | Sound on by default, 60 FPS                                   | Audio backend, silent resources and hidden-state throttling |
+| Models        | Three presets (standard, keyboard, gamepad) and custom models | P0 launch | Rebuilds presets and keeps custom entries on startup          | User-model schema, stable id and mode source |
+| Models        | Directory selection, drag-and-drop, multi-select import and copy into the current environment's data root | P0 launch | The old version copies the selected directory directly        | Safe preflight, cancel and conflicts   |
+| Models        | Ordinary packages determine input mode from `left-keys`/`right-keys` key images | P0 launch | The old version treats `East` as gamepad, otherwise right-keys as keyboard | ModelStore staging determination, reject failures and persist `input_mode` |
+| Models        | Delete, switch, preset protection and reveal in file manager | P0 launch | Presets cannot be deleted; custom models can be deleted       | Prepare/commit and delete transaction  |
+| Models        | Removing from the model list even when deletion fails   | Not migrated  | `finally` updates the list unconditionally, which can create disk/configuration inconsistency | Failure must keep the original model     |
+| Shortcuts     | Show cat, open settings, mirror, click-through and always-on-top | P0 launch | Only executes on Pressed; on change, the old version unbinds the old value first | Conflict detection and transaction rollback |
+| Behavior shortcuts | Automatic assignment of motion/expression chords and user editing of chords | P0 launch | After a model loads, chords are auto-assigned in layers of primary + Shift/Alt with number/letter keys; the old version had no switch | Closed: stable behavior id and conflict policy (ADR-0041/0042); layering and capacity in `shared/config/contract.md` |
+| Tray          | Hideable tray/menu-bar icon and dynamic status menu     | P0 launch     | Menu is grouped into settings, model window, check for updates and quit | Recovery entry after hiding the icon  |
+| System        | Taskbar icon and tray/menu-bar icon shown or hidden separately | P0 launch | Settings page stores taskbar/tray visibility separately        | Recovery path when both entries are hidden |
+| System        | Launch at login, single instance, normal restart/quit and structured logs | P0 launch | Provided by Tauri plugins in the old version                  | Native failure states and shutdown     |
+| Permissions   | Windows administrator status prompt                     | P0 launch     | Prompts to exit when not administrator, but the old version had no in-place elevation | No elevation by default and input differences in high-privilege apps |
+| Permissions   | macOS Input Monitoring status, request and re-guidance  | P0 launch     | The old version handled only Input Monitoring, with no Accessibility flow | Denial, revocation, restart and TCC differences |
+| Settings      | Hides when the settings page closes; can be recalled from tray/shortcut/single instance | P0 launch | CloseRequested is intercepted and hidden                       | GPUI window rebuild and focus         |
+| Settings      | On first launch, initializes configuration, models, window restore and system locale in order | P0 launch | UI waits for window restore before showing                     | Degraded page on partial failure       |
+| Settings      | Faithful reproduction of the old Vue/Ant Design page structure and visuals | Not migrated | The old layout is only evidence of feature entry points        | GPUI uses a new design system          |
+| Updates       | Automatic/manual check, progress, install later and restart after install | P0 launch | Automatic check interval is 24 hours                           | HTTPS, signature, channel and rollback |
+| Updates       | HTTP endpoint, embedded request credentials and old updater payload | Not migrated | Old configuration allowed insecure transport and the frontend carried a fixed access key | New protocol allows only HTTPS and signatures |
+| Appearance    | system/light/dark and the five existing languages       | P0 launch     | First language comes from system locale, falls back to English when unsupported | GPUI fonts, input methods and layout   |
+| Errors        | Failures in models, updates, files and shortcuts have user-visible feedback | P0 launch | The old version mostly showed unclassified string toasts/dialogs | Stable error code, retry and details   |
+| Diagnostics   | Copy redacted app/platform information, open log directory and feedback link | P0 launch | The About page already has copy, logs and external-link entries | Content and privacy boundary of the redacted diagnostics bundle |
+| Configuration | Read, probe, import or alias old Tauri/Pinia configuration | Not migrated | Only read-only archaeology fixtures are kept                    | Configuration schema starts at v1       |
+| Configuration | Restore old physical-pixel coordinates and old model ids verbatim | Not migrated | Old state has no stable display id, and BongoCat does not import old configuration | New state uses logical coordinates and its own ids |
+| Platform      | Linux windows, input, tray, installers and old conditional branches | Not migrated | Linux is only a separate post-launch capability evaluation      | Does not enter Windows/macOS launch scope |
 
-模式补充（2026-09-25）：模型卡片显示的模式来自强类型配置/构建事实。Mver 转换记录所选
-section，预置记录由稳定 preset id 派生，普通包在导入 staging 提交前按 `left-keys`/`right-keys`
-及手柄专用键名判定；无法判定直接拒绝导入。该 Badge 是展示元数据，不代表本阶段已改变
-runtime 输入绑定。
+Mode addendum (2026-09-25): the mode shown on a model card comes from strongly typed configuration/build facts. Mver conversion records the selected section; presets record a value derived from the stable preset id; ordinary packages are determined before import staging commits from `left-keys`/`right-keys` and gamepad-specific key names; if it cannot be determined, the import is rejected outright. This Badge is display metadata and does not mean this phase changed runtime input bindings.
 
-## 主要源码证据
+## Main source evidence
 
-- 窗口、菜单、输入、手柄、模型、设置、系统集成和发布配置：远端 [`pre-refactor-tauri`](https://github.com/ayangweb/BongoCat/tree/pre-refactor-tauri) 分支的对应实现。
+- Windows, menus, input, gamepad, models, settings, system integration and release configuration: the corresponding implementation on the remote [`pre-refactor-tauri`](https://github.com/ayangweb/BongoCat/tree/pre-refactor-tauri) branch.
 
-这些路径固定的是基线 commit 中的静态事实；历史源码后续变化不自动改变本矩阵，任何范围变化必须显式评审并更新本文件。
+These paths pin static facts from the baseline commit; later changes to historical source do not automatically change this matrix. Any scope change must be explicitly reviewed and update this file.
 
-## 范围统计
+## Scope counts
 
-| 优先级    | 数量 | 解释                                         |
-| --------- | ---: | -------------------------------------------- |
-| P0 首发   |   40 | 构成 Windows/macOS 可发布产品闭环            |
-| 不迁移    |    8 | 历史实现缺陷、旧技术细节或明确排除的平台能力 |
+| Priority    | Count | Explanation                                  |
+| ----------- | ----: | -------------------------------------------- |
+| P0 launch   |    40 | Forms the shippable Windows/macOS product loop |
+| Not migrated |    8 | Historical implementation defects, old technical details, or explicitly excluded platform capabilities |
 
-统计用于防止实现期静默扩缩范围；拆分或合并矩阵行时必须同步更新。
+The counts exist to prevent silent scope growth or shrinkage during implementation; they must be updated whenever matrix rows are split or merged.
 
-修订记录（2026-09-28）：诊断项由 `P1 首发后` 上调为 `P0 首发`：脱敏诊断包导出与 About 页入口均已实现，
-隐私边界由 ADR-0016 的诊断导出契约固定。优先级图例与统计表不再保留 `P1 首发后` 一档，统计为 P0 `40` /
-不迁移 `8`，合计 48。
+Revision (2026-09-28): the diagnostics row was raised from `P1 post-launch` to `P0 launch`: redacted diagnostics bundle export and the About page entry are both implemented, and the privacy boundary is fixed by ADR-0016's diagnostics export contract. The priority legend and counts table no longer keep a `P1 post-launch` tier; counts are P0 `40` / Not migrated `8`, total 48.
 
-修订记录（2026-09-25）：普通模型模式判定从“明确不迁移”改为 P0 首发闭环：ModelStore 在 staging
-提交前按 `left-keys`/`right-keys` 与手柄专用键名判定，无法判定直接拒绝导入；资源规则不再静默
-产生无模式记录。统计相应调整为 P0 `39` / P1 `1` / 不迁移 `8`，合计 48。
+Revision (2026-09-25): ordinary-model mode determination changed from "explicitly not migrated" to a P0 launch loop: ModelStore determines mode before staging commits from `left-keys`/`right-keys` and gamepad-specific key names; if it cannot be determined, the import is rejected outright, and resource rules no longer silently create records without a mode. Counts were adjusted accordingly to P0 `39` / P1 `1` / Not migrated `8`, total 48.
 
-修订记录（2026-09-25）：托盘菜单与模型窗口右键菜单统一复用同一套菜单树。菜单保留设置、按模型窗口分组的
-隐藏模型窗口（勾选表示已隐藏）/穿透/置顶/鼠标移入隐藏、可用的检查更新和退出；两个入口展示相同的项目、状态
-和 action。源码、版本、重启以及重复的缩放/透明度选项从原生菜单移除，分别由 About、设置页和右键拖动承担；
-详见 ADR-0068。
+Revision (2026-09-25): the tray menu and the model-window context menu now reuse one shared menu tree. The menu keeps settings, model-window show/hide (checked means hidden) / click-through / always-on-top / hover-hide, available check-for-updates, and quit; both entry points display the same items, state and actions. Source, version, restart and duplicate scale/opacity entries were removed from the native menu and are handled by About, the settings page and right-button drag respectively; see ADR-0068.
 
-修订记录（2026-09-19）：把统计表对齐到矩阵的真实行数（P0 `38` / P1 `1` / 不迁移 `9`，合计 48）。
-此前表里的 `P0 34 / P1 4` 与矩阵实际内容不符，而且**早于本次改动就存在**：`44f44bc` 基线之后矩阵行
-经过多次增删，统计表没有跟着更新。`不迁移` 一列始终是对的，说明这张表本来就是逐行计数、不是另一套
-口径。该次改动对优先级的净影响只有一行（行为快捷键 `P1 首发后` → `P0 首发`）。
+Revision (2026-09-19): the counts table was aligned to the real matrix row count (P0 `38` / P1 `1` / Not migrated `9`, total 48). The earlier table's `P0 34 / P1 4` did not match the matrix contents and **already existed before this change**: matrix rows were added and removed many times after baseline `44f44bc`, and the counts table was not updated. The `Not migrated` column had always been right, showing the table was always counted row by row rather than using another rule. The net priority impact of this change was one row only (behavior shortcuts `P1 post-launch` → `P0 launch`).
 
-## 已确认的行为风险
+## Confirmed behavior risks
 
-1. Windows KeyDown 后通过 timer 自动释放，不能证明真实按键状态，且长按语义受 delay 影响。
-2. pressed key 图片按“手目录”互斥，不是任意多键叠加；fixture 必须保留该产品语义或明确修改。
-3. 模型删除在文件删除失败时仍会从列表移除，新实现不得复制该错误行为。
-4. 模型 mode 通过 right-keys 内容推断，属于启发式协议，需要显式验证与诊断。
-5. 当前窗口状态保存物理坐标，跨 DPI/显示器恢复需要新规范。
-6. 当前更新、模型和输入错误多以字符串传播，新 runtime 需要稳定 error code。
-7. 旧 updater 允许 HTTP endpoint，并把固定请求凭据放在前端源码；BongoCat 不得复制。
-8. 旧设置页面、Tauri plugin API 和 Pinia 字段名不是兼容面，只保留为功能入口证据。
+1. On Windows, releasing automatically through a timer after KeyDown cannot prove the real key state, and long-press semantics depend on the delay.
+2. Pressed-key images are mutually exclusive per "hand directory", not an arbitrary stack of multiple keys; fixtures must keep that product semantics or change it explicitly.
+3. Model deletion still removes the entry from the list when file deletion fails; the new implementation must not copy that wrong behavior.
+4. Model mode is inferred from right-keys contents, a heuristic protocol that needs explicit verification and diagnostics.
+5. Current window state saves physical coordinates; restoring across DPI/display changes needs a new specification.
+6. Current update, model and input errors mostly propagate as strings; the new runtime needs stable error codes.
+7. The old updater allowed HTTP endpoints and put fixed request credentials in frontend source; BongoCat must not copy this.
+8. Old settings pages, Tauri plugin APIs and Pinia field names are not a compatibility surface; they are kept only as evidence of feature entry points.

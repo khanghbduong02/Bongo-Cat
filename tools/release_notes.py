@@ -35,10 +35,10 @@ def plugins(root: Path) -> dict[str, dict[str, str]]:
             plugin_id = metadata["id"]
             version = metadata["version"]
             english = metadata["name"]
-            chinese = metadata["localizations"]["zh-CN"]["name"]
+            vietnamese = metadata["localizations"]["vi-VN"]["name"]
         except (OSError, KeyError, TypeError, ValueError) as error:
             raise fail(manifest, f"invalid plugin metadata: {error}") from error
-        if not all(isinstance(value, str) and value.strip() for value in [plugin_id, version, english, chinese]):
+        if not all(isinstance(value, str) and value.strip() for value in [plugin_id, version, english, vietnamese]):
             raise fail(manifest, "plugin identity, version, and names must be non-empty")
         if not VERSION.fullmatch(version):
             raise fail(manifest, f"invalid plugin version {version!r}")
@@ -47,7 +47,7 @@ def plugins(root: Path) -> dict[str, dict[str, str]]:
         result[plugin_id] = {
             "version": version,
             "en": english,
-            "zh-CN": chinese,
+            "vi-VN": vietnamese,
         }
     if not result:
         raise fail(root / "plugins", "no plugin manifests found")
@@ -116,12 +116,12 @@ def parse(path: Path) -> dict[str, dict[str, object]]:
 def validate(root: Path) -> dict[str, dict[str, str]]:
     names = plugins(root)
     english = parse(root / "plugins" / "CHANGELOG.md")
-    chinese = parse(root / "plugins" / "CHANGELOG.zh-CN.md")
-    if english.keys() != chinese.keys():
+    vietnamese = parse(root / "plugins" / "CHANGELOG.vi-VN.md")
+    if english.keys() != vietnamese.keys():
         raise fail(root, "bilingual changelog versions differ")
     english_names = {data["en"]: plugin_id for plugin_id, data in names.items()}
-    chinese_names = {data["zh-CN"]: plugin_id for plugin_id, data in names.items()}
-    if len(english_names) != len(names) or len(chinese_names) != len(names):
+    vietnamese_names = {data["vi-VN"]: plugin_id for plugin_id, data in names.items()}
+    if len(english_names) != len(names) or len(vietnamese_names) != len(names):
         raise fail(root / "plugins", "plugin display names must be unique")
     changed = set()
     for version in english:
@@ -129,12 +129,12 @@ def validate(root: Path) -> dict[str, dict[str, str]]:
             english_order = [
                 english_names.get(name, name) for name in english[version]["plugins"]
             ]
-            chinese_order = [
-                chinese_names.get(name, name) for name in chinese[version]["plugins"]
+            vietnamese_order = [
+                vietnamese_names.get(name, name) for name in vietnamese[version]["plugins"]
             ]
         except (KeyError, TypeError, AttributeError) as error:
             raise fail(root, f"invalid plugin heading in {version}") from error
-        if english_order != chinese_order:
+        if english_order != vietnamese_order:
             raise fail(root, f"bilingual plugins differ in {version}")
         if any(plugin_id not in names for plugin_id in english_order):
             raise fail(root, f"unknown plugin heading in {version}")
@@ -154,13 +154,13 @@ def render(root: Path, tag: str) -> str:
     if not VERSION.fullmatch(version):
         raise ValueError(f"invalid release tag {tag!r}")
     english = parse(root / "plugins" / "CHANGELOG.md")
-    chinese = parse(root / "plugins" / "CHANGELOG.zh-CN.md")
-    if version not in english or version not in chinese:
+    vietnamese = parse(root / "plugins" / "CHANGELOG.vi-VN.md")
+    if version not in english or version not in vietnamese:
         raise fail(root, f"changelogs have no release notes for {version}")
     return (
         f"## Changelog\n\n{english[version]['text']}\n\n"
         f"{LANGUAGE_SEPARATOR}\n\n"
-        f"## 更新日志\n\n{chinese[version]['text']}\n"
+        f"## Lịch sử thay đổi\n\n{vietnamese[version]['text']}\n"
     )
 
 

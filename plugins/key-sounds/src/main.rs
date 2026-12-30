@@ -156,14 +156,14 @@ const ENGLISH: Copy = Copy {
     decode_failed: "The sound effect could not be decoded.",
     output_unavailable: "No audio output device is available.",
 };
-const SIMPLIFIED_CHINESE: Copy = Copy {
-    volume: "音量",
-    mouse_enabled: "播放鼠标音效",
-    keyboard_pack: "键盘音效",
-    mouse_pack: "鼠标音效",
-    no_release: "无弹起音",
-    decode_failed: "无法解码音效。",
-    output_unavailable: "没有可用的音频输出设备。",
+const VIETNAMESE: Copy = Copy {
+    volume: "Âm lượng",
+    mouse_enabled: "Phát âm thanh chuột",
+    keyboard_pack: "Âm thanh bàn phím",
+    mouse_pack: "Âm thanh chuột",
+    no_release: "không có âm thanh nhả phím",
+    decode_failed: "Không thể giải mã hiệu ứng âm thanh.",
+    output_unavailable: "Không có thiết bị đầu ra âm thanh nào.",
 };
 
 /// The copy for the catalog tag the host sends.
@@ -172,8 +172,8 @@ const SIMPLIFIED_CHINESE: Copy = Copy {
 /// so the plugin compares against that one tag instead of resolving tags it does
 /// not serve.
 fn copy_for(locale: &str) -> &'static Copy {
-    if locale == "zh-CN" {
-        &SIMPLIFIED_CHINESE
+    if locale == "vi-VN" {
+        &VIETNAMESE
     } else {
         &ENGLISH
     }

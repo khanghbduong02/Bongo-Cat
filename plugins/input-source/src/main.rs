@@ -34,13 +34,13 @@ const ENGLISH: Copy = Copy {
     unavailable: "Current input source is unavailable. Retrying automatically.",
     paused: "Input source observation is paused.",
 };
-const CHINESE: Copy = Copy {
-    mode: "显示方式",
-    always: "始终显示",
-    on_switch: "切换后显示",
-    seconds: "显示时长（秒）",
-    unavailable: "暂时无法获取当前输入法，正在自动重试。",
-    paused: "输入法检测已暂停。",
+const VIETNAMESE: Copy = Copy {
+    mode: "Chế độ hiển thị",
+    always: "Luôn hiển thị",
+    on_switch: "Hiển thị sau khi chuyển",
+    seconds: "Thời gian hiển thị (giây)",
+    unavailable: "Không thể lấy nguồn nhập hiện tại. Đang tự động thử lại.",
+    paused: "Đã tạm dừng theo dõi nguồn nhập.",
 };
 
 struct InputSourceIndicator {
@@ -158,8 +158,8 @@ impl InputSourceIndicator {
     fn output(&self) -> PluginOutput {
         // The host sends the tag this plugin's manifest declares a translation
         // for, so the plugin only has to pick between the copies it carries.
-        let copy = if self.locale == "zh-CN" {
-            &CHINESE
+        let copy = if self.locale == "vi-VN" {
+            &VIETNAMESE
         } else {
             &ENGLISH
         };

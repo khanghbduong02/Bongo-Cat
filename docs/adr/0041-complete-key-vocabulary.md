@@ -1,79 +1,35 @@
-# ADR-0041: 完整键位词表与绑定覆盖
+# ADR-0041: Complete key vocabulary and binding coverage
 
-状态：已接受（2026-09-17）
-依赖：ADR-0040（小键盘键位图的 `Kp*` 命名与主键盘键位图回退）、ADR-0039（主 Enter 与小键盘 Enter 的键位图命名与旧名兼容）、ADR-0038（左右 Alt 的键位图命名与旧名兼容）、ADR-0004（可校正输入状态）
+Status: Accepted (2026-09-17)
+Depends on: ADR-0040 (keypad key image `Kp*` naming and main-keyboard image fallback), ADR-0039 (main Enter and keypad Enter key image naming and legacy-name compatibility), ADR-0038 (left/right Alt key image naming and legacy-name compatibility), ADR-0004 (reconcilable input state)
 
-## 背景
+## Background
 
-ADR-0040 把 `Kp0..Kp9`、`KpMultiply` 等接入了运行时候选，但当时的范围只覆盖小键盘，并且判断
-依据里混进了"当前没有模型画这些键"这一事实。本 ADR 纠正这个思路：**键位词表是与模型作者的契约，
-不是"预置模型当前画了哪些图"的清单。**
+ADR-0040 connected `Kp0..Kp9`, `KpMultiply` and the rest into the runtime candidates, but its scope at the time covered only the keypad, and the rationale mixed in the fact that "no model currently draws these keys". This ADR corrects that thinking: **the key vocabulary is a contract with model authors, not a list of "which images the preset models currently draw".**
 
-决定本 ADR 形态的事实：
+The facts that shaped this ADR:
 
-1. **词表原本是不完整的。** 改动前 `key_name_candidates` 只命名了字母、数字行、`Enter`、`Escape`、
-   `Backspace`、`Tab`、`Space`、`BackQuote`、`Slash`、`CapsLock`、四个方向键、小键盘、修饰键和
-   `F1..F24`。以下 usage 没有 arm，落到 `_ => function_key`（`None`）：
-   `0x2d` `Minus`、`0x2e` `Equal`、`0x2f` `LeftBracket`、`0x30` `RightBracket`、`0x31` `BackSlash`、
-   `0x32`、`0x33` `SemiColon`、`0x34` `Quote`、`0x36` `Comma`、`0x37` `Dot`、`0x46` `PrintScreen`、
-   `0x47` `ScrollLock`、`0x48` `Pause`、`0x49` `Insert`、`0x4a` `Home`、`0x4b` `PageUp`、
-   `0x4c` `Delete`、`0x4d` `End`、`0x4e` `PageDown`、`0x64`、`0x65` `Apps`、`0x67`。
-2. **缺名字的代价不是理论上的。** `0x4c`（`Delete`）在 `input_bindings_for_model` 的左手表里，
-   并且 `resources/models/{standard,keyboard}/resources/left-keys/Delete.png` **已随预置模型出厂**——
-   但因为没有名字 arm，`key_name_candidates(0x4c)` 返回空候选，**`Delete.png` 从出厂那天起就
-   永远画不出来**。逐张核对两个预置模型的 55 张键位图，`Delete.png` 是唯一不可达的一张。
-   这与功能键逐键图曾经的缺口（已在功能键那一项闭合）是同一类错误。
-3. **名字和绑定必须覆盖同一个集合。** `InputState::model_snapshot` 对 `hand_for == None` 的按键走
-   `None => {}` 直接丢弃，`resolve_key_overlays` 从未被调用。所以"有名字、没绑定"和
-   "没名字"一样不可达——只补名字不补绑定，等于把词表做成摆设。ADR-0040 已经踩过这个坑
-   （`KpEnter` 有了名字却没有 hand 归属）。
-4. **范围由平台 adapter 的实际产出界定。** Windows 的 `map_scan_code` 产出
-   `0x04..=0x31`、`0x33..=0x45`、`0x46..=0x4e`、`0x4f..=0x64` 与八个修饰键 usage
-   `0xe0..=0xe7`（E0/E1 前缀与非扩展码）；macOS 的 keycode 表产出
-   `0x04..=0x31`、`0x33..=0x45`、`0x4a..=0x63`、`0x67`、`0x68..=0x6f`、`0xe0..=0xe7`。
-   两者并集 = `0x04..=0x65` ∪ `{0x67}` ∪ `0x68..=0x73` ∪ `0xe0..=0xe7`。`0x66`（`Power`）
-   两边都不产出。
+1. **The vocabulary was incomplete.** Before this change `key_name_candidates` named only letters, the number row, `Enter`, `Escape`, `Backspace`, `Tab`, `Space`, `BackQuote`, `Slash`, `CapsLock`, the four arrow keys, the keypad, modifier keys and `F1..F24`. The following usages had no arm and fell into `_ => function_key` (`None`): `0x2d` `Minus`, `0x2e` `Equal`, `0x2f` `LeftBracket`, `0x30` `RightBracket`, `0x31` `BackSlash`, `0x32`, `0x33` `SemiColon`, `0x34` `Quote`, `0x36` `Comma`, `0x37` `Dot`, `0x46` `PrintScreen`, `0x47` `ScrollLock`, `0x48` `Pause`, `0x49` `Insert`, `0x4a` `Home`, `0x4b` `PageUp`, `0x4c` `Delete`, `0x4d` `End`, `0x4e` `PageDown`, `0x64`, `0x65` `Apps`, `0x67`.
+2. **The cost of a missing name is not theoretical.** `0x4c` (`Delete`) is in the left-hand table of `input_bindings_for_model`, and `resources/models/{standard,keyboard}/resources/left-keys/Delete.png` **ships with the preset models** — but with no name arm, `key_name_candidates(0x4c)` returns no candidates, so **`Delete.png` has never been drawable since it shipped**. Checking all 55 key images of both preset models one by one, `Delete.png` is the only unreachable one. This is the same class of error as the earlier gap for per-key function-key images (closed in the function-key item).
+3. **Names and bindings must cover the same set.** `InputState::model_snapshot` drops keys with `hand_for == None` through `None => {}`, and `resolve_key_overlays` is never called. So "named but not bound" is just as unreachable as "unnamed" — adding names without bindings makes the vocabulary decorative. ADR-0040 already hit this pitfall (`KpEnter` had a name but no hand ownership).
+4. **The scope is bounded by what the platform adapters actually produce.** Windows' `map_scan_code` produces `0x04..=0x31`, `0x33..=0x45`, `0x46..=0x4e`, `0x4f..=0x64` and the eight modifier usages `0xe0..=0xe7` (E0/E1 prefixes and non-extended codes); macOS' keycode table produces `0x04..=0x31`, `0x33..=0x45`, `0x4a..=0x63`, `0x67`, `0x68..=0x6f`, `0xe0..=0xe7`. Their union = `0x04..=0x65` ∪ `{0x67}` ∪ `0x68..=0x73` ∪ `0xe0..=0xe7`. Neither produces `0x66` (`Power`).
 
-   > **修订（2026-09-17，同日）：** 本事实原先写的并集漏掉了修饰键 `0xe0..=0xe7`（它们不在
-   > `0x04..=0x65`、`0x67`、`0x68..=0x73` 任何一段里），决策 2 的绑定循环照着这个不完整的并集
-   > 重写，于是八个修饰键 usage 失去了 hand 归属：`Shift`/`Control`/`Alt`/`Meta` 的按键被
-   > `InputState::model_snapshot` 丢弃，模型再也画不出 `ShiftLeft.png`、`AltLeft.png`、
-   > `AltRight.png`、`Meta.png` 等修饰键美术，爪子也不再为它们下压——即 ADR-0038 专门为 Alt
-   > 图片做过的事被同时作废。修正：绑定循环补回 `0xe0..=0xe7` → 左手，并把并集作为**规范**写进
-   > 绑定契约测试（遍历 `0x04..=0x65` ∪ `{0x67}` ∪ `0x68..=0x73` ∪ `0xe0..=0xe7`，断言每个
-   > usage 的绑定等于"该模型能画则绑"），不再只遍历实现恰好用到的那几段。测试盲区是本次回归能
-   > 溜过 `just check` 的直接原因：命名测试与绑定测试当时都只遍历前三段。
-5. **旧版键位映射图给出的名字是词表依据。** 它覆盖标准 104/105 布局 + 小键盘，包含
-   `Minus`/`Equal`/`LeftBracket`/`RightBracket`/`BackSlash`/`SemiColon`/`Quote`/`Comma`/`Dot`/
-   `PrintScreen`/`ScrollLock`/`Pause`/`Insert`/`Home`/`PageUp`/`Delete`/`End`/`PageDown`/`Apps`
-   这些当前代码没有 arm 的名字。图中的空格只是排版（`Back Quote` → `BackQuote`、
-   `Kp Divide` → `KpDivide`），实际资源名无空格。
+   > **Revision (2026-09-17, same day):** the union originally written in this fact omitted the modifier usages `0xe0..=0xe7` (they are not in any of `0x04..=0x65`, `0x67`, `0x68..=0x73`), and the binding loop in decision 2 was rewritten from that incomplete union, so the eight modifier usages lost their hand ownership: `Shift`/`Control`/`Alt`/`Meta` key presses were dropped by `InputState::model_snapshot`, the model could no longer draw modifier art such as `ShiftLeft.png`, `AltLeft.png`, `AltRight.png`, `Meta.png`, and paws stopped pressing down for them — which also simultaneously voided what ADR-0038 had done specifically for Alt images. Fix: the binding loop got `0xe0..=0xe7` → left hand back, and the union was written into the binding contract test as the **specification** (iterate `0x04..=0x65` ∪ `{0x67}` ∪ `0x68..=0x73` ∪ `0xe0..=0xe7`, assert each usage's binding equals "bound if this model can draw it"), rather than iterating only the segments the implementation happened to use. The test blind spot is the direct reason this regression slipped past `just check`: at the time both the naming test and the binding test iterated only the first three segments.
+5. **The names given by the old key mapping image are the basis of the vocabulary.** It covers the standard 104/105 layout plus the keypad, including `Minus`/`Equal`/`LeftBracket`/`RightBracket`/`BackSlash`/`SemiColon`/`Quote`/`Comma`/`Dot`/`PrintScreen`/`ScrollLock`/`Pause`/`Insert`/`Home`/`PageUp`/`Delete`/`End`/`PageDown`/`Apps`, names the current code has no arm for. The spaces in the image are only typography (`Back Quote` → `BackQuote`, `Kp Divide` → `KpDivide`); actual resource names have no spaces.
 
-   > **读图约定（2026-09-19，与作者确认）。** 参考图上有两类**不承载实现语义**的记号，另有一条
-   > 关于范围的说明，核对时都不要当成缺口：
+   > **Image-reading conventions (2026-09-19, confirmed with the author).** The reference image has two kinds of marks that **carry no implementation semantics**, plus one note about scope; do not treat them as gaps when checking:
    >
-   > - **多词标签的折行是排版，不是名字的一部分。** `Back Quote`、`Control Left`、`Kp Divide`
-   >   都是换行显示的单段名字。
-   > - **右上角那三个绿点（Num Lock / Caps Lock / Scroll Lock）是纯装饰**，只用来把三个锁定键标成
-   >   一类。**它不表示应用会显示锁定状态**——当前实现没有任何锁定状态指示，也不打算加（首版
-   >   范围之外）。核对时若把它读成"应显示 Caps Lock 灯"，那是对图的过度解读。
-   > - **图是物理布局参考，不是"每个平台都画得出来"的承诺。** 图上有几个键只在单个平台可达：
-   >   `PrintScreen`/`ScrollLock`/`Pause`/`Insert` 仅 Windows，`Globe` 仅 macOS。
-   >   照图做美术仍然正确——平台产不出的键只是那个平台画不出来，不是命名错了。平台边界见事实 4。
+   > - **Line wrapping in multi-word labels is typography, not part of the name.** `Back Quote`, `Control Left` and `Kp Divide` are single-segment names displayed across a line break.
+   > - **The three green dots in the top-right corner (Num Lock / Caps Lock / Scroll Lock) are purely decoration**, used only to mark the three lock keys as one class. **They do not mean the app shows lock state** — the current implementation has no lock-state indicator and does not plan to add one (outside the first-release scope). Reading them as "should show a Caps Lock light" is over-interpreting the image.
+   > - **The image is a physical-layout reference, not a promise that every platform can draw every key.** A few keys in the image are reachable on only one platform: `PrintScreen`/`ScrollLock`/`Pause`/`Insert` only on Windows, `Globe` only on macOS. Creating art from the image is still correct — a key a platform cannot produce just cannot be drawn on that platform; it is not a naming error. See fact 4 for platform boundaries.
    >
-   > 三个锁定键本身在词表与绑定里都是正常成员：`0x39` `CapsLock`、`0x47` `ScrollLock`、
-   > `0x53` `NumLock` 各有名字（`bongocat-live2d::key_name_candidates`），都被
-   > `input_bindings_for_model` 的 `0x04..=0x65` 循环绑到左手，是否真的画得出来只取决于模型有没有
-   > 对应美术（ADR-0042；预置模型没出这三张图，所以当前画不出，这是设计如此）。
-   > 可达性按两个 adapter 的实际产出：`CapsLock`（macOS keycode `57`）与 `NumLock`（macOS keycode
-   > `71`）双平台可达，`ScrollLock` **仅 Windows**——macOS 没有对应 keycode，见 macOS 侧那条
-   > 穷举测试的期望集合里没有 `0x47`。
+   > The three lock keys themselves are normal members of both vocabulary and bindings: `0x39` `CapsLock`, `0x47` `ScrollLock` and `0x53` `NumLock` each have a name (`bongocat-live2d::key_name_candidates`), and all are bound to the left hand by the `0x04..=0x65` loop in `input_bindings_for_model`; whether they can actually be drawn depends only on whether the model has the matching art (ADR-0042; the preset models do not ship these three images, so they currently do not draw — by design). Reachability follows what the two adapters actually produce: `CapsLock` (macOS keycode `57`) and `NumLock` (macOS keycode `71`) are reachable on both platforms, while `ScrollLock` is **Windows only** — macOS has no matching keycode, as the macOS-side exhaustive test's expected set does not include `0x47`.
 
-## 决策
+## Decision
 
-### 1. 命名标准布局 + 小键盘的全部按键
+### 1. Name all keys of the standard layout plus keypad
 
-`key_name_candidates` 补齐上述所有缺失 usage 的精确名：
+`key_name_candidates` gains exact names for every missing usage above:
 
 ```text
 0x2d Minus   0x2e Equal   0x2f LeftBracket   0x30 RightBracket   0x31 BackSlash
@@ -83,95 +39,60 @@ ADR-0040 把 `Kp0..Kp9`、`KpMultiply` 等接入了运行时候选，但当时�
 0x64 IntlBackslash   0x65 Apps   0x67 KpEqual
 ```
 
-- `0x32`/`0x64` 是 ISO/ABNT2 的额外键，旧图未命名。沿用 W3C UI Events `KeyboardEvent.code`
-  的既有拼写 `IntlHash`/`IntlBackslash`，避免自创词汇；`0x64` 是 Windows `map_scan_code`
-  真会产出的 usage，不命名就等于又留一个不可达的键。
-- `0x67`（小键盘 `=`）只有 macOS 产出（keycode `81`），按既有 `Kp*` 方案命名 `KpEqual`。
-- **命名不以美术是否存在为前提。** 这些键今天都没有图，这是资源事实，不是命名依据。
+- `0x32`/`0x64` are extra ISO/ABNT2 keys, unnamed in the old image. Reuse the existing W3C UI Events `KeyboardEvent.code` spellings `IntlHash`/`IntlBackslash` rather than inventing vocabulary; `0x64` is a usage Windows' `map_scan_code` really produces, and leaving it unnamed would leave another unreachable key.
+- `0x67` (keypad `=`) is produced only by macOS (keycode `81`), and is named `KpEqual` following the existing `Kp*` scheme.
+- **Naming does not depend on whether art exists.** These keys have no images today; that is a resource fact, not a naming basis.
 
-### 2. 绑定覆盖同一集合
+### 2. Bindings cover the same set
 
-`bongocat-app::input_bindings_for_model` 的键盘模型分支收敛为一条循环：
+The keyboard-model branch of `bongocat-app::input_bindings_for_model` collapses into one loop:
 
 ```text
-0x04..=0x65（方向键 0x4f..=0x52 除外）→ 左手
-F13..F24（0x68..=0x73）              → 左手
-0x67                                 → 左手
-0xe0..=0xe7（八个修饰键）             → 左手   ← 2026-09-17 修订补回，见事实 4
+0x04..=0x65 (except arrow keys 0x4f..=0x52) → left hand
+F13..F24 (0x68..=0x73)                      → left hand
+0x67                                         → left hand
+0xe0..=0xe7 (eight modifier keys)            → left hand   ← restored by the 2026-09-17 revision, see fact 4
 ```
 
-方向键仍归右手，且仍只对 `Installed`/`keyboard`/`gamepad` 生效（`standard` 预置照旧不绑方向键，
-与既有契约测试一致）；`gamepad` 预置仍是按钮专用映射。左爪画键盘区、右爪画方向键，这条分工不变。
+Arrow keys still belong to the right hand and still apply only to `Installed`/`keyboard`/`gamepad` (the `standard` preset still does not bind arrow keys, consistent with the existing contract tests); the `gamepad` preset is still a button-only mapping. The division "left paw draws the keyboard area, right paw draws arrow keys" is unchanged.
 
-> **修订（2026-09-17，同日，见 ADR-0042）：** 本节描述的是**候选** hand 表，它仍然覆盖整块布局。
-> 真正写入 runtime 的每模型绑定是该表与"该模型确实有的键位图"的交集：模型没有图的按键不再进入
-> `InputState::model_snapshot`，因此既不驱动 `CatParamLeftHandDown`/`CatParamRightHandDown`，
-> 也不产生按键图层。残余风险 1 记录的"缺图也有爪部反馈"由 ADR-0042 消除；命名不以美术存在为
-> 前提这一条不变——模型补图后绑定自动恢复。
+> **Revision (2026-09-17, same day, see ADR-0042):** this section describes the **candidate** hand table, which still covers the whole layout. The per-model bindings actually written into the runtime are the intersection of that table with "the key images this model really has": keys without an image no longer enter `InputState::model_snapshot`, so they neither drive `CatParamLeftHandDown`/`CatParamRightHandDown` nor produce a key overlay. Residual risk 1's "paw feedback even without an image" was removed by ADR-0042; the rule that naming does not depend on art existing is unchanged — once a model supplies an image, the binding recovers automatically.
 
-### 3. `PrintScreen` 绑定，但明确不是功能键
+### 3. `PrintScreen` is bound, but explicitly not a function key
 
-`FUNCTION_KEY_USAGES` 的边界（`0x3a..=0x45` 与 `0x68..=0x73`）**不变**，`PrintScreen` 不享受
-`Fn` 回退。它只是作为一张普通按键获得名字和 hand——这与"不享受功能键语义"并不矛盾，
-原来的 `must not bind PrintScreen` 断言混淆了这两件事，本次改成断言
-`function_key_name(0x46) == None`（真正的边界保证）+ `hand_for(0x46) == Some(Left)`（新的绑定事实）。
+The boundary of `FUNCTION_KEY_USAGES` (`0x3a..=0x45` and `0x68..=0x73`) is **unchanged**; `PrintScreen` does not get the `Fn` fallback. It simply gets a name and a hand as an ordinary key — which does not contradict "does not get function-key semantics". The original `must not bind PrintScreen` assertion conflated the two; this change replaces it with `function_key_name(0x46) == None` (the real boundary guarantee) + `hand_for(0x46) == Some(Left)` (the new binding fact).
 
-### 4. 已出厂的 `Delete.png` 恢复可达
+### 4. The already-shipped `Delete.png` becomes reachable again
 
-`0x4c => Some("Delete")` 让两个预置模型已经出厂的 `Delete.png` 立即生效。这是本次唯一的
-"修复既有不可达资源"，不是新增能力。
+`0x4c => Some("Delete")` makes the `Delete.png` already shipped with both preset models take effect immediately. This is the only "fix an existing unreachable resource" in this change, not a new capability.
 
-## 明确不做
+## Explicitly not doing
 
-- **不为这些键新增任何预置美术**：名字先就位，图由模型决定；预置模型保持现状。
-- **不命名平台 adapter 产不出的 usage**：`0x66`（`Power`）两边都不映射，保持无名（有测试断言）。
+- **No new preset art for these keys**: names come first, images are decided by the model; the preset models stay as they are.
+- **Do not name usages platform adapters cannot produce**: `0x66` (`Power`) is not mapped on either side and stays unnamed (a test asserts this).
 
-> **修订（2026-09-19）：** 上一条的原则是"不为纯理论 usage 造名字"，但它当时的表述过宽，而且
-> 没有被完全执行。`Apps`（`0x65`）被命名并绑定，却**两个平台都产不出**：Windows `map_scan_code`
-> 的 E0 分支没有 `0x5d`（菜单键的扩展扫描码），macOS `map_key_code` 没有 `110`
-> （`kVK_ContextualMenu`）。产不出的键永远进不了绑定表，所以 `Apps.png` 一直画不出来——名字、
-> 绑定、文档三者都"到位"，只有平台层没有。同日补上两处映射（Windows `0x5d => 0x65`、macOS
-> `110 => 0x65`），并给**两个 adapter 各加一条穷举断言**把"本 adapter 实际能产出哪些 usage"逐项
-> 固定：`bongocat-platform::macos::tests::this_adapter_reports_exactly_the_keycodes_the_platform_defines`
-> 与 `bongocat-platform::windows::tests::this_adapter_reports_exactly_the_scan_codes_the_platform_defines`
-> （见 TODO 第 90 项）。
+> **Revision (2026-09-19):** the above rule's principle was "do not invent names for purely theoretical usages", but its wording was too broad at the time and was not fully followed. `Apps` (`0x65`) was named and bound, yet **neither platform can produce it**: Windows' `map_scan_code` E0 branch has no `0x5d` (the extended scan code for the menu key), and macOS' `map_key_code` has no `110` (`kVK_ContextualMenu`). A key that can never be produced never enters the binding table, so `Apps.png` had never been drawable — name, binding and documentation were all "in place", only the platform layer was not. The same day, both mappings were added (Windows `0x5d => 0x65`, macOS `110 => 0x65`), and **each adapter got an exhaustive assertion** pinning item by item "which usages this adapter actually produces": `bongocat-platform::macos::tests::this_adapter_reports_exactly_the_keycodes_the_platform_defines` and `bongocat-platform::windows::tests::this_adapter_reports_exactly_the_scan_codes_the_platform_defines` (see TODO item 90).
 >
-> 修订后的原则分两层，不要再混为一谈：
+> The revised principle has two layers that must not be confused again:
 >
-> - **词表可以命名不可达的键。** 名字是给模型作者的契约：模型提供美术就必须生效，与今天有没有
->   硬件能按无关。`IntlHash`（`0x32`，macOS 把 ISO `#` 与 ANSI `\` 给了同一个键码）与 F21–F24
->   （`0x70..=0x73`，Carbon 无键码、Windows 无可依据的扫描码）属于这一类，维持现状。
-> - **"某个 adapter 能产出它"这句话必须有该 adapter 自己的断言支撑**，不得从并集推断。本 ADR
->   事实 4 的并集、以及两处 `adapter_keyboard_usages()` 的注释都曾经比事实宽。
-- **不改 `resolve_key_overlays` 的 side 严格性**：缺同侧资源时不绘制是既有契约。
-- **不改 `FUNCTION_KEY_USAGES` 的边界**：`PrintScreen` 依旧不是功能键。
+> - **The vocabulary may name unreachable keys.** A name is a contract with model authors: if a model provides the art it must take effect, regardless of whether any hardware today can press it. `IntlHash` (`0x32`, macOS gives ISO `#` and ANSI `\` the same keycode) and F21–F24 (`0x70..=0x73`, no Carbide keycode and no Windows scan code to rely on) belong to this class and stay as they are.
+> - **The statement "some adapter can produce it" must be backed by that adapter's own assertion**, and must not be inferred from a union. The union in fact 4 of this ADR and both comments on `adapter_keyboard_usages()` were once broader than the facts.
+- **Do not change the side strictness of `resolve_key_overlays`**: not drawing when the same-side resource is missing is an existing contract.
+- **Do not change the boundary of `FUNCTION_KEY_USAGES`**: `PrintScreen` is still not a function key.
 
-## 残余风险与待验证项（不得当作已确认）
+## Residual risks and items to verify (must not be treated as confirmed)
 
-1. **绑定集合扩大是行为变化**：标点键、`PrintScreen`、导航键现在都会让左爪下压（此前完全无反应）。
-   这是"名字可用"的必要代价，也让这些键在没有美术时仍有爪部反馈；但它确实改变了既有行为，
-   尚未在实机上确认观感。
-2. **这些键位图仍然全部不存在**：除 `Delete.png` 外，本次补的名字都不会画出任何东西，
-   需要模型补图才有视觉效果。
-3. **`IntlHash`/`IntlBackslash` 是本次新增词汇**：旧图未命名，两个平台 adapter 也只有 Windows
-   产出 `0x64`、`0x32` 两边都不产出。若将来确认了更合适的旧名，需要按旧名兼容流程处理。
-4. **实机按键仍未验证**：两个平台 adapter 的映射是既有代码且有 contract 测试，本次未新增实机验证。
+1. **The binding set grew, which is a behavior change**: punctuation keys, `PrintScreen` and navigation keys now make the left paw press down (previously they had no reaction at all). This is a necessary cost of "the name is usable", and it also gives these keys paw feedback when they have no art; but it does change existing behavior, and the look has not been confirmed on real hardware.
+2. **All of these key images still do not exist**: apart from `Delete.png`, none of the names added here can draw anything; the model must supply images for a visual effect.
+3. **`IntlHash`/`IntlBackslash` are new vocabulary in this change**: the old image did not name them, and of the two platform adapters only Windows produces `0x64`, while neither produces `0x32`. If a more suitable legacy name is confirmed later, it must go through the legacy-name compatibility process.
+4. **Real key presses are still unverified**: the two platform adapters' mappings are existing code with contract tests; this change adds no hardware verification.
 
-## 验证
+## Verification
 
-已完成（2026-09-17，本机 Windows / x86_64-pc-windows-msvc）：
+Done (2026-09-17, local Windows / x86_64-pc-windows-msvc):
 
-- `bongocat-live2d` 50 测试（新增 2）：
-  `every_key_the_platform_adapters_can_report_has_a_name` 断言 `0x04..=0x65`、`0x67`、
-  `0x68..=0x73` 每个 usage 的候选列表非空，并断言 `0x66`（`Power`）保持无名；
-  `a_model_providing_a_named_key_image_draws_it` 用合成资源断言 27 个新命名键在模型提供
-  对应 PNG 时全部命中该图，并断言只提供出厂词汇的模型对这些键仍然解析为空。
-- `bongocat-app` `--lib` 124 测试：
-  `keyboard_models_bind_every_named_key_of_the_standard_layout`（改写自原小键盘用例）
-  断言三种键盘模型绑定 `0x04..=0x65`（方向键除外）、`0x68..=0x73`、`0x67` 到左手，方向键
-  对 `Installed`/`keyboard` 仍是右手，`gamepad` 仍不绑键盘小键盘；功能键那条用例改为断言
-  `function_key_name(0x46) == None`（真正的"不是功能键"边界）与 `hand_for(0x46) == Some(Left)`
-  （新的绑定事实）。
-- `just check` 六道门（fmt、三组 clippy、workspace test、release check）。
+- `bongocat-live2d` 50 tests (2 new): `every_key_the_platform_adapters_can_report_has_a_name` asserts every usage in `0x04..=0x65`, `0x67`, `0x68..=0x73` has a non-empty candidate list, and asserts `0x66` (`Power`) remains unnamed; `a_model_providing_a_named_key_image_draws_it` uses synthetic resources to assert all 27 newly named keys hit their image when the model provides the matching PNG, and asserts a model providing only the shipped vocabulary still resolves these keys to nothing.
+- `bongocat-app` `--lib` 124 tests: `keyboard_models_bind_every_named_key_of_the_standard_layout` (rewritten from the original keypad case) asserts the three keyboard models bind `0x04..=0x65` (except arrows), `0x68..=0x73` and `0x67` to the left hand, arrow keys remain the right hand for `Installed`/`keyboard`, `gamepad` still does not bind the keyboard keypad; the function-key case was changed to assert `function_key_name(0x46) == None` (the real "not a function key" boundary) and `hand_for(0x46) == Some(Left)` (the new binding fact).
+- The six gates of `just check` (fmt, three clippy runs, workspace test, release check).
 
-**未运行**：Windows/macOS 实机按键、UI 实机点击。
+**Not run**: real key presses on Windows/macOS, real UI clicks.

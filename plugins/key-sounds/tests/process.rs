@@ -70,15 +70,15 @@ fn locale_switches_relabel_the_whole_panel_without_changing_saved_settings() {
         .into(),
         state: Vec::new(),
     });
-    let chinese = process.exchange(HostMessage::Locale {
-        locale: "zh-CN".into(),
+    let vietnamese = process.exchange(HostMessage::Locale {
+        locale: "vi-VN".into(),
     });
-    assert_ne!(chinese.settings, english.settings);
-    assert_eq!(chinese.config, english.config);
+    assert_ne!(vietnamese.settings, english.settings);
+    assert_eq!(vietnamese.config, english.config);
     assert!(!english.config.contains_key("cooldown_ms"));
 
     for locale in [
-        "en-US", "zh-TW", "ar-SA", "vi-VN", "pt-BR", "ko-KR", "fr-FR", "unknown", "",
+        "en-US", "zh-CN", "zh-TW", "ar-SA", "pt-BR", "ko-KR", "fr-FR", "unknown", "",
     ] {
         let fallback = process.exchange(HostMessage::Locale {
             locale: locale.into(),
@@ -88,9 +88,9 @@ fn locale_switches_relabel_the_whole_panel_without_changing_saved_settings() {
         assert_eq!(fallback.state, english.state, "{locale}");
 
         let localized = process.exchange(HostMessage::Locale {
-            locale: "zh-CN".into(),
+            locale: "vi-VN".into(),
         });
-        assert_eq!(localized.settings, chinese.settings, "{locale}");
+        assert_eq!(localized.settings, vietnamese.settings, "{locale}");
         assert_eq!(localized.config, english.config, "{locale}");
     }
     process.exchange(HostMessage::Stop);

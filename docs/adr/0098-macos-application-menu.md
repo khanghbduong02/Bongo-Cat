@@ -1,30 +1,23 @@
-# ADR-0098: macOS 应用菜单与窗口动作
+# ADR-0098: macOS application menu and window actions
 
-状态：已接受
-依赖：ADR-0068（设置窗口销毁与进程内导航记忆）
+Status: Accepted
+Depends on: ADR-0068 (settings window destruction and in-process navigation memory)
 
-## 决策
+## Decision
 
-- 应用层通过 GPUI Kit 公开的菜单和 action API 安装 macOS 顶部菜单与快捷键；不新增依赖、
-  全局快捷键注册或 AppKit 窗口管理实现。
-- `⌘W` 关闭当前设置或更新窗口，设置复用 `SettingsView::close`，后台产品继续运行；
-  `⌘Q` 复用 `request_product_quit`，先提交待保存设置，再执行产品 shutdown。
-- 最小化、缩放、隐藏应用、隐藏其他应用与显示全部使用框架公开操作；`⌘,` 复用设置单例入口。
-  窗口动作延后到事件分发结束执行，避免重入当前窗口借用。
-- 编辑菜单复用组件已有 action，不复制输入处理；菜单及快捷键共用 action，文案跟随产品语言。
-- 保留已有 Dock、应用激活、reopen 和窗口销毁规则。
+- The application layer installs the macOS top menu and shortcuts through the menu and action APIs exposed by GPUI Kit; it adds no dependency, global shortcut registration or AppKit window-management implementation.
+- `⌘W` closes the current settings or update window; settings reuse `SettingsView::close` and the background product keeps running. `⌘Q` reuses `request_product_quit`, first committing pending settings and then performing product shutdown.
+- Minimize, zoom, hide app, hide others and show all use framework-exposed operations; `⌘,` reuses the settings singleton entry. Window actions are deferred until event dispatch finishes, avoiding re-entrant borrows of the current window.
+- The edit menu reuses existing component actions and does not duplicate input handling; menus and shortcuts share actions, and the text follows the product language.
+- Existing Dock, application activation, reopen and window destruction rules are kept.
 
-## 依据与验证
+## Basis and verification
 
-GPUI Kit 0.7.3 明确由应用负责 quit/close actions，macOS 后端从 keymap 生成原生菜单快捷键。
-来源：[GPUI Kit](https://docs.rs/gpui-kit/0.7.3/src/gpui_kit/lib.rs.html)、
-[macOS 菜单后端](https://docs.rs/crate/gpui-pre-macos/0.3.9/source/src/platform.rs)。
+GPUI Kit 0.7.3 explicitly makes the application responsible for quit/close actions, and the macOS backend generates native menu shortcuts from the keymap.
+Sources: [GPUI Kit](https://docs.rs/gpui-kit/0.7.3/src/gpui_kit/lib.rs.html),
+[macOS menu backend](https://docs.rs/crate/gpui-pre-macos/0.3.9/source/src/platform.rs).
 
-验收范围包括本地化、设置关闭后销毁与重建、后台 frame loop 连续运行，以及 macOS 实机菜单、
-窗口快捷键、输入框、弹窗和快捷键录制。其他平台不注册这些菜单与绑定。
+Acceptance covers localization, destroying and rebuilding the settings window after close, the background frame loop continuing to run, and real macOS menu, window shortcuts, text fields, dialogs and shortcut recording. Other platforms do not register these menus and bindings.
 
-已通过八种语言校验、`just check`、`just dev-smoke` 及 15 项 changelog/platform cfg
-contract 测试；实机已验证中文菜单、
-菜单关闭与隐藏、`⌘W`、`⌘Q`、`⌘M`、`⌘H` 和 `⌘,`，关闭后后台继续运行、重新开窗
-与最小化恢复正常。smoke 曾输出 Metal drawable 警告，但正常退出。
-更新窗口、输入框编辑菜单、弹窗与快捷键录制仍待完整人工验收。
+Eight-language validation, `just check`, `just dev-smoke` and 15 changelog/platform cfg contract tests have passed; on a real machine the Chinese menu, closing and hiding from the menu, `⌘W`, `⌘Q`, `⌘M`, `⌘H` and `⌘,` were verified, including the background continuing to run after close, reopening the window and minimizing and restoring normally. The smoke run emitted a Metal drawable warning but exited normally.
+The update window, text-field edit menu, dialogs and shortcut recording still need complete manual acceptance.

@@ -271,7 +271,7 @@ mod platform {
     /// attribute with it, so it is the authority the frame already follows. Any other
     /// source can disagree with gpui's answer, and the later of the two writes would
     /// then silently win — a registry-only query did exactly that, overwriting a
-    /// correctly dark frame with light (ADR-0048, 修正 2026-09-18).
+    /// correctly dark frame with light (ADR-0048, corrected 2026-09-18).
     ///
     /// Falls back to the personalization registry value when WinRT is unavailable,
     /// and to Light — the documented fallback for every surface here — when both

@@ -1,6 +1,6 @@
 """Pin how the release pipeline turns the changelogs into the published release notes.
 
-`CHANGELOG.md` and `CHANGELOG.zh-CN.md` are the authored record of what changed, so the
+`CHANGELOG.md` and `CHANGELOG.vi-VN.md` are the authored record of what changed, so the
 release notes are read out of them rather than generated from the commits between two
 tags. The composed document is then used twice: it is the GitHub release body and it is
 the `notes` field of the shared `latest.json` the update window renders. Because both
@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github" / "workflows" / "app-release.yml"
 PACKAGER = ROOT / "crates" / "bongocat-packaging" / "src" / "main.rs"
 CHANGELOG = ROOT / "CHANGELOG.md"
-CHANGELOG_ZH = ROOT / "CHANGELOG.zh-CN.md"
+CHANGELOG_VI = ROOT / "CHANGELOG.vi-VN.md"
 CONVENTIONS = ROOT / "docs" / "changelog-conventions.md"
 
 # The section vocabulary both changelogs draw their headings from, keyed by emoji.
@@ -37,22 +37,22 @@ CONVENTIONS = ROOT / "docs" / "changelog-conventions.md"
 # why the rule exists and points back here, so the rule is enforced in one place
 # instead of being maintained twice.
 SECTION_VOCABULARY = (
-    ("⚠", "Upgrade Notice", "升级说明"),
-    ("✨", "Features", "新功能"),
-    ("🐛", "Bug Fixes", "问题修复"),
-    ("⚡", "Performance", "性能优化"),
-    ("🔐", "Security", "安全"),
-    ("⬆", "Dependencies", "依赖更新"),
-    ("🗑", "Removals", "移除"),
-    ("🎨", "Interface", "界面"),
-    ("🌍", "Localization", "本地化"),
-    ("⚙", "Configuration", "配置"),
-    ("🧪", "Testing", "测试"),
-    ("♻", "Refactoring", "重构"),
-    ("🔧", "Maintenance", "维护"),
-    ("📝", "Documentation", "文档"),
-    ("⏪", "Reverts", "回退"),
-    ("💻", "Support Changes", "支持范围变化"),
+    ("⚠", "Upgrade Notice", "Thông báo nâng cấp"),
+    ("✨", "Features", "Tính năng"),
+    ("🐛", "Bug Fixes", "Sửa lỗi"),
+    ("⚡", "Performance", "Hiệu năng"),
+    ("🔐", "Security", "Bảo mật"),
+    ("⬆", "Dependencies", "Phụ thuộc"),
+    ("🗑", "Removals", "Loại bỏ"),
+    ("🎨", "Interface", "Giao diện"),
+    ("🌍", "Localization", "Bản địa hóa"),
+    ("⚙", "Configuration", "Cấu hình"),
+    ("🧪", "Testing", "Kiểm thử"),
+    ("♻", "Refactoring", "Tái cấu trúc"),
+    ("🔧", "Maintenance", "Bảo trì"),
+    ("📝", "Documentation", "Tài liệu"),
+    ("⏪", "Reverts", "Hoàn tác"),
+    ("💻", "Support Changes", "Thay đổi hỗ trợ"),
 )
 
 VARIATION_SELECTOR_16 = "️"
@@ -239,7 +239,7 @@ class ReleaseNotesContractTests(unittest.TestCase):
 
         for constant, expected in (
             ("RELEASE_CHANGELOG_NAME", "CHANGELOG.md"),
-            ("RELEASE_CHANGELOG_ZH_NAME", "CHANGELOG.zh-CN.md"),
+            ("RELEASE_CHANGELOG_VI_NAME", "CHANGELOG.vi-VN.md"),
         ):
             with self.subTest(constant=constant):
                 declared = rust_string_constant(source, constant)
@@ -255,7 +255,7 @@ class ReleaseNotesContractTests(unittest.TestCase):
 
     def test_the_bilingual_changelogs_document_the_same_releases(self):
         english = changelog_entries(CHANGELOG)
-        chinese = changelog_entries(CHANGELOG_ZH)
+        vietnamese = changelog_entries(CHANGELOG_VI)
 
         self.assertTrue(english, "the changelog must document at least one release")
         versions = [version for version, _ in english]
@@ -266,13 +266,13 @@ class ReleaseNotesContractTests(unittest.TestCase):
         )
         self.assertEqual(
             versions,
-            [version for version, _ in chinese],
+            [version for version, _ in vietnamese],
             "a release whose entry was written in one language only would publish notes "
             "that describe it once in a language the reader may not have",
         )
 
     def test_every_documented_release_has_notes(self):
-        for path in (CHANGELOG, CHANGELOG_ZH):
+        for path in (CHANGELOG, CHANGELOG_VI):
             for version, body in changelog_entries(path):
                 with self.subTest(changelog=path.name, version=version):
                     self.assertTrue(
@@ -289,19 +289,19 @@ class ReleaseNotesContractTests(unittest.TestCase):
         before appending the block. Pasted into a changelog they would be published
         twice per release, and the second copy would be the one nothing keeps correct.
 
-        The heading checks do not collide with the `# Changelog` and `# 更新日志`
-        titles the two changelog files legitimately open with.
+        The heading checks do not collide with the `# Changelog` and
+        `# Lịch sử thay đổi` titles the two changelog files legitimately open with.
         """
         generated = (
             "## Changelog",
-            "## 更新日志",
+            "## Lịch sử thay đổi",
             "## Downloads",
-            "## 下载地址",
+            "## Tải xuống",
             "## Sponsors",
-            "## 赞助商",
+            "## Nhà tài trợ",
         )
 
-        for path in (CHANGELOG, CHANGELOG_ZH):
+        for path in (CHANGELOG, CHANGELOG_VI):
             text = read(path)
             for fragment in generated:
                 with self.subTest(changelog=path.name, fragment=fragment):
@@ -318,7 +318,7 @@ class ReleaseNotesContractTests(unittest.TestCase):
         source = read(PACKAGER)
         for constant in (
             "APPENDIX_ENGLISH",
-            "APPENDIX_CHINESE",
+            "APPENDIX_VIETNAMESE",
             "RELEASE_SPONSORS",
         ):
             with self.subTest(constant=constant):
@@ -341,7 +341,7 @@ class ChangelogSectionVocabularyTests(unittest.TestCase):
                     without_variation_selector(emoji),
                     known,
                     f"'{emoji} {label}' is not a section of this changelog; add it to "
-                    "SECTION_VOCABULARY with its Chinese label rather than inventing one",
+                    "SECTION_VOCABULARY with its Vietnamese label rather than inventing one",
                 )
                 self.assertEqual(
                     label,
@@ -350,10 +350,10 @@ class ChangelogSectionVocabularyTests(unittest.TestCase):
                     f"'{known[without_variation_selector(emoji)]}'",
                 )
 
-    def test_the_chinese_headings_are_from_the_vocabulary(self):
-        known = {emoji: chinese for emoji, _, chinese in SECTION_VOCABULARY}
+    def test_the_vietnamese_headings_are_from_the_vocabulary(self):
+        known = {emoji: vietnamese for emoji, _, vietnamese in SECTION_VOCABULARY}
 
-        for emoji, label in level_three_headings(CHANGELOG_ZH):
+        for emoji, label in level_three_headings(CHANGELOG_VI):
             with self.subTest(heading=label):
                 self.assertIn(
                     without_variation_selector(emoji),
@@ -373,7 +373,7 @@ class ChangelogSectionVocabularyTests(unittest.TestCase):
         # only one language would reach a reader in a language they may not read.
         self.assertEqual(
             [without_variation_selector(emoji) for emoji, _ in level_three_headings(CHANGELOG)],
-            [without_variation_selector(emoji) for emoji, _ in level_three_headings(CHANGELOG_ZH)],
+            [without_variation_selector(emoji) for emoji, _ in level_three_headings(CHANGELOG_VI)],
             "the two changelogs document different sections, so the published notes "
             "would describe one release twice in a language the reader may not have",
         )

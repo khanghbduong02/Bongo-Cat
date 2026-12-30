@@ -25,10 +25,10 @@ class DocumentationOnlyTests(unittest.TestCase):
     def test_documents_alone_are_documentation(self):
         for path in (
             "README.md",
-            "README.zh-CN.md",
+            "README.vi-VN.md",
             "AGENTS.md",
             "CHANGELOG.md",
-            "CHANGELOG.zh-CN.md",
+            "CHANGELOG.vi-VN.md",
             "docs/adr/0074-verification-pipeline-cache-and-job-split.md",
             "docs/benchmark/data/macos-overlay-frame-timing-90e0aa7.csv",
             ".github/ISSUE_TEMPLATE/01-bug-report.yml",
@@ -42,7 +42,7 @@ class DocumentationOnlyTests(unittest.TestCase):
     def test_a_change_set_of_only_documents_is_docs_only(self):
         self.assertTrue(
             self.changed_paths.docs_only(
-                ["README.md", ".github/ISSUE_TEMPLATE/02-bug-report.zh-CN.yml"]
+                ["README.md", ".github/ISSUE_TEMPLATE/02-bug-report.vi-VN.yml"]
             )
         )
 

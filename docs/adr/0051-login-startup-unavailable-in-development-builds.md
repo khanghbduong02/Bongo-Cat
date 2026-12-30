@@ -1,121 +1,69 @@
-# ADR-0051: 开发构建不提供登录时启动
+# ADR-0051: Login startup is unavailable in development builds
 
-状态：已接受（2026-09-20）
-修订：ADR-0043（仅取代其"Development 构建从此支持启动项"这一条决策）；2026-09-23（设置项改为整行禁用呈现）
-依赖：ADR-0008（应用身份与存储环境）、ADR-0043（启动项后端统一 auto-launch）
+Status: Accepted (2026-09-20)
+Revision: ADR-0043 (only replaces its decision that "Development builds now support the startup item"); 2026-09-23 (the setting is presented as a fully disabled row)
+Depends on: ADR-0008 (application identity and storage environments), ADR-0043 (startup item backend unified on auto-launch)
 
-## 背景
+## Context
 
-ADR-0043 把双平台启动项后端统一到 `auto-launch` 时，把 Development 构建一并纳入支持范围：用不同的
-`app_name`（macOS plist Label、Windows HKCU value name）隔离开发与生产的注册项，开发构建因此可以
-在本机演练真实的注册生命周期。契约里随之保留了 `StartupItemUnsupportedReason::BuildEnvironment`，
-但后端从不产生它（ADR-0043 原文：「保留为契约变体但当前无生产者，UI 对其的处理分支继续作为防御性
-路径存在」）。
+When ADR-0043 unified the two platforms' startup item backends on `auto-launch`, it included Development builds in the supported range: different `app_name` values (the macOS plist Label and Windows HKCU value name) isolated development and production registrations, so development builds could exercise the real registration lifecycle on the local machine. The contract therefore kept `StartupItemUnsupportedReason::BuildEnvironment`, but the backend never produced it (ADR-0043 originally: "kept as a contract variant with no current producer; the UI handling branch remains as a defensive path").
 
-决定本 ADR 形态的事实：
+The facts that shape this ADR:
 
-1. **注册项指向的是"当前可执行文件"，而它的生命周期长于进程。** 登录时启动把
-   `current_exe()` 写进操作系统的启动配置，用户下次登录时由系统拉起该路径。
-2. **开发构建的可执行文件是构建产物，不是安装好的应用。** 它位于 Cargo 的 `target/` 下，
-   `cargo build`、`cargo clean`、切换 profile 或直接删除目录都会替换或移除它。用户在开发构建里
-   打开的开关会留下一个指向已过期或不存在的二进制的登录项，而产品里没有任何界面能解释这件事。
-3. **契约里已经有一条为这件事准备好的状态。** `Unsupported(BuildEnvironment)` 与
-   `SettingsStartupItemState::can_set_enabled()` 早已把"这个构建不支持该能力"表达成不可变更的状态，
-   UI 的处理分支也一直存在，只是没有生产者。
-4. **可见开关此前与它对外声明的语义不一致。** 没有动作可做时（快照未就绪、有待处理操作、
-   平台不支持），辅助功能节点报 disabled，而可见开关仍然可以点击并发出命令（用户报告的正是这类
-   "能点但没意义"的控件）。
+1. **A login item points at "the current executable", whose lifetime is longer than the process.** Login startup writes `current_exe()` into the operating system's startup configuration, and the system launches that path the next time the user logs in.
+2. **A development build's executable is a build artifact, not an installed application.** It lives under Cargo's `target/`; `cargo build`, `cargo clean`, switching profiles, or simply deleting the directory replaces or removes it. A switch turned on in a development build leaves a login item pointing at a stale or missing binary, and no UI in the product can explain this.
+3. **The contract already has a state prepared for this.** `Unsupported(BuildEnvironment)` and `SettingsStartupItemState::can_set_enabled()` already express "this build does not support this capability" as an immutable state, and the UI handling branch has always existed; it simply had no producer.
+4. **The visible switch previously disagreed with the semantics it declared.** When there was no action to take (snapshot not ready, pending operation, unsupported platform), the accessibility node reported disabled while the visible switch could still be clicked and emit commands (users reported exactly this kind of "clickable but meaningless" control).
 
-## 决策
+## Decision
 
-### 1. 门禁放在应用层，按构建环境判定
+### 1. The gate is in the application layer and keyed on the build environment
 
-`bongocat-app` 的 `system_startup_item_state()` 与 `system_set_startup_item_enabled()` 在
-`BUILD_ENVIRONMENT != Production` 时直接汇报
-`SettingsStartupItemState::Unsupported(BuildEnvironment)`：
+`bongocat-app`'s `system_startup_item_state()` and `system_set_startup_item_enabled()` report `SettingsStartupItemState::Unsupported(BuildEnvironment)` directly whenever `BUILD_ENVIRONMENT != Production`:
 
-- 读取方向返回 `SettingsStartupItemStatus::State(Unsupported(BuildEnvironment))`，不调用
-  `bongocat-platform`，因此开发构建连"查询系统启动项"都不会发生。
-- 写入方向返回 `Ok(Unsupported(BuildEnvironment))`。这是一个 no-op 而不是错误：会发送该命令的开关
-  已经被禁用，而残留窗口或脚本化客户端不应收到一个用户无法处理的失败。两个方向返回同一个值，
-  客户端不会观察到能力在读取与写入之间变化。
+- The read direction returns `SettingsStartupItemStatus::State(Unsupported(BuildEnvironment))` without calling `bongocat-platform`, so a development build does not even query the system startup item.
+- The write direction returns `Ok(Unsupported(BuildEnvironment))`. This is a no-op rather than an error: a switch that would send the command is already disabled, and a leftover window or scripted client should not receive a failure the user cannot resolve. Both directions return the same value, so a client cannot observe the capability changing between read and write.
 
-判定写成"是否为 Production"而不是"是否为 Development"，使将来新增的构建环境默认不可用，
-而不是默认获得注册能力。
+The check is written as "is it Production" rather than "is it Development", so any future build environment is unavailable by default instead of gaining registration capability by default.
 
-选择应用层而不是平台层的理由与既有先例一致：`update_check_available()`（开发构建不安装发布产物）
-同样把"这个构建产物是否具备该能力"判定在 `bongocat-app`，`bongocat-update` 只被当作能力实现方使用。
-`bongocat-platform` 及其 `auto-launch` 后端、`StartupItemEnvironment`、两套 `app_name` 与 opt-in
-lifecycle smoke 全部不变，Production 路径继续使用它们。
+Choosing the application layer over the platform layer matches existing precedent: `update_check_available()` (development builds do not install release artifacts) likewise decides "does this build artifact have this capability" in `bongocat-app`, with `bongocat-update` used only as the capability implementation. `bongocat-platform` and its `auto-launch` backend, `StartupItemEnvironment`, both `app_name` values, and the opt-in lifecycle smoke all stay unchanged; the Production path continues to use them.
 
-### 2. UI：整行按统一禁用样式置灰，并保留可见原因
+### 2. UI: the whole row is greyed out with the unified disabled style, and the reason stays visible
 
-- `StartupItemPresentation` 增加 `disabled: bool`，只有
-  `Unsupported(BuildEnvironment)` 为 `true`；其余状态（初始化中、可重试、已启用、已禁用、需批准、
-  登录项缺失、平台/系统不支持）都是 `false`。
-- 可见设置项只在"这个构建根本不提供该能力"时以
-  `SettingItem::disabled(startup_item.disabled)` 整行禁用，与"鼠标悬停延迟"等项目的禁用呈现一致。
-  这与"此刻能否操作"是两个问题：后者由 `action` 回答，仍然只由辅助功能节点声明为 disabled /
-  不可点击。保持这两者分离，是为了让已发布构建在快照尚未就绪时仍把该行呈现为正常可用——
-  这正是本次要求的边界。
-- 行文案继续复用目录里已有的 `settings.application.startup.unsupported_build`；开发构建的
-  `description` 保留为可见说明，不再挂 Tooltip，也不再手写 `Switch`。
+- `StartupItemPresentation` gains `disabled: bool`, true only for `Unsupported(BuildEnvironment)`; every other state (initializing, retryable, enabled, disabled, needs approval, login item missing, platform/system unsupported) is `false`.
+- The visible setting is disabled as a whole row via `SettingItem::disabled(startup_item.disabled)` only when "this build simply does not offer the capability", matching the disabled presentation of items such as "hover hide delay". This is a different question from "can it be operated right now": the latter is answered by `action` and is still declared disabled / not clickable only by the accessibility node. Keeping the two separate is what lets a shipped build still present the row as normally available while its snapshot is not ready — exactly the boundary requested here.
+- The row copy continues to reuse the catalog's existing `settings.application.startup.unsupported_build`; the development build's `description` stays as visible explanation, no longer attached to a Tooltip, and the `Switch` is no longer hand-written.
 
-## 明确不做
+## Explicit non-goals
 
-- **不删除平台契约里的 `StartupItemEnvironment`、Development `app_name` 或 opt-in smoke**：
-  Production 路径仍需它们，删掉会让"环境隔离"这件事失去唯一载体。
-- **不在平台层再拦一次**：应用层是唯一生产者，重复判定只会产生第二个事实来源。
-- **不为该状态新增文案键**：目录里已有同一句，第二条措辞只会带来漂移风险。
-- **不做自动清理**：不在启动时扫描并删除历史上的 `BongoCat Development` 登录项。产品不删除它没有
-  写入过的系统配置项（ADR-0008 的环境隔离原则），该项由用户手动移除。
+- **Do not delete `StartupItemEnvironment`, the Development `app_name`, or the opt-in smoke from the platform contract**: the Production path still needs them, and deleting them would remove the sole carrier of "environment isolation".
+- **Do not block again in the platform layer**: the application layer is the only producer; a duplicate decision would create a second source of truth.
+- **Do not add a new copy key for this state**: the catalog already has the same sentence, and a second wording would only risk drift.
+- **Do not auto-clean**: do not scan for and remove historical `BongoCat Development` login items at startup. The product does not delete system configuration items it never wrote (ADR-0008's environment isolation principle); the user removes that item manually.
 
-## 后果
+## Consequences
 
-- 开发构建不再写 `BongoCat Development` 登录项。**已经存在的该登录项不会被自动清理**：
-  macOS 是 `~/Library/LaunchAgents/BongoCat Development.plist`，Windows 是 HKCU Run 下的同名 value。
-  本机（macOS）检查过该文件不存在，因此本次没有受影响的实际注册项。
-- 开发构建不再能演练真实注册生命周期。该覆盖由 Production 构建的 `--startup-item-smoke`
-  （`main.rs`，本就要求 `BUILD_ENVIRONMENT == Production`）与 CI 承担。
-- `StartupItemEnvironment::Development` 在平台契约中仍然存在，但生产路径不会再构造它——应用层只会把
-  `Production` 传下去。这条差异由 `bongocat-app` 的测试固定。
-- macOS 12 用户与 Windows 用户不受影响：门禁只看构建环境，与平台和 OS 版本无关。
-- 已发布构建里该行的行为不变：它只在"构建不提供该能力"时禁用，开发构建之外没有状态会让它变灰。
-  初始化中与有待处理操作时，辅助功能节点仍报 disabled / 不可点击，而可见控件保持可用——这与改动前
-  完全一致，本次只对齐了开发构建的整行呈现。
+- Development builds no longer write the `BongoCat Development` login item. **An existing such item is not cleaned up automatically**: on macOS it is `~/Library/LaunchAgents/BongoCat Development.plist`, and on Windows it is the same-named value under HKCU Run. The local machine (macOS) was checked and the file does not exist, so there is no affected registration here.
+- Development builds can no longer exercise the real registration lifecycle. That coverage is carried by the Production build's `--startup-item-smoke` (`main.rs`, which already requires `BUILD_ENVIRONMENT == Production`) and by CI.
+- `StartupItemEnvironment::Development` still exists in the platform contract, but the production path no longer constructs it — the application layer passes down only `Production`. `bongocat-app`'s tests pin this difference.
+- macOS 12 users and Windows users are unaffected: the gate looks only at the build environment, not at platform or OS version.
+- The row's behavior in shipped builds is unchanged: it is disabled only when "the build does not offer the capability", and no state outside development builds greys it out. While initializing or with pending operations, the accessibility node still reports disabled / not clickable while the visible control stays available — exactly as before; this change only aligns the development build's full-row presentation.
 
-## 残余风险与待验证项（不得当作已确认）
+## Residual risks and items to verify (not to be treated as confirmed)
 
-1. **整行禁用样式依赖 gpui-kit 的 `SettingItem::disabled`，没有像素级截图断言。**
-   当前测试覆盖 presentation 的 `disabled` 谓词和命令/无障碍语义；视觉一致性沿用 gpui-kit 既有设置项。
-2. **未在 Windows 实机确认**：本机无法执行 `cfg(windows)` 路径。本项改动落在应用层与 UI 层，
-   没有改平台代码。
-3. **历史上已注册的开发登录项需要用户手动移除**，产品不提供入口，也不会提示。
-4. **平台侧的 Development 分支现在只被它自己的 opt-in smoke 驱动**：
-   `startup_item_native::startup_item_lifecycle_smoke_restores_original_state` 仍在
-   `StartupItemEnvironment::Development` 上跑 disabled → enabled → disabled，而产品路径不会再走到
-   那里。保留它是因为 Production 路径需要同一套后端构造，同时它仍是"环境命名隔离仍然成立"的证据；
-   代价是本仓库里能观察到 Development 注册的地方只剩这个被 `--ignored` 标记的用例。
+1. **The full-row disabled style relies on gpui-kit's `SettingItem::disabled`, with no pixel-level screenshot assertion.** Current tests cover the presentation's `disabled` predicate and command/accessibility semantics; visual consistency follows gpui-kit's existing setting items.
+2. **Not confirmed on real Windows hardware**: the local machine cannot run the `cfg(windows)` path. This change lives in the application and UI layers and does not change platform code.
+3. **A historically registered development login item must be removed by the user manually**; the product provides no entry point and no prompt.
+4. **The platform-side Development branch is now driven only by its own opt-in smoke**: `startup_item_native::startup_item_lifecycle_smoke_restores_original_state` still runs disabled → enabled → disabled on `StartupItemEnvironment::Development`, while the product path no longer reaches it. It is kept because the Production path needs the same backend construction and it still evidences that "environment-name isolation still holds"; the cost is that the only place in this repository where a Development registration can be observed is that `--ignored`-marked test case.
 
-## 验证
+## Verification
 
-已完成（2026-09-23，本机 macOS / aarch64）：
+Completed (2026-09-23, local macOS / aarch64):
 
-- `bongocat-app`：`login_startup_is_gated_on_the_build_environment` 断言
-  `startup_item_available()` 等于 `BUILD_ENVIRONMENT == Production`（同一用例在开发与
-  `--features production` 两种特性下都成立）；
-  `a_development_build_reports_login_startup_as_unavailable` 断言开发构建的读取返回
-  `State(Unsupported(BuildEnvironment))`，且 `true`/`false` 两个写入方向都返回
-  `Ok(Unsupported(BuildEnvironment))` 而不是错误。
-- `bongocat-ui`：`the_startup_row_is_disabled_exactly_where_the_build_cannot_offer_it` 对全部平台
-  状态 ×`blocked` 断言 `disabled` 恰好等于"构建环境不支持"；
-  `a_development_build_disables_the_startup_row_with_visible_copy` 固定开发构建的可见文案
-  （中文目录原文）；
-  `the_startup_row_stays_operable_in_every_actionable_state` 断言已发布构建能产生的三个可操作
-  状态都不禁用。
-- 设置窗口 smoke 的启动项断言不变（辅助功能节点按 `action == None` 报 disabled/clickable/focusable），
-  与可见行级禁用规则由上面的 presentation 用例覆盖。
+- `bongocat-app`: `login_startup_is_gated_on_the_build_environment` asserts that `startup_item_available()` equals `BUILD_ENVIRONMENT == Production` (the same case holds under both the development and `--features production` feature sets); `a_development_build_reports_login_startup_as_unavailable` asserts that a development build's read returns `State(Unsupported(BuildEnvironment))` and both write directions, `true` and `false`, return `Ok(Unsupported(BuildEnvironment))` rather than an error.
+- `bongocat-ui`: `the_startup_row_is_disabled_exactly_where_the_build_cannot_offer_it` asserts, across all platform states × `blocked`, that `disabled` is exactly "the build environment does not support it"; `a_development_build_disables_the_startup_row_with_visible_copy` pins the development build's visible copy (the original Chinese catalog text); `the_startup_row_stays_operable_in_every_actionable_state` asserts that all three actionable states a shipped build can produce are not disabled.
+- The settings-window smoke's startup item assertions are unchanged (the accessibility node reports disabled/clickable/focusable based on `action == None`), and the visible row-level disabled rule is covered by the presentation cases above.
 
-**验证命令**：`just check`（format、分段 Clippy、workspace tests、release check）通过。
+**Verification command**: `just check` (format, grouped Clippy, workspace tests, release check) passed.
 
-**未运行**：视觉截图确认整行置灰、Windows 实机。
+**Not run**: visual screenshot confirmation of the greyed-out row, real Windows hardware.

@@ -1,177 +1,210 @@
-# ADR-0038: 左右 Alt 的键位图命名与旧名兼容
+# ADR-0038: Left/Right Alt key-image naming and legacy-name compatibility
 
-状态：已接受（2026-09-17）
-依赖：ADR-0037（应用内导入 BongoCatMver 模型）、ADR-0036（模型导入来源识别与 staging 边界；
-**该 ADR 已于 2026-09-22 撤回**）、ADR-0004（可校正输入状态）
+Status: Accepted (2026-09-17)
+Depends on: ADR-0037 (in-app BongoCatMver model import), ADR-0036 (model import source detection
+and staging boundary; **that ADR was withdrawn on 2026-09-22**), ADR-0004 (reconcilable input state)
 
-修订（2026-09-22）：ADR-0036 撤回后模型来源只剩目录，本文「两种来源得到同一结果」「用户选中的
-源目录/归档始终只读」里的归档一半不再适用；调用点也从「目录复制与归档解压之后」变成「目录复制
-之后」，`commit_installed_staging` 之前的位置不变。**命名决策本身未变。**
+Revision (2026-09-22): after ADR-0036 was withdrawn, the only model source left is a directory; the
+archive half of "both sources get the same result" and "the source directory/archive the user
+selects always stays read-only" no longer applies. The call site also moves from "after directory
+copy and archive extraction" to "after directory copy"; its position before
+`commit_installed_staging` is unchanged. **The naming decision itself is unchanged.**
 
-## 背景
+## Context
 
-旧版 BongoCat 用 `rdev` 做输入。`rdev` 把两个 Alt 键分别命名为 `Alt`（左）和 `AltGr`（右），
-因此按旧命名导出的模型把左右 Alt 画成了 `resources/left-keys/Alt.png` 与
-`resources/left-keys/AltGr.png`，仓库内三个预置模型也是这个名字（`git log` 可见 141 张键位图
-的既有布局）。
+Older BongoCat used `rdev` for input. `rdev` names the two Alt keys `Alt` (left) and `AltGr`
+(right), so models exported under the old naming draw left and right Alt as
+`resources/left-keys/Alt.png` and `resources/left-keys/AltGr.png`; the three bundled models in the
+repository use the same names (`git log` shows the existing layout of 141 key images).
 
-BongoCat 的输入层从 HID usage 出发，左右修饰键是可区分的 canonical 名
-（`shared/behavior/input-semantics.md`：`AltLeft`/`AltRight`）。`bongocat-live2d` 因此按
-`AltLeft`、`AltRight` 去查资源，而预置模型里既没有 `AltLeft.png`，`AltGr.png` 也不在任何候选
-列表里，于是：
+BongoCat's input layer starts from HID usage, where left and right modifiers are distinguishable
+canonical names (`shared/behavior/input-semantics.md`: `AltLeft`/`AltRight`). `bongocat-live2d`
+therefore looks up resources by `AltLeft` and `AltRight`, while the bundled models have neither
+`AltLeft.png`, and `AltGr.png` is not in any candidate list, so:
 
-| 按键 | 修复前的候选 | 实际命中 | 结果 |
+| Key | Candidates before the fix | Actual match | Result |
 | --- | --- | --- | --- |
-| 左 Alt（HID `0xe2`） | `AltLeft`、`Alt` | `Alt.png` | 正确 |
-| 右 Alt（HID `0xe6`） | `AltRight`、`Alt` | `Alt.png` | **画成左 Alt 的图**，模型自己的 `AltGr.png` 不可达 |
+| Left Alt (HID `0xe2`) | `AltLeft`, `Alt` | `Alt.png` | Correct |
+| Right Alt (HID `0xe6`) | `AltRight`, `Alt` | `Alt.png` | **Draws the left Alt image**, the model's own `AltGr.png` is unreachable |
 
-两个真实事实决定了本 ADR 的形态：
+Two real facts determine the shape of this ADR:
 
-1. **`Alt.png` 与 `AltGr.png` 是两张不同的图**（预置模型中两者 SHA-256 不同，尺寸同为
-   612×354），所以右 Alt 命中 `Alt.png` 是可见错误，不是"反正一样"。
-2. **BongoCatMver 的键位表不区分左右 Alt。** 上游固定 commit 的教程原图
-   （`BongoCatMverUI/Resources/tutorial/img_tutorial_8.jpg`）把左右两个 Alt 都编号为 `18`，而
-   C++ 侧用 `GetKeyState(pkeynotecurrent->key)` 查询该码——`VK_MENU` 对任一 Alt 都为真。旧格式
-   本身没有"哪一侧"这一位信息。
+1. **`Alt.png` and `AltGr.png` are two different images** (the bundled model has different SHA-256
+   values for them, same 612×354 size), so right Alt matching `Alt.png` is a visible error, not
+   "they are the same anyway".
+2. **BongoCatMver's key table does not distinguish left and right Alt.** The tutorial original image
+   at the pinned upstream commit (`BongoCatMverUI/Resources/tutorial/img_tutorial_8.jpg`) numbers
+   both Alt keys as `18`, and the C++ side queries that code with
+   `GetKeyState(pkeynotecurrent->key)` — `VK_MENU` is true for either Alt. The old format simply
+   carries no "which side" bit.
 
-## 决策
+## Decision
 
-### 1. 预置模型按 canonical 名重命名
+### 1. Bundled models are renamed to canonical names
 
-`resources/models/{standard,keyboard}/resources/left-keys/` 下：
+Under `resources/models/{standard,keyboard}/resources/left-keys/`:
 
 ```text
 Alt.png   → AltLeft.png
 AltGr.png → AltRight.png
 ```
 
-改名用 `git mv`，字节不变；`shared/fixtures/model-fixtures/preset-model3-index.json` 是
-`spikes/model-package` 解析器产出的冻结快照，同步更新对应 `id` 与 `file`（重跑该解析器逐字段
-比对通过）。文件名顺序在 ASCII 下不变（`.` < `L`），因此 `left_keys` 数组次序无需调整。
+The rename uses `git mv` with unchanged bytes; `shared/fixtures/model-fixtures/preset-model3-index.json`
+is a frozen snapshot produced by the `spikes/model-package` parser, so its `id` and `file` are
+updated to match (re-running that parser and comparing field by field passes). ASCII file-name
+order is unchanged (`.` < `L`), so the `left_keys` array order needs no adjustment.
 
-不新增通用的 `Alt.png`：重命名后两侧各有专属图，家族图对预置模型已无意义。
+No generic `Alt.png` is added: after the rename each side has its own dedicated image, so the
+family image has no meaning for the bundled models anymore.
 
-### 2. 运行时优先精确名，`AltGr` 是唯一的旧名遗留
+### 2. Runtime prefers the exact name; `AltGr` is the only legacy name left
 
-`bongocat-live2d::key_name_candidates` 的候选顺序：
+The candidate order in `bongocat-live2d::key_name_candidates`:
 
 ```text
-0xe2 (左 Alt) → AltLeft, Alt
-0xe6 (右 Alt) → AltRight, AltGr, Alt
+0xe2 (Left Alt)  → AltLeft, Alt
+0xe6 (Right Alt) → AltRight, AltGr, Alt
 ```
 
-`AltGr` 只出现在右 Alt 的候选里，且排在 `AltRight` 之后、家族名 `Alt` 之前，所以：
+`AltGr` appears only in right Alt's candidates, after `AltRight` and before the family name `Alt`,
+so:
 
-- 已按新名导出的模型命中自己的图；
-- 未经归一化的旧模型右 Alt 命中 `AltGr.png`（正确的右侧图），左 Alt 仍走 `Alt.png`；
-- 只有一张共用 `Alt.png` 的模型两侧都还能画出来。
+- models exported under the new names hit their own image;
+- un-normalized old models hit `AltGr.png` for right Alt (the correct right-side image), while left
+  Alt still goes through `Alt.png`;
+- models with only one shared `Alt.png` still draw on both sides.
 
-保留 `AltGr` 而不是让未归一化模型"降级为共用图"，是为了让**已经安装过**的模型不出现回退：
-导入归一化只作用于新导入，不会回头改写用户数据根里已存在的模型目录，而这些目录
-没有任何迁移路径可用（AGENTS.md §4.1）。
+Keeping `AltGr` rather than letting un-normalized models "fall back to the shared image" exists so
+**already installed** models do not regress: import normalization only acts on new imports and
+never rewrites existing model directories in the user data root, and those directories have no
+migration path available (AGENTS.md §4.1).
 
-`Alt`/`Control`/`Shift`/`Meta` 家族回退保持原样；本 ADR 不改变 `ControlLeft`/`ShiftLeft` 等
-既有行为。
+The `Alt`/`Control`/`Shift`/`Meta` family fallback stays as it was; this ADR does not change
+existing behavior for `ControlLeft`/`ShiftLeft` and the like.
 
-### 3. 包导入时归一化，且在 store 自己的 staging 上做
+### 3. Normalize on package import, on the store's own staging
 
-`bongocat-model-store` 持有 `key_names` 模块：把 staging 树里 `resources/{left-,right-}keys/` 下的
-`Alt.png`、`AltGr.png` 改名为 canonical 名。调用点在目录复制**之后**、共用的
-`commit_installed_staging` **之前**，因此：
+`bongocat-model-store` owns a `key_names` module that renames `Alt.png` and `AltGr.png` under
+`resources/{left-,right-}keys/` in the staging tree to the canonical names. The call site is
+**after** directory copy and **before** the shared `commit_installed_staging`, so:
 
-- 用户选中的源目录始终只读，与 ADR-0036 的边界一致（该 ADR 的归档一半已于 2026-09-22 撤回）；
-- 改名不改变文件数与字节数，`ModelImportProgress` 的计数仍然真实。
+- the source directory the user selects always stays read-only, consistent with ADR-0036's
+  boundary (that ADR's archive half was withdrawn on 2026-09-22);
+- renaming changes neither file count nor byte count, so `ModelImportProgress` counts stay truthful.
 
-冲突不猜：canonical 文件已存在时保留它，旧名文件原样留下——运行时优先 canonical，模型照常
-可用。只处理 `resources/*-keys` 下的一层常规文件；目录同名或其它位置出现 `Alt.png` 交给既有的
-包校验按它自己的规则拒绝。
+Conflicts are not guessed: when the canonical file already exists it is kept and the old-name file
+is left as-is — runtime prefers the canonical one and the model keeps working. Only one level of
+regular files under `resources/*-keys` is handled; a directory with the same name, or `Alt.png` in
+another location, is left to the existing package validation to reject under its own rules.
 
-Mver 转换路径**不做**这层归一化：转换输出已经是产品词汇表（ADR-0037 §7），它写出的每个名字都是
-从 HID usage 反推出来的，没有"旧名"需要翻译。
+The Mver conversion path does **not** do this normalization: its output already uses the product
+vocabulary (ADR-0037 §7), every name it writes is derived backwards from HID usage, and there is no
+"old name" to translate.
 
-### 4. Mver 的 Alt 映射：有侧信息就用侧，没有就两侧都写
+### 4. Mver Alt mapping: write both sides when no side information exists
 
-`mver::legacy_key_names` 取代原来的单值 `legacy_key_name`：
+`mver::legacy_key_names` replaces the former single-value `legacy_key_name`:
 
-| 控制码 | 输出 | 依据 |
+| Control code | Output | Basis |
 | --- | --- | --- |
-| `0x12` `VK_MENU`（教程图的 `18`） | `AltLeft` + `AltRight` | 旧表把两侧都记为该码，转换把同一张合成图同时装到两侧，既不丢行为也不再用共用的 `Alt` 名 |
-| `0xA4` `VK_LMENU` | `AltLeft` | 手写键位表可以点名一侧；与该码在产品 Windows 输入层（`bongocat-platform`）的含义一致 |
-| `0xA5` `VK_RMENU` | `AltRight` | 同上 |
+| `0x12` `VK_MENU` (the tutorial image's `18`) | `AltLeft` + `AltRight` | The old table records both sides under this code; conversion installs the same composited image on both sides, so neither loses behavior and the shared `Alt` name is no longer used |
+| `0xA4` `VK_LMENU` | `AltLeft` | A hand-written key table can name one side; matches this code's meaning in the product's Windows input layer (`bongocat-platform`) |
+| `0xA5` `VK_RMENU` | `AltRight` | Same as above |
 
-一个绑定因此可以产出多于一个目标名；重复目标仍按"先到者胜"去重，且同一次绑定的合成图只做一次
-编码（`MverSlotImage` 复用）。
+One binding can therefore produce more than one target name; duplicate targets are still
+de-duplicated "first one wins", and the composited image of one binding is encoded only once
+(`MverSlotImage` reuse).
 
-`0x10`（Shift）、`0x11`（Control）与 `0x12` 属于同一类歧义，但**本次不改**：它们保持
-`Shift`/`Control` 家族名，运行时会为两侧解析该家族图，且真实样本（`bongo_cat_mver_0.1.6_64`）
-的转换结果 `left-keys{Control, KeyR, Shift}` 已被 ADR-0037 记录为验证证据，改动它会同时作废那份
-证据。若将来要统一，应作为一次单独改动连同该证据一起更新。
+`0x10` (Shift), `0x11` (Control) and `0x12` share the same ambiguity, but **are not changed this
+time**: they keep the `Shift`/`Control` family names, runtime resolves the family image for both
+sides, and the conversion result of the real sample (`bongo_cat_mver_0.1.6_64`),
+`left-keys{Control, KeyR, Shift}`, is already recorded by ADR-0037 as verification evidence;
+changing it would invalidate that evidence at the same time. If this is unified later, it should be
+a separate change that updates the evidence together.
 
-## 明确不做
+## Explicitly not doing
 
-- **不新增 `Alt` 家族图的兼容 alias 以外的键名**：不引入 `LeftAlt`/`RightAlt` 之类第三套拼写。
-- **不就地升级已安装模型**：本产品不做迁移；既有安装靠运行时的 `AltGr` alias 保持正确。
-- **不改 `Control`/`Shift`/`Meta` 的候选顺序与家族回退**（理由见决策 4）。
-- **不把归一化做成模型加载期的动态映射**：磁盘上的包应当是产品自己的词汇表，否则每个消费方都要
-  再实现一遍旧名识别。
+- **No key names beyond the `Alt` family-image compatibility alias**: no third spelling such as
+  `LeftAlt`/`RightAlt` is introduced.
+- **No in-place upgrade of installed models**: this product does not migrate; existing installs stay
+  correct through the runtime `AltGr` alias.
+- **No change to the candidate order or family fallback of `Control`/`Shift`/`Meta`** (reason in
+  decision 4).
+- **No dynamic mapping at model load time**: the package on disk should use the product's own
+  vocabulary, otherwise every consumer would have to implement old-name detection again.
 
-## 残余风险与待验证项（不得当作已确认）
+## Residual risks and items to verify (must not be treated as confirmed)
 
-1. **没有真实"绑定 Alt 的 Mver 模型"样本**：上游教程图标明两侧同为 `18`，但仓库内唯一真实样本
-   （`bongo_cat_mver_0.1.6_64`）的键位表只有 `17`/`16`（Control/Shift）与字母、方向键，不含 Alt，
-   所以 `0xA4`/`0xA5` 与 `0x12` 的展开都只有合成测试覆盖。
-2. **只提供一张 `Alt.png` 的模型**：归一化后它变成 `AltLeft.png`，右 Alt 再无专属图，只能靠家族
-   回退画同一张。这与旧版 `rdev` 行为不完全相同——旧版右 Alt 报 `AltGr`，模型没有 `AltGr.png`
-   时**什么都不画**。选择"两侧都画同一张"而不是"右侧留空"，是因为后者在用户侧看起来是"某个键
-   没反应"的新缺口，而前者只影响本来就无法区分左右的老模型。真实样本里存在这类模型
-   （`Bongo Cat v0.16/BongoCat - 标准模式` 只有 `Alt.png`）。
-3. **`0x12` 展开成两张图**在极端情况下会掩盖旧数据的分歧：若某个 Mver 模型真的为左右 Alt 各配了
-   一个绑定（两条 `18`），转换结果只保留先出现的那张图覆盖两侧——旧实现同样只保留一张，但那时
-   是共用名，现在两侧共用同一份字节。
-4. **Windows 未实机验证**：本次改动全部在 macOS/aarch64 上验证；`0xe2`/`0xe6` 的实际事件来源
-   （Raw Input 的 E0 扩展码路径）不在本次改动范围内，也未重新实机复核。
-5. **`AltGr` alias 只在单元测试里验证**：没有在真实用户数据根里的旧模型上跑过整条链路。
+1. **No real "Mver model with Alt bound" sample**: the upstream tutorial image marks both sides as
+   `18`, but the only real sample in the repository (`bongo_cat_mver_0.1.6_64`) has a key table
+   containing only `17`/`16` (Control/Shift), letters and arrow keys, with no Alt, so the
+   `0xA4`/`0xA5` and `0x12` expansions are covered only by synthetic tests.
+2. **A model that provides only `Alt.png`**: after normalization it becomes `AltLeft.png`, and right
+   Alt has no dedicated image and can only draw the same image through family fallback. This is not
+   identical to old `rdev` behavior — old right Alt reported `AltGr`, and when the model had no
+   `AltGr.png` it **drew nothing**. Choosing "both sides draw the same image" over "leave the right
+   side blank" is because the latter looks like a new gap ("some key does nothing") to users, while
+   the former only affects old models that could not distinguish the two sides anyway. Such models
+   exist among real samples (`Bongo Cat v0.16/BongoCat - Standard mode` has only `Alt.png`).
+3. **Expanding `0x12` to two images** can, in extreme cases, hide divergence in old data: if a Mver
+   model really configures one binding for each of left and right Alt (two `18` entries), conversion
+   keeps only the first image and applies it to both sides — the old implementation also kept only
+   one, but then it was the shared name; now the bytes are shared by both sides.
+4. **Windows not verified on device**: all verification this time ran on macOS/aarch64; the actual
+   event source for `0xe2`/`0xe6` (Raw Input's E0 extended-code path) is outside this change and was
+   not re-verified on device either.
+5. **The `AltGr` alias is verified only in unit tests**: the full path has not been run on an old
+   model in a real user data root.
 
-## 验证
+## Verification
 
-已完成（2026-09-17，本机 macOS / aarch64）：
+Completed (2026-09-17, this machine macOS / aarch64):
 
-- `bongocat-live2d` 45 测试（新增 2）。`alt_keys_resolve_their_own_image_and_keep_the_legacy_alias`
-  固定三组候选与命中结果（新名、旧名、共用图）；
-  `shipped_keyboard_models_draw_both_alt_keys_with_their_own_artwork` 用真实预置模型断言左 Alt 命中
-  `resources/left-keys/AltLeft.png`、右 Alt 命中 `.../AltRight.png`、两者字节不同，且预置模型里
-  不再存在 `Alt.png`/`AltGr.png`。
-- `bongocat-model-store` 92 测试（新增 6）：`key_names` 3 个（两侧目录改名、冲突保留 canonical、缺目录/
-  非 PNG 名不动）、`store` 3 个（目录来源不修改源、归档来源同样生效、两侧同存时 canonical 优先）、
-  `mver` 2 个（`0x12`/`0xA4`/`0xA5` 的展开；一次绑定产出两侧同名同图且都落盘）。
-- **真实社区模型验证**（新增 env 门禁用例 `imports_the_bongo_cat_sample_named_by_the_environment`，
-  由 `BONGOCAT_PACKAGE_SAMPLE` 指定，未设置时直接返回）：逐个跑通本机 `~/Downloads` 与
-  `~/Documents/BongoCat` 下的真实模型，目录与 `.zip` 两种来源各跑一遍：
+- `bongocat-live2d`: 45 tests (2 new).
+  `alt_keys_resolve_their_own_image_and_keep_the_legacy_alias` pins the three candidate sets and
+  match results (new name, old name, shared image);
+  `shipped_keyboard_models_draw_both_alt_keys_with_their_own_artwork` uses the real bundled models
+  to assert left Alt hits `resources/left-keys/AltLeft.png`, right Alt hits `.../AltRight.png`,
+  their bytes differ, and `Alt.png`/`AltGr.png` no longer exist in the bundled models.
+- `bongocat-model-store`: 92 tests (6 new): 3 for `key_names` (both-side directory renames,
+  conflict keeps canonical, missing directory/non-PNG names untouched), 3 for `store` (directory
+  source does not modify the source, archive source works the same, canonical wins when both sides
+  exist), 2 for `mver` (`0x12`/`0xA4`/`0xA5` expansion; one binding produces same name and image on
+  both sides and both hit disk).
+- **Real community model verification** (new env-gated case
+  `imports_the_bongo_cat_sample_named_by_the_environment`, named by `BONGOCAT_PACKAGE_SAMPLE`, returns
+  immediately when unset): ran through real models under this machine's `~/Downloads` and
+  `~/Documents/BongoCat` one by one, each once from a directory and once from a `.zip`:
 
-  | 样本 | left-keys | 旧名 | 结果 |
+  | Sample | left-keys | old names | Result |
   | --- | ---: | ---: | --- |
-  | `送葬人 · 标准模式`（目录 / zip） | 56 | 2 | `Alt.png`→`AltLeft.png`、`AltGr.png`→`AltRight.png`，字节相同 |
-  | `经典小键盘 · 标准模式`（目录 / zip） | 15 | 0 | 无改名，15 张图逐字节相同 |
-  | `Bongo Cat v0.16/BongoCat - 标准模式` | 50 | 1 | `Alt.png`→`AltLeft.png` |
+  | `Undertaker · Standard mode` (directory / zip) | 56 | 2 | `Alt.png`→`AltLeft.png`, `AltGr.png`→`AltRight.png`, bytes identical |
+  | `Classic keypad · Standard mode` (directory / zip) | 15 | 0 | No rename, 15 images byte-for-byte identical |
+  | `Bongo Cat v0.16/BongoCat - Standard mode` | 50 | 1 | `Alt.png`→`AltLeft.png` |
 
-  用例同时断言：导入后 `resources/{left-,right}-keys` 的**完整文件集合与逐文件字节**等于"源集合
-  按规则改名后的期望"，且**重新读取源得到的快照与导入前完全一致**（目录不被改写、归档条目不变）。
-- **真实 Mver 样本回归**：`cargo run -p bongocat-model-store --example model_conversion_smoke -- --source
-  /Users/ayang/Downloads/bongo_cat_mver_0.1.6_64` 逐模式输出与 ADR-0037 记录的完全一致
-  （`standard` 15 张键位图 / 31 文件 / 1 081 672 字节；`keyboard` 23 文件 / 1 015 987 字节且
-  `left-keys{Control, KeyR, Shift}`；`gamepad` 28 文件 / 1 082 753 字节），说明展开改动没有改变
-  真实样本的产物。
-- 冻结快照：用 `spikes/model-package` 的解析器对仓库预置模型重新生成索引，与更新后的
-  `preset-model3-index.json` **逐字段相等**（工作树里未跟踪的 `resources/models/standard/resources/.DS_Store`
-  需排除，否则会多出一个 `package_file_count` 与一个 unreferenced 文件）。
-- `cargo fmt --all --check`、三组 clippy（workspace `--all-targets --all-features --exclude
-  bongocat-app`、`bongocat-app` 的 `storage-test-injection` 与 `production`，均 `-D warnings`）、
-  `cargo test --locked --workspace`（全部测试二进制全绿：`bongocat-app` 126、`bongocat-ui` 115、
-  `bongocat-model-store` 92、`bongocat-runtime` 73+2、`bongocat-platform` 50、`bongocat-live2d` 45、
-  `bongocat-update` 36+10、`bongocat-render` 15、`bongocat-overlay` 28、`bongocat-packaging` 23、
-  `bongocat-config` 51、`bongocat-audio` 10、`bongocat-i18n` 4、`bongocat-log` 3）、
-  `cargo check --locked --workspace --release` 均以退出码 0 通过（仅剩与本次无关的
-  `block v0.1.6` future-incompatibility 警告）。
+  The case also asserts that after import the **complete file set and per-file bytes** of
+  `resources/{left-,right}-keys` equal "the source set renamed by the rule", and that **a fresh
+  read of the source yields a snapshot identical to before import** (the directory is not rewritten,
+  archive entries are unchanged).
+- **Real Mver sample regression**: `cargo run -p bongocat-model-store --example model_conversion_smoke -- --source
+  /Users/ayang/Downloads/bongo_cat_mver_0.1.6_64` outputs per mode exactly what ADR-0037 recorded
+  (`standard` 15 key images / 31 files / 1 081 672 bytes; `keyboard` 23 files / 1 015 987 bytes
+  with `left-keys{Control, KeyR, Shift}`; `gamepad` 28 files / 1 082 753 bytes), showing the
+  expansion change did not alter the real sample's output.
+- Frozen snapshot: regenerating the index for the repository's bundled models with the
+  `spikes/model-package` parser is **field-for-field equal** to the updated
+  `preset-model3-index.json` (the untracked
+  `resources/models/standard/resources/.DS_Store` in the work tree must be excluded, otherwise
+  there would be one extra `package_file_count` and one unreferenced file).
+- `cargo fmt --all --check`, three clippy groups (workspace
+  `--all-targets --all-features --exclude bongocat-app`, `bongocat-app`'s
+  `storage-test-injection` and `production`, all with `-D warnings`),
+  `cargo test --locked --workspace` (all test binaries green: `bongocat-app` 126, `bongocat-ui`
+  115, `bongocat-model-store` 92, `bongocat-runtime` 73+2, `bongocat-platform` 50, `bongocat-live2d`
+  45, `bongocat-update` 36+10, `bongocat-render` 15, `bongocat-overlay` 28, `bongocat-packaging`
+  23, `bongocat-config` 51, `bongocat-audio` 10, `bongocat-i18n` 4, `bongocat-log` 3), and
+  `cargo check --locked --workspace --release` all passed with exit code 0 (only the unrelated
+  `block v0.1.6` future-incompatibility warning remains).
 
-**未运行**：Windows 构建与实机按键、真实旧版安装数据根上已安装模型的 `AltGr` 兼容路径、任何 UI
-实机点击。
+**Not run**: Windows build and on-device key presses, the `AltGr` compatibility path for models
+already installed in a real old-version data root, and any real UI clicks.

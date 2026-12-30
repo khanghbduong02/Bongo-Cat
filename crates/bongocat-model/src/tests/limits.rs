@@ -21,7 +21,7 @@ fn model_ids_are_portable_store_keys() {
         "Com1",
         "LPT9.backup",
         "cat/model",
-        "猫",
+        "mèo",
         "model id",
     ] {
         assert_eq!(

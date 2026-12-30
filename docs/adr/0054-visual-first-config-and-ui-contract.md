@@ -1,114 +1,91 @@
-# ADR-0054: 配置损坏恢复收口为 back-to-back fallback，设置 UI 采用视觉优先契约
+# ADR-0054: Corrupt-config recovery collapses to back-to-back fallback; settings UI adopts a visual-first contract
 
-状态：已接受（2026-09-22）
-依赖：ADR-0005（配置原子提交与备份）、ADR-0053（开关门禁规则，本 ADR 取代其中项目 AccessKit tree 部分）
+Status: Accepted (2026-09-22)
+Depends on: ADR-0005 (atomic config commit and backup), ADR-0053 (switch gate rules; this ADR replaces its project AccessKit tree part)
 
-## 背景
+## Background
 
-维护者要求（2026-09-22）把当前应用收敛到“能看见的功能就是功能”，不再为配置损坏维护恢复
-窗口、恢复提示、恢复按钮或重启门禁，也不再把屏幕阅读器和项目自有的辅助技术树当成产品功能：
+The maintainer asked (2026-09-22) to converge the current application on "a function that can be seen is a function": stop maintaining recovery windows, recovery prompts, restore buttons or restart gates for corrupt configuration, and stop treating screen readers and a project-owned assistive-technology tree as product features:
 
-1. 当前 `config.json` 可用时直接使用。
-2. 当前配置损坏时，从最新可用备份恢复。
-3. 当前配置损坏且没有可用备份时，写入并使用默认配置。
-4. Development、Production 和 smoke 的设置窗口必须使用同一套可见组成；不能再出现 smoke 有
-   “重置偏好设置”、正常运行却没有的窗口。
-5. 只给用户看的文字和控件负责界面；删除只为辅助技术存在的隐藏文案、AccessKit 节点、action、
-   native bridge 和直接依赖。
+1. When the current `config.json` is usable, use it directly.
+2. When the current configuration is corrupt, restore from the newest usable backup.
+3. When the current configuration is corrupt and no usable backup exists, write and use the default configuration.
+4. The settings windows of Development, Production and smoke must use the same visible composition; a window with "Reset preferences" in smoke but not in normal operation must no longer exist.
+5. Only text and controls meant for the user define the interface; delete hidden copy, AccessKit nodes, actions, native bridges and direct dependencies that exist only for assistive technology.
 
-这里的“视觉优先”只描述当前设置 UI 的实现范围。项目只定义和绘制用户可见、可操作的
-内容；以后不新增项目自有的无障碍树、原生桥接、隐藏文案或 action。主题、本地化、键盘
-操作和 GPUI Kit 自身提供的默认语义仍可保留。
+"Visual-first" here describes only the current scope of the settings UI implementation. The project defines and draws only content that is visible and operable by the user; in future it does not add a project-owned accessibility tree, native bridge, hidden copy or action. Themes, localization, keyboard operation and default semantics provided by GPUI Kit itself can remain.
 
-## 决策
+## Decision
 
-### 1. 配置 fallback
+### 1. Configuration fallback
 
-`ConfigStore::load_or_default` 是配置加载的唯一入口，行为固定为：
+`ConfigStore::load_or_default` is the single entry point for loading configuration, with fixed behavior:
 
-- 当前 v1 配置通过完整 typed validation 时，原样加载。
-- 当前文件 parse/validate 失败时，按新到旧读取本环境自有 `config-*.json`，使用第一份完整
-  有效的当前 v1 备份；恢复后的当前文件必须重新读取并验证一致。
-- 当前配置损坏且没有有效备份时，直接原子写入当前 v1 默认配置，并返回该默认配置。
-- 当前配置缺失时直接写入并返回默认配置。
-- 每个阶段复用既有 writer lock、原子替换和损坏文件 quarantine；不再有“等待用户点恢复默认”的
-  中间状态。
+- When the current v1 configuration passes full typed validation, load it as is.
+- When parsing or validation of the current file fails, read this environment's own `config-*.json` from newest to oldest and use the first fully valid current v1 backup; the restored current file must be re-read and verified to match.
+- When the current configuration is corrupt and no valid backup exists, atomically write the current v1 default configuration and return it.
+- When the current configuration is missing, write and return the default configuration directly.
+- Each stage reuses the existing writer lock, atomic replacement and corrupt-file quarantine; there is no longer an intermediate "wait for the user to click restore defaults" state.
 
-非 v1 当前文件仍按当前 v1 的严格版本入口处理，不属于自动 downgrade/migration。本产品不为旧
-Tauri/Pinia、开发中间版本或未知未来版本增加转换器、alias、fallback UI 或兼容分支。
+A non-v1 current file still goes through the current v1 strict version entry point and is not an automatic downgrade or migration. This product adds no converter, alias, fallback UI or compatibility branch for old Tauri/Pinia, intermediate development versions or unknown future versions.
 
-### 2. 设置窗口没有配置恢复 UI
+### 2. The settings window has no configuration recovery UI
 
-- 不创建 recovery-only 设置窗口，不创建受限 runtime，不做 application operational gate。
-- 不显示窗口级、页面级或分组级的配置恢复提示。
-- 不提供 `RestoreDefaultConfiguration` 按钮、command、snapshot 字段或“恢复后必须重启”流程。
-- `ExportDiagnostics` 和备份目录打开能力可以保留为排障入口，但不得重新长出配置恢复页面。
-- 成功加载、备份恢复和默认 fallback 都回到普通启动路径；正常关闭与重启语义不变。
+- Do not create a recovery-only settings window, a restricted runtime or an application operational gate.
+- Do not show window-level, page-level or group-level configuration recovery prompts.
+- Do not provide a `RestoreDefaultConfiguration` button, command, snapshot field or "restart required after restore" flow.
+- `ExportDiagnostics` and the backup-directory open ability can remain as troubleshooting entry points, but must not grow a configuration recovery page again.
+- Successful loading, backup restoration and default fallback all return to the normal startup path; normal shutdown and restart semantics are unchanged.
 
-### 3. 设置窗口的可见组成必须一致
+### 3. The visible composition of the settings window must be the same
 
-- Development、Production 和 smoke 使用同一个设置窗口视图及同一页面/分组/按钮组成。
-- smoke 通过测试 seam 触发导航、主题和窗口检查，不得通过隐藏或额外渲染用户控件来制造差异。
-- 更新入口若由 application 注入，smoke 也必须注入等价 callback，使其可见组成与产品一致；
-  smoke 是否真正发起网络更新不属于可见组成条件。
-- 以后新增可见按钮或分组时，产品窗口、development smoke 和 release smoke 必须同时获得它；
-  以后删除可见内容时也必须三处一致。
+- Development, Production and smoke use the same settings window view and the same pages, groups and buttons.
+- Smoke triggers navigation, theme and window checks through test seams, and must not create differences by hiding or additionally rendering user controls.
+- If the update entry point is injected by the application, smoke must also inject an equivalent callback so its visible composition matches the product; whether smoke actually starts a network update is not part of the visible-composition condition.
+- When a visible button or group is added later, the product window, development smoke and release smoke must all receive it at the same time; when visible content is removed later, all three must stay consistent as well.
 
-### 4. 设置 UI 的辅助技术范围
+### 4. Assistive-technology scope of the settings UI
 
-- 设置 UI 是 visual-first：项目只定义并绘制用户可见、可操作的内容。
-- `bongocat-ui` 和 `bongocat-platform` 不维护项目自有的 AccessKit tree、Accessibility adapter、
-  native view bridge、辅助技术 action channel、隐藏标签或 only-for-assistive-technologies 文案。
-- 除 `gpui-kit` 的传递实现外，workspace 不直接依赖 `accesskit`、`accesskit_macos` 或
-  `accesskit_windows`。
-- 可保留的键盘行为包括 tab 顺序、可见 focus、Enter/Space 激活、Escape 取消；这些由可见控件
-  和 `gpui-kit` 默认能力承担，不额外复制一份辅助语义状态。
-- Tooltip 服务鼠标/触摸等可见交互；若文案只为了让屏幕阅读器读出而存在，则不写。
-- ADR-0053 的“可见行、AccessKit tree、mutator 三层同源”收窄为“可见行与 mutator 同源
-  `SettingGate`”；GPUI 若自带语义由其组件决定，不建立项目 contract。
+- The settings UI is visual-first: the project only defines and draws content visible and operable by the user.
+- `bongocat-ui` and `bongocat-platform` do not maintain a project-owned AccessKit tree, accessibility adapter, native view bridge, assistive-technology action channel, hidden labels or only-for-assistive-technologies copy.
+- Apart from `gpui-kit`'s transitive implementation, the workspace does not directly depend on `accesskit`, `accesskit_macos` or `accesskit_windows`.
+- Keyboard behaviors that remain include tab order, visible focus, Enter/Space activation and Escape cancellation; visible controls and `gpui-kit` default capabilities carry these, without duplicating a separate assistive-semantics state.
+- Tooltips serve visible interaction such as mouse and touch; if copy exists only so a screen reader can read it, do not write it.
+- ADR-0053's "visible row, AccessKit tree and mutator are three layers from one source" narrows to "visible row and mutator are from one source `SettingGate`"; if GPUI carries its own semantics, its components decide them and the project establishes no contract for them.
 
-### 5. 文档契约
+### 5. Documentation contract
 
-以后实现或评审设置 UI 时：
+When implementing or reviewing the settings UI in future:
 
-- 先问“用户是否看得见、是否可以操作”；看不见的实现默认删除。
-- 不以 screen reader、VoiceOver、Narrator、UIA、AX tree 或 Accessibility permission 作为
-  功能完成条件。
-- 不在项目代码新增 `*_accessibility`/`*_a11y` 模块、隐藏 `Status` 节点、`supports_click`
-  contract 或屏幕阅读器 smoke。
-- 不把 `gpui-kit` 内部可能携带的语义当作 BongoCat 的业务 contract。
-- 新增可见功能只保留实现功能所需的最小状态和测试，不预先建立恢复 UI、辅助桥或跨层协议。
+- First ask "can the user see it and can the user operate it"; implementations that cannot be seen are deleted by default.
+- Do not treat screen reader, VoiceOver, Narrator, UIA, AX tree or Accessibility permission as a feature-completion condition.
+- Do not add `*_accessibility`/`*_a11y` modules, hidden `Status` nodes, `supports_click` contracts or screen-reader smoke to project code.
+- Do not treat semantics that `gpui-kit` may carry internally as BongoCat's business contract.
+- For a new visible feature, keep only the minimum state and tests needed to implement the feature; do not pre-build recovery UI, assistive bridges or cross-layer protocols.
 
-### 6. macOS 前台窗口与后台 Dock 偏好
+### 6. macOS foreground windows and the background Dock preference
 
-- 设置或更新窗口打开期间（包括最小化）始终使用 `Regular` 并显示 Dock 图标；猫窗口由独立
-  overlay 管理，不计入 GPUI 的普通窗口列表。
-- `system.show_dock_icon` 保留当前字段和默认值，仅决定普通窗口全部关闭后的 Dock 显示状态。
-  UI 文案为「始终显示程序坞图标」；在设置窗口内关闭开关不切换到 `Accessory`，不影响窗口内容。
-- 复用普通窗口打开入口与关闭回调计算模式，避免通过枚举原生窗口、重新显示或恢复焦点补救
-  切换模式的副作用。打开失败恢复背景模式；配置提交失败恢复旧偏好。
+- While the settings or update window is open (including minimized), always use `Regular` and show the Dock icon; the cat window is managed by an independent overlay and is not counted in GPUI's ordinary window list.
+- `system.show_dock_icon` keeps its current field and default value, and decides only the Dock visibility state after all ordinary windows are closed. The UI copy is "Always show Dock icon"; turning the switch off inside the settings window does not switch to `Accessory` and does not affect window content.
+- Reuse the ordinary-window open entry point and close callback to compute the mode, instead of remedying mode-switching side effects by enumerating native windows, re-showing windows or restoring focus. A failed open restores background mode; a failed config commit restores the old preference.
 
-## 后果
+## Consequences
 
-- 配置损坏的普通路径收敛为“备份优先，否则默认值”，没有额外窗口和用户操作。
-- 产品/开发/smoke 的可见窗口一致，按钮差异不会再来自运行模式。
-- 项目自有辅助功能代码、隐藏文案和直接 AccessKit 依赖被删除；`gpui-kit` 仍可透明使用其
-  内部默认语义。
-- 自动化测试继续覆盖可见功能、输入、配置和 smoke；不再以辅助树断言证明 UI 完成。
+- The ordinary path for corrupt configuration converges to "backup first, otherwise defaults", with no extra window or user action.
+- The visible windows of production, development and smoke are identical; button differences no longer come from the run mode.
+- Project-owned accessibility code, hidden copy and direct AccessKit dependencies are deleted; `gpui-kit` may still use its internal default semantics transparently.
+- Automated tests continue to cover visible features, input, configuration and smoke; they no longer prove UI completion with assistive-tree assertions.
 
-## 明确不做
+## Explicitly not doing
 
-- 不删除操作系统或 GPUI 的辅助能力；只是不把它列为 BongoCat 自有的 UI contract。
-- 不删除主题、本地化、键盘导航、可见 focus 和 tooltip。
-- 不因“以后可能需要”而提前保留恢复窗口、恢复状态、辅助桥、feature flag 或空模块。
-- 以后不在设置 UI 的项目代码里新增无障碍树、原生桥接、隐藏文案或 action。
+- Do not delete operating-system or GPUI assistive capabilities; only do not list them as BongoCat's own UI contract.
+- Do not delete themes, localization, keyboard navigation, visible focus or tooltips.
+- Do not keep recovery windows, recovery state, assistive bridges, feature flags or empty modules ahead of time because "they might be needed later".
+- In future, do not add accessibility trees, native bridges, hidden copy or actions to project code in the settings UI.
 
-## 验证
+## Verification
 
-- `bongocat-config`：有效当前配置、有效备份优先、无有效备份回落默认值。
-- `bongocat-app` / `bongocat-ui`：无 recovery-only window、无配置恢复 command/snapshot 字段。
-- Development、Production、smoke 的 Settings window 查看同一页面与更新入口组成。
-- workspace 与 `spikes/` 都不再出现项目自有 `accessibility`、`accesskit` 模块、节点或直接依赖。
-  `spikes/gpui-settings` 原本自建的 AccessKit bridge、action channel 与隐藏 `Status`
-  节点已随该 ADR 删除；它的 CI smoke 改为纯生命周期检查，Windows 侧不再用 UI
-  Automation 驱动探针。
+- `bongocat-config`: valid current configuration, valid backup priority, fallback to defaults when no valid backup exists.
+- `bongocat-app` / `bongocat-ui`: no recovery-only window, no configuration recovery command or snapshot field.
+- The Settings window of Development, Production and smoke shows the same pages and update-entry composition.
+- Neither the workspace nor `spikes/` contains project-owned `accessibility` or `accesskit` modules, nodes or direct dependencies any more. The AccessKit bridge, action channel and hidden `Status` nodes that `spikes/gpui-settings` built itself were deleted with this ADR; its CI smoke became a pure lifecycle check, and the Windows side no longer drives the probe with UI Automation.

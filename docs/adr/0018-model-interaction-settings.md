@@ -1,44 +1,23 @@
 # ADR-0018: Typed Model Interaction Settings
 
-状态：已接受（2026-09-01；2026-09-25 增加键盘/手柄模型输入门禁；2026-09-27 指针跟随按轴拆分）
+Status: Accepted (2026-09-01; keyboard/gamepad model input gates added 2026-09-25; pointer tracking split by axis 2026-09-27)
 
-## 背景
+## Background
 
-BongoCat 的 配置已经包含水平镜像、镜像指针跟随和忽略指针字段，但此前
-这些字段没有穿过 runtime 边界。直接让 renderer 读取配置会违反 renderer 只消费不可变
-`RenderSnapshot` 的所有权规则，也会让模型求值与显示变换在不同线程拥有不一致的设置。
+BongoCat's configuration already contained horizontal mirror, mirrored pointer tracking and ignore pointer fields, but these fields did not cross the runtime boundary before. Letting the renderer read configuration directly would violate the ownership rule that the renderer only consumes immutable `RenderSnapshot`, and would also let model evaluation and display transformation hold inconsistent settings on different threads.
 
-## 决策
+## Decision
 
-- `bongocat-runtime::ModelSettings` 是六项模型交互设置的唯一 runtime 类型，并通过
-  `RuntimeCommand::SetModelSettings` 写入、`RuntimeSnapshot::model_settings` 读回。
-- `mirror` 由 runtime 写入 `RenderSnapshot::mirror_horizontal`；Windows D3D11 和 macOS
-  Metal 只依据该不可变字段对模型中心执行水平变换，不读取配置或 UI 状态。
-- 指针跟随按轴拆成 `mirror_pointer_tracking_horizontal` 和
-  `mirror_pointer_tracking_vertical`，两项互相独立、默认均为 `false`：水平项在产品参数覆盖阶段
-  反转指针的 X/Z 值（Z 与 X 是同一水平扫视的两个方向），垂直项只反转 Y 值。拆成两个布尔值而不是
-  一个方向枚举，是因为「左右相反」和「上下相反」可以只出现其一、也可以同时出现，枚举无法在不增加
-  第三种取值的前提下表达这四种组合；`ignore_pointer` 仍然跳过所有指针参数覆盖，使 Core 默认值或
-  前序动画值保持有效。
-- `ignore_keyboard` 和 `ignore_gamepad` 是模型输入投影门禁：分别屏蔽键盘的键图/手部贡献，
-  以及手柄的按钮/手部/摇杆/扳机贡献。它们不停止平台采集、pressed-state 校正与复位、
-  匿名诊断或独立的快捷键注册；原始 pressed state 始终保留，解除门禁后仍能正确处理释放。
-  三个模型输入忽略开关各自有一个可选的 application shortcut target，触发后仍经 settings
-  service 的 typed command 和配置 revision 原子持久化。
-- 应用启动在配置验证后发送一次 typed settings command。动态设置页编辑、revision-checked
-  持久化 command 和完整多显示器/实机输入证据由后续 TODO 继续跟踪。
+- `bongocat-runtime::ModelSettings` is the single runtime type for the six model interaction settings, written through `RuntimeCommand::SetModelSettings` and read back through `RuntimeSnapshot::model_settings`.
+- `mirror` is written by the runtime into `RenderSnapshot::mirror_horizontal`; Windows D3D11 and macOS Metal only apply a horizontal transform around the model center based on that immutable field, without reading configuration or UI state.
+- Pointer tracking is split by axis into `mirror_pointer_tracking_horizontal` and `mirror_pointer_tracking_vertical`; the two are independent and both default to `false`. The horizontal option reverses the pointer's X/Z values during product parameter override (Z and X are the two directions of the same horizontal sweep), while the vertical option reverses only the Y value. Two booleans are used instead of a direction enum because "left/right reversed" and "up/down reversed" can appear separately or together, and an enum cannot express all four combinations without adding a third value. `ignore_pointer` still skips every pointer parameter override, keeping Core defaults or prior animation values effective.
+- `ignore_keyboard` and `ignore_gamepad` are model input projection gates: they respectively mask keyboard key-image/hand contributions and gamepad button/hand/stick/trigger contributions. They do not stop platform capture, pressed-state reconciliation and reset, anonymous diagnostics or independent shortcut registration; raw pressed state is always kept, and releases are still handled correctly after the gate is turned off. The three model input ignore switches each have an optional application shortcut target; triggering it still goes through the settings service's typed command and atomic persistence against the configuration revision.
+- Application startup sends one typed settings command after configuration validation. Dynamic settings-page editing, revision-checked persistence commands and full multi-monitor/real-device input evidence continue to be tracked by later TODOs.
 
-## 验证
+## Verification
 
-runtime 测试验证 settings command 的 revision、snapshot 和 shutdown 保留，分别验证键盘/手柄
-输入门禁只改变模型投影而不丢失另一来源或原始 pressed state，并验证两个指针翻转开关各自只影响
-所属轴：单开水平项时 X/Z 反号而 Y 不变，单开垂直项时只有 Y 反号，两项同开等于两次单开结果的组合。
-app service 测试验证三个输入门禁快捷键会切换并持久化对应设置，并验证两个翻转字段经 typed command
-写入配置文件后重启仍被恢复。macOS Cubism 测试验证指针镜像/忽略规则及 render snapshot 镜像
-字段；overlay 变换测试验证普通与水平镜像在中心点保持相同且 X scale 符号相反。Windows 使用
-相同纯 Rust 变换逻辑，其真实 GPU/DPI 矩阵仍属于平台门禁。
+Runtime tests verify settings command revision, snapshot and shutdown retention; they separately verify that the keyboard/gamepad input gates only change the model projection without losing the other source or raw pressed state, and that the two pointer flip switches each affect only their own axis: with only the horizontal option on, X/Z change sign while Y stays unchanged; with only the vertical option on, only Y changes sign; enabling both equals the combined result of enabling each alone. App service tests verify that the three input gate shortcuts toggle and persist the corresponding settings, and that the two flip fields written to the configuration file through typed commands are restored after restart. macOS Cubism tests verify pointer mirror/ignore rules and the render snapshot mirror field; overlay transform tests verify that normal and horizontal mirroring keep the same center point with opposite X scale signs. Windows uses the same pure Rust transform logic; its real GPU/DPI matrix remains a platform gate.
 
-## 后续边界
+## Follow-up boundaries
 
-本 ADR 不改变 physics/pose 的授权 fixture 和行为求值门禁，不声称完整 Live2D 兼容；
-也不定义快捷键冲突、用户编辑或平台全局 hotkey 注册协议。
+This ADR does not change the licensed physics/pose fixtures or behavior evaluation gates and does not claim full Live2D compatibility; it also does not define shortcut conflicts, user editing or a platform global hotkey registration protocol.

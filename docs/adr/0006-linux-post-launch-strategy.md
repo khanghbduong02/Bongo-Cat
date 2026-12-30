@@ -1,29 +1,29 @@
 # ADR-0006: Linux Is a Post-Launch Evaluation
 
-状态：Accepted
-日期：2026-08-28
+Status: Accepted
+Date: 2026-08-28
 
 ## Context
 
-BongoCat 的首发目标是 Windows 和 macOS。Linux 的透明窗口、窗口层级、全局输入、托盘和桌面集成能力会随 X11、Wayland、portal 与 compositor 改变，不能从 Windows/macOS backend 的结果推断等价支持。
+BongoCat's launch targets are Windows and macOS. Linux transparent windows, window layering, global input, tray and desktop integration capabilities change with X11, Wayland, portals and compositors, so equivalent support cannot be inferred from Windows/macOS backend results.
 
-同时，runtime、配置、模型、动画和行为 fixture 本身不需要依赖具体桌面系统。首发实现不应为了未验证的 Linux 能力统一平台 backend，也不应让共享业务类型依赖 Win32、AppKit 或 GPU handle。
+At the same time, the runtime, configuration, models, animation and behavior fixtures themselves do not need to depend on a specific desktop system. The launch implementation should not unify platform backends for unvalidated Linux capabilities, nor should shared business types depend on Win32, AppKit or GPU handles.
 
 ## Decision
 
-Linux 不进入首发支持矩阵，不阻塞 Windows/macOS 的 Phase 0、实现和发布。
+Linux is not in the launch support matrix and does not block Windows/macOS Phase 0, implementation or release.
 
-共享 Rust crate 保持平台无关：业务接口使用项目自有类型，平台能力通过 adapter 和 capability reporting 提供。Windows 使用 D3D11，macOS 使用 Metal；首发不为了 Linux 预先引入统一窗口、输入或 GPU abstraction。
+Shared Rust crates stay platform-neutral: business interfaces use project-owned types, and platform capabilities are provided through adapters and capability reporting. Windows uses D3D11 and macOS uses Metal; launch does not pre-introduce unified window, input or GPU abstractions for Linux.
 
-Linux 只在首发后按独立 spike 评估。评估必须分别覆盖 X11 与 Wayland，并允许结论是某些桌面环境、compositor 或全局输入能力不受支持。尤其不得承诺 Wayland 下存在与 Windows Raw Input 或 macOS CGEventTap 等价的全局键鼠捕获。
+Linux is only evaluated after launch through a separate spike. The evaluation must cover X11 and Wayland separately, and it may conclude that some desktop environments, compositors or global input capabilities are unsupported. In particular, it must not promise global keyboard and mouse capture on Wayland equivalent to Windows Raw Input or macOS CGEventTap.
 
 ## Consequences
 
-- 首发 CI 可以对平台无关 crate 执行 Linux `cargo check`，但该结果不代表 Linux 产品支持。
-- 新增共享业务 API 时不得暴露 HWND、Objective-C 对象、X11 handle、Wayland object 或 backend 专用 GPU 类型。
-- Linux backend 可以在首发后新增，不要求修改已冻结的输入、配置和模型语义。
-- 若 Linux 平台能力不足，产品必须显式降级或限制支持范围，不能用静默丢失输入代替能力声明。
+- Launch CI may run Linux `cargo check` on platform-independent crates, but that result does not mean Linux product support.
+- New shared business APIs must not expose HWND, Objective-C objects, X11 handles, Wayland objects or backend-specific GPU types.
+- A Linux backend can be added after launch without changing frozen input, configuration and model semantics.
+- If Linux platform capabilities are insufficient, the product must explicitly degrade or limit its support scope, and must not silently drop input in place of capability reporting.
 
 ## Verification
 
-Phase 1 CI 对共享 crate 执行 Linux compile check。首发后按照 TODO 的 Linux backlog 建立 X11/Wayland 能力矩阵，并在全局输入、透明 overlay、渲染和系统集成均达到门槛后，另行提交支持决策 ADR。
+Phase 1 CI runs a Linux compile check for shared crates. After launch, build an X11/Wayland capability matrix following the Linux backlog in TODO, and submit a separate support-decision ADR once global input, transparent overlays, rendering and system integration all meet the threshold.

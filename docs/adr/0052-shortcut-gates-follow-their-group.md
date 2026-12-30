@@ -1,115 +1,150 @@
-# ADR-0052: 快捷键门禁各自跟随所属分组，并新增窗口快捷键开关
+# ADR-0052: Shortcut gates follow their own group, and a new window-shortcut switch
 
-状态：已接受（2026-09-21）
-依赖：ADR-0002（GPUI 设置界面）、ADR-0044（全局热键注册后端）
+Status: Accepted (2026-09-21)
+Depends on: ADR-0002 (GPUI settings UI), ADR-0044 (global hotkey registration backend)
 
-## 背景
+## Context
 
-维护者反馈（2026-09-21）：模型行为快捷键的开关在「交互」页面，而它控制的绑定列表在「快捷键」页面，
-两处隔着一整页，用户可能感知不到"这些组合键为什么按下去没有反应"；要求把快捷键相关的开关收敛到
-「快捷键」页面，并让两个作用域各自管理自己。
+Maintainer feedback (2026-09-21): the model-behavior shortcut switch lives on the "Interaction"
+page, while the binding list it controls lives on the "Shortcuts" page — a whole page apart, so users
+may not realize "why do these chords do nothing when pressed?". The request is to move shortcut
+switches into the "Shortcuts" page and let the two scopes each manage their own.
 
-决定本 ADR 形态的事实：
+Facts that determine the shape of this ADR:
 
-1. **开关与它控制的内容不在同一页。** `shortcuts.model_behaviors_enabled` 渲染在「交互」页「模型」
-   分组的第一项，而 `shortcuts.model_behavior_bindings` 的行渲染在「快捷键」页「模型行为快捷键」分组里。模型
-   默认关闭（`false`）加上自动分配会写满绑定，于是新安装的常态是"页面上一列组合键，按下去没有任何
-   反应"，而解释这件事的开关在另一页。第 91 项当时把这一点记为"未决观察"，并说明"若维护者认为需要
-   在快捷键页加一行提示，那属于独立的 UI 变更"——本 ADR 就是那次决策。
-2. **两个作用域本来就是并列的。** 快捷键页面由两个带标题的 group 组成（窗口 / 模型），各自还是侧边栏
-   的二级入口。每个 group 的第一行是"这一半的开关"的天然位置，不需要新增第三个分组（那会多出一个
-   二级入口）。
-3. **应用级快捷键此前没有门禁。** Technical Design 原文要求模型开关"不得禁用 `open_settings`、
-   overlay 显隐、镜像、穿透或置顶等应用级快捷键"。维护者要求"两个模块分别单独自己去管理"，因此
-   应用级快捷键需要它自己的开关，而不是被模型开关连坐——原约束因此只在模型开关上保留。
-4. **门禁的既有语义是"只过滤、不改写"。** `shortcuts.model_behaviors_enabled` 关闭时不删除绑定，只把它们
-   排除在平台匹配表之外，重新打开无需重录。新门禁沿用同一语义，这也是"关掉不等于清空"能被用户接受的
-   前提。
-5. **`ShortcutConfig` 的派生 `Default` 会成为陷阱。** 新字段若按"禁用"极性命名（`disable_commands`），
-   派生 `Default` 恰好给出正确结果，但与 `shortcuts.model_behaviors_enabled` 的正向命名分叉；若按"启用"极性
-   命名，派生 `Default` 会把全新配置判成"窗口快捷键已关闭"。两者都必须显式处理。
+1. **The switch and the content it controls are not on the same page.**
+   `shortcuts.model_behaviors_enabled` renders as the first item of the "Model" group on the
+   "Interaction" page, while the rows of `shortcuts.model_behavior_bindings` render in the "Model
+   behavior shortcuts" group on the "Shortcuts" page. Models default to off (`false`) and automatic
+   assignment fills all bindings, so the normal state of a fresh install is "a column of chords on
+   the page that do nothing when pressed", while the switch explaining this is on another page.
+   Item 91 recorded this at the time as an "open observation" and noted that "if the maintainer
+   decides the Shortcuts page needs a hint row, that is a separate UI change" — this ADR is that
+   decision.
+2. **The two scopes were already parallel.** The Shortcuts page consists of two titled groups
+   (Window / Model), each of which is also a second-level sidebar entry. The first row of each
+   group is the natural place for "the switch for this half", with no need for a third group (which
+   would add another second-level entry).
+3. **Application shortcuts had no gate before.** The Technical Design required that the model
+   switch "must not disable application shortcuts such as `open_settings`, overlay show/hide,
+   mirror, click-through or always-on-top". The maintainer asks that "the two modules each manage
+   themselves", so application shortcuts need their own switch rather than being tied to the model
+   switch — the original constraint is therefore kept only for the model switch.
+4. **The existing gate semantics are "filter only, never rewrite".** When
+   `shortcuts.model_behaviors_enabled` is off, bindings are not deleted, only excluded from the
+   platform match table, so re-enabling needs no re-recording. The new gate uses the same semantics,
+   which is also the premise for users accepting "off does not mean cleared".
+5. **`ShortcutConfig`'s derived `Default` would be a trap.** If the new field is named with
+   disable polarity (`disable_commands`), the derived `Default` happens to give the right result but
+   diverges from the positive naming of `shortcuts.model_behaviors_enabled`; if it is named with
+   enable polarity, the derived `Default` would classify a fresh config as "window shortcuts turned
+   off". Both must be handled explicitly.
 
-## 决策
+## Decision
 
-### 1. 每个作用域的第一行是它自己的"启用"开关
+### 1. The first row of each scope is its own "enable" switch
 
-`shortcuts_page::ShortcutScope` 新增两个方法，把开关需要的知识全部收进作用域本身：
+`shortcuts_page::ShortcutScope` gains two methods that pull all the switch knowledge into the scope
+itself:
 
-- `gate_label(language) -> &'static str`：该作用域的开关标题。可见开关与辅助功能节点读同一个
-  返回值，页面上不再出现第二份措辞。
-- `is_enabled(snapshot) -> bool`：该作用域在配置里的真值，直接来自 `commands_enabled` /
-  `shortcuts.model_behaviors_enabled`，不做任何取反。
+- `gate_label(language) -> &'static str`: the scope's switch title. The visible switch and the
+  accessibility node read the same return value, so no second wording appears on the page.
+- `is_enabled(snapshot) -> bool`: the scope's truth value in config, taken directly from
+  `commands_enabled` / `shortcuts.model_behaviors_enabled`, with no negation.
 
-`group()` 把 `gate_item()` 作为该分组的第一个 item，行列表仍是原来的自定义元素。开关标题是
-`启用窗口快捷键` / `启用模型行为快捷键`，**只带标题、不带描述**：第 97 项已经把"标题已能表达清楚的
-设置项不再重复写一遍描述"定成规则，"启用×××"正属于这一类（维护者原话：标题就已经表达了足够的
-意思）。
+`group()` puts `gate_item()` as the group's first item; the row list remains the existing custom
+element. The switch titles are `Enable window shortcuts` / `Enable model behavior shortcuts`, **title
+only, no description**: item 97 already made "a setting whose title says it clearly does not repeat
+a description" a rule, and "Enable X" belongs to that class (maintainer's words: the title already
+says enough).
 
-### 2. 配置新增正向字段 `shortcuts.commands_enabled`，默认 `true`
+### 2. Config gains the positive field `shortcuts.commands_enabled`, default `true`
 
-- 字段与 `shortcuts.command_bindings` 同段，命名与数组对齐；`ShortcutConfig` 改为手写 `Default`，使全新
-  v1 配置是"窗口快捷键生效、模型行为快捷键不生效"——与改动前逐字段一致。
-- `canonicalized()` 原样透传该字段：设置页面提交绑定表时不得顺手把它改回默认。
-- 应用层 `shortcut_config_from_settings` 多接一个 `commands_enabled` 参数，由调用方（`set_shortcuts`、
-  `suspend_shortcut_capture`）从当前配置传入。录制或清空快捷键不会把窗口快捷键在用户背后重新打开。
+- The field lives in the same section as `shortcuts.command_bindings`, and its name aligns with the
+  array; `ShortcutConfig` switches to a hand-written `Default` so a fresh v1 config means "window
+  shortcuts active, model behavior shortcuts inactive" — field-for-field identical to before the
+  change.
+- `canonicalized()` passes the field through unchanged: submitting the binding table from the
+  settings page must not quietly reset it to the default.
+- `shortcut_config_from_settings` in the app layer takes an extra `commands_enabled` parameter,
+  supplied by the caller (`set_shortcuts`, `suspend_shortcut_capture`) from the current config.
+  Recording or clearing a shortcut never turns window shortcuts back on behind the user's back.
 
-### 3. 门禁的唯一实现点是 `ShortcutConfig::active_bindings`
+### 3. The single implementation point for the gate is `ShortcutConfig::active_bindings`
 
-`active_bindings` 是"此刻生效的绑定"的唯一投影（模型侧的活动模型过滤也在同一处），命令侧门禁加
-在这里，应用层与平台层不再判第二次。关闭时 `commands` 投影为空，`model_behaviors` 与配置里的绑定
-一律不动。
+`active_bindings` is the single projection of "bindings in effect right now" (the model side's
+active-model filtering is at the same place too); the command-side gate is added there, and
+neither the app layer nor the platform layer checks a second time. When off, the `commands`
+projection is empty and `model_behaviors` and the bindings in config remain untouched.
 
-### 4. 开关直接显示配置真值，任何一层都不取反
+### 4. Switches show the config truth value directly; no layer negates
 
-配置、`SettingsSnapshot`、settings command、`SettingValue`、`PendingOperation` 全是正向字段
-（`commands_enabled` / `command_shortcuts_enabled` / `SetCommandShortcutsEnabled`），开关也按"启用"
-方向渲染，因此可见开关、辅助功能节点的 `toggled`、开关发出的命令读的是同一个布尔值——不存在"某个
-地方取反了没有"这类问题。开门时按"禁用"方向渲染的初版方案（取反收在 `is_disabled` 一处）已被替换：
-两个开关各自只带标题，正向直出既更短也更好读。
+Config, `SettingsSnapshot`, settings command, `SettingValue` and `PendingOperation` are all
+positive fields (`commands_enabled` / `command_shortcuts_enabled` / `SetCommandShortcutsEnabled`),
+and switches render in the "enable" direction too, so the visible switch, the accessibility node's
+`toggled`, and the command the switch emits read the same boolean — there is no "did some layer
+negate it" class of question. The first draft rendered switches in the "disable" direction (with
+negation tucked into `is_disabled` in one place); it was replaced: both switches carry only a
+title, and a direct positive value is shorter and easier to read.
 
-### 5. 节点顺序跟着页面走
+### 5. Node order follows the page
 
-两个门禁节点从「交互」页的节点块移到「快捷键」页的节点块，并按页面顺序插在各自作用域的行之前：
-窗口门禁、窗口行、模型门禁、模型行。行的切分点用 `window_shortcut_rows(...).len()`，与页面的
-`row_index_offset`、tab 序号、无障碍节点编号同一条行序。
+The two gate nodes move from the "Interaction" page's node block to the "Shortcuts" page's node
+block, inserted before each scope's rows in page order: window gate, window rows, model gate, model
+rows. The row split point uses `window_shortcut_rows(...).len()`, the same row order as the page's
+`row_index_offset`, tab indices and accessibility node numbering.
 
-## 明确不做
+## Explicitly not doing
 
-- **不合并成一个总开关。** 维护者要的是两个模块各自管理；一个总开关会让"只想关掉模型行为快捷键"
-  变成"连显示/隐藏窗口的快捷键也没了"。
-- **不改变任何默认值。** 窗口快捷键默认生效（关掉它等于让产品失去唯一的快捷入口），模型行为快捷键默认
-  关闭（第 91 项记下的刻意收窄，本 ADR 不反转）。两个开关因此默认状态不同（窗口开、模型关），这是
-  有意的，也是"启用"方向比"禁用"方向更符合直觉的地方。
-- **不给两个开关写描述行。** 第 97 项的规则：标题已能表达清楚的设置项不再重复一遍。
-- **不在关闭时清空或删除绑定。** 与模型侧一致：门禁只决定是否进入平台匹配表。
-- ~~**不给行列表加禁用态样式。**~~ **已被 ADR-0053 取代（2026-09-21 决策变更）**：门禁关闭时行
-  现在置灰且不可交互，遵循统一的「开关门禁」禁用绑定规则（见 ADR-0053）；当初"先把组合键排好再
-  打开开关"的理由不再是产品方向。
-- **不为"开关状态与行状态不一致"再加提示。** 开关现在就在行上方，它就是那个提示。
+- **Not merging into one master switch.** The maintainer wants the two modules to manage
+  themselves; one master switch would turn "only turn off model behavior shortcuts" into "the
+  show/hide window shortcut is gone too".
+- **No default values change.** Window shortcuts are on by default (turning them off would leave
+  the product with no quick entry point), model behavior shortcuts are off by default (the
+  deliberate narrowing recorded in item 91; this ADR does not reverse it). The two switches
+  therefore have different default states (window on, model off), which is intentional and is where
+  the "enable" direction is more intuitive than the "disable" direction.
+- **No description rows for the two switches.** Item 97's rule: a setting whose title says it
+  clearly does not repeat it.
+- **Not clearing or deleting bindings when switched off.** Same as the model side: the gate only
+  decides whether bindings enter the platform match table.
+- ~~**No disabled-state styling for the row list.**~~ **Superseded by ADR-0053 (2026-09-21 decision
+  change)**: rows are now greyed out and non-interactive when the gate is off, following the unified
+  "switch gate" disabled-binding rule (see ADR-0053); the original reason ("set up chords first,
+  then turn the switch on") is no longer the product direction.
+- **No extra hint for "switch state and row state disagree".** The switch now sits above the rows;
+  it is the hint.
 
-## 后果
+## Consequences
 
-- 快捷键页面每个分组的第一行是开关（纯标题行），其后是该作用域的行；「交互」页不再出现任何快捷键开关。
-- 用户可以在不丢失绑定的前提下把窗口快捷键整体关掉。**这是新增能力**：此前应用级快捷键只能在
-  逐个清除绑定（不可逆，且模型侧还会被下次激活补回来）之后才失效。
-- `shortcuts.commands_enabled: false` 会随配置落盘并跨重启保持；重启、切换模型、重新录制绑定都不会
-  把它改回 `true`。
-- 无障碍树里「交互」页少一个 Switch、「快捷键」页多一个，两个门禁节点的标题与可见开关同源，
-  且节点没有 value（行没有描述，读屏也不会把描述当值念出来）。
-- `spikes/config-store` 的配置副本需要同步该字段，否则它那条与共享 fixture 对拍的测试会失败
-  （spike 是独立 workspace，不在 `just check` 范围内）。
+- The first row of each group on the Shortcuts page is a switch (title-only row), followed by that
+  scope's rows; the "Interaction" page no longer has any shortcut switch.
+- Users can turn window shortcuts off as a whole without losing bindings. **This is new capability**:
+  previously application shortcuts could only be made inactive by clearing bindings one by one
+  (irreversible, and on the model side they were filled back in on the next activation).
+- `shortcuts.commands_enabled: false` persists in config across restarts; restarting, switching
+  models, or re-recording bindings never changes it back to `true`.
+- The accessibility tree loses one Switch on "Interaction" and gains one on "Shortcuts"; the two
+  gate nodes' titles share their source with the visible switches, and the nodes have no value (the
+  rows have no description, so a screen reader does not read a description as a value either).
+- The config copy in `spikes/config-store` needs this field synced, or its test comparing against
+  the shared fixture fails (the spike is an independent workspace, outside `just check`).
 
-## 残余风险与待验证项（不得当作已确认）
+## Residual risks and items to verify (must not be treated as confirmed)
 
-1. **没有断言"侧边栏仍渲染出两个二级项、正文分组顺序不变"**——本仓库的 smoke 不做布局断言
-   （与第 95 项同一限制），分组数量与顺序都没有变化，靠组件既有机制与人工查看。
-2. **未做视觉确认**：开关在分组标题下方与行列表之间的间距、`Enable window shortcuts` 这类较长的
-   英文标题在窄窗口下的换行都没有截图证据；125/150/200% DPI 同此。
-3. **未在 Windows 实机验证**。改动落在配置、应用层与 UI 层，没有改平台代码；`cfg(windows)` 的
-   无障碍与设置窗口路径本机无法执行。
-4. **门禁关闭状态下再录制绑定**只由 `the_command_gate_keeps_the_recorded_bindings_and_only_leaves_the_table`
-   间接覆盖（关闭 → 表为空 → 打开 → 恢复）。"关闭期间录制新组合键"这条组合路径没有专门用例。
+1. **No assertion that "the sidebar still renders two second-level items and the body group order is
+   unchanged"** — this repository's smoke does not assert layout (same limit as item 95); the group
+   count and order are unchanged and rely on the component's existing mechanism and manual review.
+2. **No visual confirmation**: the spacing between the switch under the group heading and the row
+   list, and the wrapping of longer English titles such as `Enable window shortcuts` at narrow
+   window widths, have no screenshot evidence; same for 125/150/200% DPI.
+3. **Not verified on Windows on device.** The change lands in config, the app layer and the UI
+   layer with no platform code changes; the `cfg(windows)` accessibility and settings-window paths
+   cannot run on this machine.
+4. **Recording a binding while the gate is off** is covered only indirectly by
+   `the_command_gate_keeps_the_recorded_bindings_and_only_leaves_the_table` (off → table empty →
+   on → restored). The combined path "recording a new chord while off" has no dedicated case.
 
-## 验证
+## Verification
 
-`the_command_gate_keeps_the_recorded_bindings_and_only_leaves_the_table`。
+`the_command_gate_keeps_the_recorded_bindings_and_only_leaves_the_table`.

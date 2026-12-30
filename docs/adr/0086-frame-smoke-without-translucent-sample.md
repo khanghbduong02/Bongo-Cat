@@ -1,105 +1,82 @@
-# ADR-0086: 帧 smoke 校验不再要求「采到一个半透明像素」
+# ADR-0086: Frame smoke validation no longer requires "one translucent pixel sampled"
 
-状态：已接受（2026-10-07）
-补充：ADR-0055（导入模型的封面由渲染截取）、ADR-0030（实现决策阶梯）
-需求：用户报告——两个 Mver 模型同时导入后，后导入的那个启用时频繁提示「无法启用所选模型」，连续点击多次才偶尔成功；单独导入任一个则正常。
+Status: Accepted (2026-10-07)
+Supplements: ADR-0055 (cover for imported models is captured from rendering), ADR-0030 (implementation decision ladder)
+Requirement: User report — after importing two Mver models at the same time, enabling the second one frequently shows "The selected model could not be activated", and only repeated clicks occasionally succeed; importing either model alone works normally.
 
-## 背景
+## Background
 
-用户给的两个模型是同一次 BongoCatMver 转换的产物，逐字节相同（只有 `resources/cover.png` 不同），所以
-「哪个模型先导入」不是变量：真正决定成败的是**切换时那一帧的合成结果**。
+The two models the user provided are products of the same BongoCatMver conversion and are byte-identical (only `resources/cover.png` differs), so "which model was imported first" is not a variable: what really decides success is **the composite result of the frame at switch time**.
 
-两个事实把问题钉在渲染侧的 smoke 校验上：
+Two facts pin the problem on the render-side smoke validation:
 
-- 产品日志（`production/logs/application-2026-10-07.log`）只有一条去重后的失败记录：
-  `model/activation_failed | phase=selection | reason=runtime_command_failed`。`record_once` 会去重，
-  所以「频繁提示」在日志里就是这一条；`RuntimeCommandFailed` 对应的都是 runtime 侧对本次 sequence
-  报出的失败，不是模型包、store 或配置问题。
-- 模型本身能启用：实测该模型 `drawables=300`、`masked_drawables=106`、`textures=1`，封面（导入时走
-  **同一条** `GpuModel::prepare` + 首帧校验路径，见 ADR-0055）截取成功，所以「模型损坏」这个解释不成立。
+- The product log (`production/logs/application-2026-10-07.log`) has only one deduplicated failure record:
+  `model/activation_failed | phase=selection | reason=runtime_command_failed`. `record_once` deduplicates,
+  so "frequent prompts" are just this one line in the log; `RuntimeCommandFailed` corresponds to failures the runtime reported for this sequence, not to a model-package, store or configuration problem.
+- The model itself can be enabled: measured on this machine, the model has `drawables=300`, `masked_drawables=106`, `textures=1`, and the cover (which goes through the **same** `GpuModel::prepare` + first-frame validation path at import time, see ADR-0055) was captured successfully, so the explanation "the model is corrupt" does not hold.
 
-根因在 `bongocat-overlay::frame::validate_frame_smoke`。它在 drawable 上按 17×17 固定网格采样，
-原先要求 5 件事同时成立，其中一条是 `translucent_pixels > 0`——**采样点里必须至少有一个 `0 < alpha < 255`
-的像素**。这条判据把「有没有抗锯齿」当成了「这一帧是不是一张真的图」，而抗锯齿是美术和网格落点的属性，
-不是渲染正确性的属性：一张只有单张 8192² 纹理、alpha 边缘偏硬、在画布中占比较小的模型，合成后每个采样
-点都可能是透明或全不透明。此时校验失败，而这条校验的位置决定了后果：
+The root cause is in `bongocat-overlay::frame::validate_frame_smoke`. It samples drawables on a fixed 17×17 grid, and originally required 5 things to hold at once, one of which was `translucent_pixels > 0` — **at least one sampled pixel must have `0 < alpha < 255`**. This criterion treated "whether there is anti-aliasing" as "whether this frame is a real image", while anti-aliasing is a property of the artwork and grid placement, not of rendering correctness: for a model with a single 8192² texture, hard alpha edges and a small share of the canvas, every sampled point may end up either transparent or fully opaque after compositing. The validation then fails, and the position of this validation decides the consequence:
 
-- 模型切换时它在 `create_overlay` 里先于 `report_model_commit` 执行（`replacement.draw(true)`），
-  失败即 `reject_model_commit` → runtime 发布 `GpuPreparationFailed` → app 映射为
-  `RuntimeCommandFailed` → 设置页显示「无法启用所选模型」。
-- 因为它随姿态、光标位置和按键图变化（同一模型在封面截取那次通过、在切换这次不通过），所以表现为
-  「点很多次偶尔成功」。用户观察到的「后导入的那个更容易失败」只是当时正在切到它。
+- At model switch it runs inside `create_overlay` before `report_model_commit` (`replacement.draw(true)`);
+  a failure means `reject_model_commit` → the runtime publishes `GpuPreparationFailed` → the app maps it to
+  `RuntimeCommandFailed` → the settings page shows "The selected model could not be activated".
+- Because it varies with pose, cursor position and key images (the same model passed at cover capture but failed at this switch), it appears as "click many times and it occasionally succeeds". The "the second imported one fails more easily" the user observed was only because that model happened to be the one being switched to.
 
-本机复现（macOS arm64，真实 Metal，把两个已安装模型放进一个模型目录用 `--switch-cycles` 切）：
+Local reproduction (macOS arm64, real Metal, placing both installed models in one model directory and switching with `--switch-cycles`):
 
-| 对象 | drawables / masked / textures | 切换结果（修复前） |
+| Object | drawables / masked / textures | Switch result (before fix) |
 | --- | --- | --- |
-| 用户的模型 | 300 / 106 / 1 | 3/3 次都在**第一次**切换失败：`Metal renderer readback found no translucent alpha coverage` |
-| 仓库预置模型 | 21 / 5 / 3 | 通过 |
+| User's model | 300 / 106 / 1 | 3/3 failed on the **first** switch: `Metal renderer readback found no translucent alpha coverage` |
+| Repository preset model | 21 / 5 / 3 | Passed |
 
-## 决策
+## Decision
 
-### 1. 删掉 `translucent_pixels > 0` 这一条，保留其余三条
+### 1. Remove the `translucent_pixels > 0` criterion and keep the other three
 
-`validate_frame_smoke` 现在只要求：
+`validate_frame_smoke` now requires only:
 
-- 至少一个透明像素——模型之外确实还没被画过，能区分「一片不透明的垃圾表面」；
-- 至少一个模型像素（不透明 + 半透明 > 0）——确实画了东西；
-- 至少两种可见颜色——是一张图，不是一块纯色填充。
+- at least one transparent pixel — outside the model really has not been drawn, which distinguishes "a surface of opaque junk";
+- at least one model pixel (opaque + translucent > 0) — something really was drawn;
+- at least two visible colors — it is an image, not a solid-color fill.
 
-这三条已经完整覆盖这条校验真正要回答的问题（「这块表面是不是一张图」）。删掉的那一条既不能补充这个
-答案（未初始化的垃圾表面照样能满足它，纯色填充则被第三条拦住），又会让合法模型失败。`FramePixelStatistics`
-仍统计 `translucent_pixels`，它只作诊断数据，不再作判据。
+These three already fully cover the question this validation really answers ("is this surface an image"). The deleted criterion cannot add to that answer (an uninitialized junk surface still satisfies it, and a solid-color fill is blocked by the third), and it makes legitimate models fail. `FramePixelStatistics` still counts `translucent_pixels`; it is diagnostic data only and no longer a criterion.
 
-### 2. 保留「校验失败即拒绝这次模型提交」的语义
+### 2. Keep the semantics "a failed validation rejects this model commit"
 
-没有把失败改成「当作临时不可用去重试」。真正的空表面（无模型像素）在无合成器环境里是稳定状态，
-ADR-0055 残余风险 5 已经把「失败」当作正确信号；无限重试只会把它变成卡住的窗口。本次只消除误判。
+Failure was not turned into "treat as temporarily unavailable and retry". A truly empty surface (no model pixels) is a stable state in an environment without a compositor, and ADR-0055 residual risk 5 already treats "failure" as the correct signal; unlimited retries only turn it into a stuck window. This change only removes the false positive.
 
-## 后果
+## Consequences
 
-- 与该模型同类的模型（单张大纹理、硬 alpha 边缘、画布留白多）现在第一次启用即可成功，不再需要连点。
-- 预置模型与既有行为不变：仍要通过同三条判据，`just` 的预览与封面截取路径不受影响。
-- 自动化契约：
-  - `bongocat-overlay` 新增 `frame_smoke_accepts_a_frame_without_a_semi_transparent_sample`
-    （只有透明 + 不透明采样时通过，钉住本 ADR），原拒绝用例改为钉住三条判据各自的消息；
-  - `frame_smoke_requires_transparent_and_antialiased_model_coverage` 保留，半透明采样仍然算作合法采样。
-- `Renderer readback` 的读回与统计口径不变，双后端（Metal / D3D11）共用同一个函数，Windows 侧同步生效。
+- Models like this one (one large texture, hard alpha edges, much empty canvas) now succeed on the first enable, without repeated clicks.
+- Preset models and existing behavior are unchanged: they still pass the same three criteria, and the `just` preview and cover-capture paths are unaffected.
+- Automated contract:
+  - `bongocat-overlay` adds `frame_smoke_accepts_a_frame_without_a_semi_transparent_sample`
+    (passes with only transparent + opaque samples, pinning this ADR); the original rejection cases now pin the message of each of the three criteria;
+  - `frame_smoke_requires_transparent_and_antialiased_model_coverage` is kept; translucent samples still count as valid samples.
+- The `Renderer readback` readback and statistics stay unchanged; both backends (Metal / D3D11) share the same function, so the change applies to Windows as well.
 
-## 明确不做
+## Explicitly not doing
 
-- **不调网格密度或改成自适应采样**：网格是 smoke 的固定口径，加密只会把「有时采不到」变成「更晚才采不到」，
-  不改变判据本身的错误。
-- **不给这条校验加重试次数**：issue 要求的是找出冲突原因，加重试是把误判藏起来。
-- **不改 `reject_model_commit` 的语义**，也不动 `RUNTIME_TIMEOUT`（app 侧 2 s / overlay 侧 250 ms）。
-- **不在本次处理 8192² 纹理与 106 张按 drawable 尺寸分配的 mask 纹理带来的显存占用**：实测单次 overlay
-  已占约 620 MiB，切模型时新旧两份并存。这是独立的资源问题，见残余风险 1。
+- **Do not tune grid density or switch to adaptive sampling**: the grid is smoke's fixed measurement; a denser grid only turns "sometimes not sampled" into "not sampled later", without changing the error in the criterion itself.
+- **Do not add retries to this validation**: the issue asks for the cause of the conflict; adding retries hides the false positive.
+- **Do not change the semantics of `reject_model_commit`**, and do not touch `RUNTIME_TIMEOUT` (2 s on the app side / 250 ms on the overlay side).
+- **Do not address in this change the memory usage from the 8192² texture and the 106 mask textures allocated at drawable size**: measured on this machine, a single overlay already uses about 620 MiB, and the old and new copies coexist during model switch. This is an independent resource problem, see residual risk 1.
 
-## 残余风险与待验证项
+## Residual risks and items to verify
 
-1. **该模型的显存占用偏高且未被本次改动影响**：`drawables=300`、`masked_drawables=106`，每张 mask
-   纹理按 drawable 尺寸分配；实测 `device.currentAllocatedSize()` 单次约 620 MiB，切换期间新旧两份并存。
-   本机（Apple Silicon 统一内存）没有失败，低显存机器与 Windows 侧未验证。
-2. **产品 UI 路径未实机点击验证**：复现走的是 `bongocat-overlay --switch-cycles` 的切换预览
-   （`sync_frame` + `draw(true)`），失败信息来自与产品相同的 `validate_frame_smoke`。产品
-   `ProductOverlaySession` 走 `create_overlay` + `reject_model_commit`，两处的差别是错误处理方式而不是
-   判据，但「设置页点启用后不再报错」这一点仍需要一次实机确认。
-3. **Windows 后端未实机验证**：`validate_frame_smoke` 是平台无关的共享实现，Windows 侧只在本仓库
-   交叉编译视角下成立（见 ADR-0055 残余风险 3 的同类限制）。
-4. **`switch-cycles` 预览自带的显存增长断言本身不稳定**：修复后切该模型时它仍会以
-   `Metal allocation grew from 655622144 to 655884288 bytes` 报错，增量 256 KiB（0.04%），预置模型也会
-   偶发。这是诊断预览的断言口径问题（Metal 分配器不是单调的），产品路径没有这条断言；本次未处理。
+1. **The model's memory usage is high and was not affected by this change**: `drawables=300`, `masked_drawables=106`, each mask texture is allocated at drawable size; measured `device.currentAllocatedSize()` is about 620 MiB for one overlay, and the old and new copies coexist during a switch. This machine (Apple Silicon unified memory) did not fail; low-memory machines and Windows were not verified.
+2. **The product UI path was not clicked on a real machine**: reproduction used the `bongocat-overlay --switch-cycles` switch preview (`sync_frame` + `draw(true)`), and the failure message comes from the same `validate_frame_smoke` as the product. The product's `ProductOverlaySession` uses `create_overlay` + `reject_model_commit`; the difference between the two is error handling rather than the criterion, but "clicking enable on the settings page no longer reports an error" still needs one real-machine confirmation.
+3. **The Windows backend was not verified on a real machine**: `validate_frame_smoke` is a platform-independent shared implementation; the Windows side holds only from this repository's cross-compilation view (the same kind of limitation as ADR-0055 residual risk 3).
+4. **The memory-growth assertion in the `switch-cycles` preview is itself unstable**: after the fix, switching this model still reports `Metal allocation grew from 655622144 to 655884288 bytes`, an increase of 256 KiB (0.04%), and preset models occasionally trigger it too. This is a problem with the diagnostic preview's assertion criterion (the Metal allocator is not monotonic); the product path has no such assertion, and it was not addressed in this change.
 
-## 验证
+## Verification
 
-已完成（2026-10-07，本机 macOS arm64，真实 Metal 设备）：
+Done (2026-10-07, this machine macOS arm64, real Metal device):
 
-- 复现与回归证据都来自同一个一次性探针（`bongocat-overlay` 的 `examples/switch_probe`，用完已删除），
-  它把两个已安装模型放进一个模型目录并调用公开的 `run_model_switch_preview`：
-  - 修复前 3/3 次在第一次切换失败，错误为
-    `Metal renderer readback found no translucent alpha coverage`；
-  - 修复后 3/3 次**全部 6 次切换提交成功**（只有上面残余风险 4 的断言报错，而该断言在循环之后才执行，
-    因此它报错本身就证明每次切换都已提交）；同一探针对仓库预置模型仍通过。
-- `cargo fmt --all -- --check` 通过；`cargo clippy --locked -p bongocat-overlay --all-targets --all-features
-  -- -D warnings` 通过；`cargo test -p bongocat-overlay --locked` 全绿（78 项）。
-- **未运行**：Windows 实机、设置页实机点击启用、低显存机器、`--settings-window-smoke`。
+- Both reproduction and regression evidence come from the same one-off probe (`examples/switch_probe` in `bongocat-overlay`, deleted after use), which put both installed models in one model directory and called the public `run_model_switch_preview`:
+  - before the fix: 3/3 failed on the first switch with
+    `Metal renderer readback found no translucent alpha coverage`;
+  - after the fix: 3/3 **all six switch commits succeeded** (only the residual-risk-4 assertion reported an error, and that assertion runs after the loop, so its error itself proves every switch had already committed); the same probe still passes for the repository preset model.
+- `cargo fmt --all -- --check` passed; `cargo clippy --locked -p bongocat-overlay --all-targets --all-features
+  -- -D warnings` passed; `cargo test -p bongocat-overlay --locked` was fully green (78 tests).
+- **Not run**: Windows real machine, clicking enable on the settings page on a real machine, low-memory machines, `--settings-window-smoke`.

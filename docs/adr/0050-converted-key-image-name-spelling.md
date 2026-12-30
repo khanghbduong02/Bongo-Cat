@@ -1,91 +1,65 @@
-# ADR-0050: 转换输出的键位图名必须用产品拼写
+# ADR-0050: Converted key image names must use the product spelling
 
-状态：已接受（2026-09-19）
-依赖：ADR-0037（应用内导入 BongoCatMver 模型）、ADR-0038（左右 Alt 的键位图命名与旧名兼容）、ADR-0039（主 Enter 与小键盘 Enter 的键位图命名与旧名兼容）、ADR-0049（地球键与 `Fn` 的语义分离）
+Status: Accepted (2026-09-19)
+Depends on: ADR-0037 (in-app import of BongoCatMver models), ADR-0038 (left/right Alt key image naming and legacy-name compatibility), ADR-0039 (main Enter and keypad Enter key image naming and legacy-name compatibility), ADR-0049 (semantic separation of the Globe key and `Fn`)
 
-## 背景
+## Context
 
-ADR-0049 要求"键位事件、键名、资源名称、图片回退、BongoCat 模型导入与 Mver 转换之间的映射完全一致"。
-把这句话做成可检验的检查时，发现两张表已经各自演化出了一处拼写漂移。
+ADR-0049 requires that "the mapping between key events, key names, resource names, image fallback, BongoCat model import, and Mver conversion is fully consistent". When turning that sentence into a testable check, two tables turned out to have each drifted in one spelling.
 
-决定本 ADR 形态的事实：
+Facts that determine the shape of this ADR:
 
-1. **漂移是程序化 diff 找出来的，不是肉眼看到的。** 正则抽出 `mver::legacy_virtual_key_name` 与
-   `live2d::key_name_candidates`（含 `KEY_LETTERS`、`KEY_NUMBERS`、`KEYPAD_DIGIT_NAMES`、
-   `bongocat-render::FUNCTION_KEY_NAMES`）里所有 `"名字"` 字面量求差集：**114 个转换输出名里恰好一个
-   漏网——`Backslash`。**
-2. **漏网的那个是死键。** `mver.rs` 的 `0xDC => Some("Backslash")` 照抄参考工具
-   `BongoCat-Converter/src/utils/keyMap.ts` 的 `220: "Backslash"`，而产品词表是
-   `0x31 => Some("BackSlash")`。转换安装的 `Backslash.png` 从功能上线起就永远选不中；按 ADR-0042，
-   该键**完全不产生动作**——不画图，爪子也不下压。这与 ADR-0038 记录的 `AltGr` 是同一类错误。
-3. **只差大小写的改名在大小写不敏感的文件系统上是空操作。** macOS 与 Windows 都不区分路径大小写，
-   所以 `Backslash.png` → `BackSlash.png` 的"改名"里 `destination.exists()` 恒为真（目标其实就是同一个
-   文件），归一化直接跳过，包保留旧拼写。真正让这类包能画的是**运行时候选别名**，归一化只在大小写
-   敏感的文件系统（非首发平台）上才真正改名。
-4. **只断言"能解析"的契约测试挡不住这类漂移。** 别名一旦存在，旧拼写也能解析，于是"转换输出能解析"
-   这条断言在漂移回退时仍然通过。变异验证证实了这一点：先把 `BackSlash` 改回 `Backslash`，只查
-   "能解析"的版本**没有变红**。
+1. **The drift was found with a programmatic diff, not by eye.** A regex extracted every `"name"` literal from `mver::legacy_virtual_key_name` and `live2d::key_name_candidates` (including `KEY_LETTERS`, `KEY_NUMBERS`, `KEYPAD_DIGIT_NAMES`, `bongocat-render::FUNCTION_KEY_NAMES`) and took the set difference: **exactly one of 114 conversion output names slipped through — `Backslash`.**
+2. **The one that slipped through is a dead key.** `0xDC => Some("Backslash")` in `mver.rs` copies the reference tool `BongoCat-Converter/src/utils/keyMap.ts`'s `220: "Backslash"`, while the product vocabulary has `0x31 => Some("BackSlash")`. The `Backslash.png` installed by conversion has never been selectable since the feature launched; under ADR-0042 that key **produces no action at all** — no image is drawn and the paw does not press down. This is the same class of bug ADR-0038 recorded for `AltGr`.
+3. **A case-only rename is a no-op on case-insensitive filesystems.** Neither macOS nor Windows distinguishes path case, so in the "rename" `Backslash.png` → `BackSlash.png`, `destination.exists()` is always true (the destination is actually the same file), normalisation skips it, and the package keeps the old spelling. What actually lets such packages draw is the **runtime candidate alias**; normalisation only truly renames on a case-sensitive filesystem (not a first-release platform).
+4. **A contract test that only asserts "it resolves" cannot stop this kind of drift.** Once the alias exists, the old spelling also resolves, so the assertion "conversion output resolves" still passes if the drift comes back. Mutation verification confirmed this: changing `BackSlash` back to `Backslash` first left the "resolves" version **green**.
 
-## 决策
+## Decision
 
-### 1. 转换输出改产品拼写
+### 1. Conversion output uses the product spelling
 
-`legacy_virtual_key_name` 的 `0xDC` 输出 `BackSlash`。这与 ADR-0038 的 `Alt`/`AltGr` → 产品名、
-ADR-0039 的 `Return` → `Enter` 是同一套做法：转换写产品词汇表，旧拼写由运行时候选兜底。
+`legacy_virtual_key_name` outputs `BackSlash` for `0xDC`. This follows the same approach as ADR-0038's `Alt`/`AltGr` → product name and ADR-0039's `Return` → `Enter`: conversion writes the product vocabulary, and the runtime candidates cover the legacy spelling.
 
-### 2. 运行时候选把旧拼写加成末位别名
+### 2. The runtime candidate adds the legacy spelling as the last alias
 
 ```text
 0x31 (BackSlash) → BackSlash, Backslash
 ```
 
-canonical 在前。已经安装过、不会被重新归一化的包（无迁移路径）因此仍然能画。
+The canonical name comes first. Packages that are already installed and will not be re-normalised (there is no migration path) can therefore still draw.
 
-### 3. 导入归一化登记该拼写
+### 3. Import normalisation registers that spelling
 
-`LEGACY_KEY_IMAGE_NAMES` 加 `("Backslash", "BackSlash")`。按事实 3，它在两个首发平台上通常是空操作；
-登记它的价值是让"旧拼写 → canonical"这件事只有一个来源，而不是散落在运行时别名里。
+`LEGACY_KEY_IMAGE_NAMES` adds `("Backslash", "BackSlash")`. Per fact 3, this is usually a no-op on the two first-release platforms; registering it gives "legacy spelling → canonical" a single source instead of scattering it across runtime aliases.
 
-### 4. 把"转换能安装的名字"做成可遍历契约，并同时断言两件事
+### 4. Make "names conversion can install" a traversable contract and assert two things at once
 
-- `bongocat_model::legacy_keyboard_key_image_names()`：遍历两种键盘模式的全部虚拟键码，返回去重排序后的
-  输出名集合。手柄按钮名**不在**其中（它们是 gamepad 模型的美术名，不进入键位图，ADR-0037）。
-- `bongocat-live2d::every_key_image_name_the_conversion_can_install_resolves_to_a_key`：对每个输出名断言
-  **既能解析、又是 canonical 名**（即某个可达 usage 的候选列表第一项）。只查前者不够（事实 4）。
-  `Shift` 与 `Control` 是**有意**的非 canonical 名（旧表给两侧同一个码，ADR-0038 决策 4），用显式例外
-  列表记录，并断言这两个例外仍然必要，避免列表变成死代码。
+- `bongocat_model::legacy_keyboard_key_image_names()`: traverses every virtual key code of both keyboard modes and returns the deduplicated, sorted set of output names. Gamepad button names are **not** included (they are artwork names for gamepad models and do not enter key image resolution; ADR-0037).
+- `bongocat-live2d::every_key_image_name_the_conversion_can_install_resolves_to_a_key`: asserts for every output name that it **both resolves and is a canonical name** (that is, the first entry in the candidate list of some reachable usage). Checking only the former is not enough (fact 4). `Shift` and `Control` are **intentionally** non-canonical names (the legacy table gave both sides the same code; ADR-0038 Decision 4); they are recorded in an explicit exception list, and the test asserts both exceptions are still necessary so the list does not become dead code.
 
-这样下次漂移会被测试发现，而不是被用户发现。
+This way the next drift is found by a test instead of by a user.
 
-## 明确不做
+## Explicitly not done
 
-- **不把游戏按钮名纳入该契约**：它们不进入键位图解析器（ADR-0037）。
-- **不新增第三套拼写**（如 `BackSlashKey`）：ADR-0038 已经明确不做同类事。
-- **不把 `Shift`/`Control` 展开成两侧**：那会同时作废 ADR-0037 记录的真实样本转换证据。
+- **Do not include game button names in this contract**: they do not enter the key image resolver (ADR-0037).
+- **Do not add a third spelling** (such as `BackSlashKey`): ADR-0038 already explicitly rejected doing that kind of thing.
+- **Do not expand `Shift`/`Control` to both sides**: that would also invalidate the real-sample conversion evidence recorded in ADR-0037.
 
-## 残余风险与待验证项（不得当作已确认）
+## Residual risks and items to verify (must not be treated as confirmed)
 
-1. **已安装的旧包靠别名工作，磁盘上没有被重写**：`Backslash` 是运行时候选表的一部分，属于永久词汇。
-2. **例外列表是硬编码的两个名字**：如果将来 `Shift`/`Control` 有了 canonical 拼写，例外断言会先变红
-   提醒删除，但删除本身是人工动作。
-3. **该漂移没有真实样本覆盖**：仓库里唯一真实 Mver 样本（`bongo_cat_mver_0.1.6_64`）的键位表不含
-   `0xDC`，所以这条路径只有合成测试。
-4. **大小写不敏感文件系统上的行为只在 macOS 上验证过**：Windows 侧同样是大小写不敏感，但没有实机跑过
-   这条归一化。
+1. **Installed legacy packages work through the alias; nothing on disk is rewritten**: `Backslash` is part of the runtime candidate table and is permanent vocabulary.
+2. **The exception list is two hard-coded names**: if `Shift`/`Control` ever receive canonical spellings, the exception assertion turns red first and reminds maintainers to remove them, but removal itself is a manual action.
+3. **The drift is not covered by a real sample**: the repository's only real Mver sample (`bongo_cat_mver_0.1.6_64`) has a key table without `0xDC`, so this path is covered only by synthetic tests.
+4. **Behaviour on case-insensitive filesystems has only been verified on macOS**: Windows is case-insensitive as well, but this normalisation path has not been run on real hardware there.
 
-## 验证
+## Verification
 
-已完成（2026-09-19，本机 macOS / aarch64）：
+Completed (2026-09-19, local macOS / aarch64):
 
-- **先红后绿**：修复前 `every_key_image_name_the_conversion_can_install_resolves_to_a_key` 变红并精确
-  报出 `no key resolves these conversion outputs: ["Backslash"]`；修复后绿。
-- **变异验证（关键）**：把 `0xDC` 改回 `Backslash` 后该测试变红（exit 101），证明断言有牙齿；同时确认
-  了"只断言能解析"的初版**不会**变红，因此把断言加强为"同时是 canonical 名"。
-- `bongocat-model-store` 新增 `the_conversion_emits_the_product_spelling_for_every_key_image`：对
-  `BackSlash`/`Backspace`/`Enter`/`AltLeft`/`AltRight` 成对断言"新拼写出现、旧拼写不出现"，并断言输出名
-  都是合法资源主干。
-- `bongocat-model-store` 新增 `a_case_only_legacy_stem_keeps_its_artwork_under_the_canonical_name`：断言
-  canonical 名可读到该美术（**不断言旧名消失**——在大小写不敏感的文件系统上它本来就不会消失）。
-- `cargo test --locked -p bongocat-model-store -p bongocat-live2d` 全绿。
+- **Red first, then green**: before the fix `every_key_image_name_the_conversion_can_install_resolves_to_a_key` turned red and reported exactly `no key resolves these conversion outputs: ["Backslash"]`; it turned green after the fix.
+- **Mutation verification (key)**: changing `0xDC` back to `Backslash` turned that test red (exit 101), proving the assertion has teeth; it also confirmed that the first version which only asserted "resolves" would **not** turn red, so the assertion was strengthened to "also a canonical name".
+- `bongocat-model-store` adds `the_conversion_emits_the_product_spelling_for_every_key_image`: for `BackSlash`/`Backspace`/`Enter`/`AltLeft`/`AltRight` it asserts as pairs that "the new spelling appears and the old spelling does not", and asserts all output names are valid resource stems.
+- `bongocat-model-store` adds `a_case_only_legacy_stem_keeps_its_artwork_under_the_canonical_name`: asserts the artwork can be read under the canonical name (**without asserting the old name disappears** — on a case-insensitive filesystem it would not disappear anyway).
+- `cargo test --locked -p bongocat-model-store -p bongocat-live2d` is all green.
 
-**未运行**：真实 Mver 样本回归（样本键位表不含 `0xDC`）、Windows 实机归一化路径。
+**Not run**: regression on a real Mver sample (the sample's key table has no `0xDC`), and the normalisation path on real Windows hardware.

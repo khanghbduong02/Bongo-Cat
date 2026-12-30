@@ -4,7 +4,7 @@ use super::*;
 fn every_sound_select_publishes_localized_categories_without_changing_ids() {
     let mut plugin = KeySounds::default();
     let original_config = plugin.output().config;
-    for locale in ["en-US", "zh-CN", "de-DE"] {
+    for locale in ["en-US", "vi-VN", "de-DE"] {
         let output = plugin
             .handle(HostMessage::Locale {
                 locale: locale.into(),
@@ -65,11 +65,11 @@ fn the_host_locale_relabels_the_settings_panel() {
 
     let localized = plugin
         .handle(HostMessage::Locale {
-            locale: "zh-CN".into(),
+            locale: "vi-VN".into(),
         })
         .unwrap();
-    assert_eq!(integer_label(&localized, "volume"), "音量");
-    assert_eq!(select_label(&localized, "mouse_pack"), "鼠标音效");
+    assert_eq!(integer_label(&localized, "volume"), "Âm lượng");
+    assert_eq!(select_label(&localized, "mouse_pack"), "Âm thanh chuột");
     assert_eq!(
         select_option_group(&localized, "mouse_pack", "pixabay-unknown-unknown"),
         "Unknown"
@@ -87,7 +87,7 @@ fn the_host_locale_relabels_the_settings_panel() {
     // A language this plugin does not carry reads English: the host only ever
     // sends the two tags the manifest declares, so nothing here has to resolve
     // a tag the plugin does not serve.
-    for locale in ["en-US", "zh-TW", "ar-SA", "fr-FR", ""] {
+    for locale in ["en-US", "zh-CN", "zh-TW", "ar-SA", "fr-FR", ""] {
         let fallback = plugin
             .handle(HostMessage::Locale {
                 locale: locale.into(),
@@ -111,16 +111,16 @@ fn the_host_locale_relabels_the_settings_panel() {
 fn a_playback_failure_reads_the_language_on_screen() {
     // The failure is injected rather than provoked: this asserts the copy a
     // failure reads as, not that this machine has (or lacks) an output device.
-    for (error, english, chinese) in [
+    for (error, english, vietnamese) in [
         (
             AudioError::Decode,
             "The sound effect could not be decoded.",
-            "无法解码音效。",
+            "Không thể giải mã hiệu ứng âm thanh.",
         ),
         (
             AudioError::Output,
             "No audio output device is available.",
-            "没有可用的音频输出设备。",
+            "Không có thiết bị đầu ra âm thanh nào.",
         ),
     ] {
         let mut plugin = KeySounds {
@@ -131,13 +131,13 @@ fn a_playback_failure_reads_the_language_on_screen() {
 
         let localized = plugin
             .handle(HostMessage::Locale {
-                locale: "zh-CN".into(),
+                locale: "vi-VN".into(),
             })
             .unwrap();
-        assert_eq!(error_text(&localized), chinese);
+        assert_eq!(error_text(&localized), vietnamese);
 
         for locale in [
-            "en-US", "zh-TW", "zh-HK", "ar-SA", "vi-VN", "pt-BR", "ko-KR", "fr-FR", "de-DE", "",
+            "en-US", "zh-CN", "zh-TW", "zh-HK", "ar-SA", "pt-BR", "ko-KR", "fr-FR", "de-DE", "",
         ] {
             let fallback = plugin
                 .handle(HostMessage::Locale {

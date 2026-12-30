@@ -457,7 +457,7 @@ options:
                            changed; only valid with --merge-manifests
   --extract-release-notes <file>
                            compose this version's release notes from CHANGELOG.md
-                           and CHANGELOG.zh-CN.md, followed by the download
+                           and CHANGELOG.vi-VN.md, followed by the download
                            links and sponsors this tool knows, and
                            write them to <file>, instead of packaging; takes no
                            other option
@@ -1317,7 +1317,7 @@ struct ReleaseManifest {
 /// required, so a release whose entry was written in one file only fails here instead of
 /// publishing a half-translated changelog.
 const RELEASE_CHANGELOG_NAME: &str = "CHANGELOG.md";
-const RELEASE_CHANGELOG_ZH_NAME: &str = "CHANGELOG.zh-CN.md";
+const RELEASE_CHANGELOG_VI_NAME: &str = "CHANGELOG.vi-VN.md";
 
 /// What separates the two languages inside the composed notes.
 ///
@@ -1398,23 +1398,23 @@ const APPENDIX_ENGLISH: ReleaseNoteAppendix = ReleaseNoteAppendix {
 
 /// The two locales differ only in their headings and the ARM64 sentence.
 ///
-/// `Apple Silicon` and `Intel` are the chip names a reader looks for, and the Chinese
-/// half of the block is read right after the English one. Translating them to
-/// `Apple 芯片` / `Intel 芯片` named one machine three ways in one document: two
-/// different words inside this block, and a third in the job names on the release's
-/// checks. `docs/localization-copy-conventions.md` governs the UI catalog, which this
-/// block is not; the constraint here is that a chip is called the same thing wherever
-/// a reader meets it.
-const APPENDIX_CHINESE: ReleaseNoteAppendix = ReleaseNoteAppendix {
-    changelog_heading: "更新日志",
-    downloads_heading: "下载地址",
+/// `Apple Silicon` and `Intel` are the chip names a reader looks for, and the
+/// Vietnamese half of the block is read right after the English one. Translating
+/// them would name one machine three ways in one document: two different words
+/// inside this block, and a third in the job names on the release's checks.
+/// `docs/localization-copy-conventions.md` governs the UI catalog, which this
+/// block is not; the constraint here is that a chip is called the same thing
+/// wherever a reader meets it.
+const APPENDIX_VIETNAMESE: ReleaseNoteAppendix = ReleaseNoteAppendix {
+    changelog_heading: "Lịch sử thay đổi",
+    downloads_heading: "Tải xuống",
     windows_label: "Windows 10+",
     windows_architecture_label: "x64",
-    windows_note: "ARM64（通过仿真运行 x64 版本）",
+    windows_note: "ARM64 (chạy bản x64 qua giả lập)",
     macos_label: "macOS 12+",
     apple_silicon_label: "Apple Silicon",
     intel_label: "Intel",
-    sponsors_heading: "赞助商",
+    sponsors_heading: "Nhà tài trợ",
 };
 
 /// Upper bound on the announced changelog.
@@ -1459,7 +1459,7 @@ fn truncate_release_notes(notes: &str) -> String {
 /// Compose this version's release notes from the bilingual changelog.
 ///
 /// The release notes are the release's own changelog entry rather than a summary of the
-/// commits between two tags. `CHANGELOG.md` and `CHANGELOG.zh-CN.md` are the authored
+/// commits between two tags. `CHANGELOG.md` and `CHANGELOG.vi-VN.md` are the authored
 /// record of what changed, so they are the source, and the two languages are joined by a
 /// thematic break into the one document the release page and the update window both show.
 ///
@@ -1479,9 +1479,9 @@ fn extract_release_notes(output: &Path) -> Result<Vec<PathBuf>> {
     let version = env!("CARGO_PKG_VERSION");
 
     let english = read_changelog_section(&workspace.join(RELEASE_CHANGELOG_NAME), version)?;
-    let chinese = read_changelog_section(&workspace.join(RELEASE_CHANGELOG_ZH_NAME), version)?;
+    let vietnamese = read_changelog_section(&workspace.join(RELEASE_CHANGELOG_VI_NAME), version)?;
 
-    fs::write(output, compose_release_notes(&english, &chinese))?;
+    fs::write(output, compose_release_notes(&english, &vietnamese))?;
     Ok(vec![output.to_path_buf()])
 }
 
@@ -1495,11 +1495,11 @@ fn extract_release_notes(output: &Path) -> Result<Vec<PathBuf>> {
 /// own language rather than after scrolling past the other one. The block comes last
 /// because the changelog opens with the upgrade notice: a reader who has to uninstall
 /// an old version first should read that before reaching for a download link.
-fn compose_release_notes(english: &str, chinese: &str) -> String {
+fn compose_release_notes(english: &str, vietnamese: &str) -> String {
     format!(
         "{}\n\n{RELEASE_NOTES_LANGUAGE_SEPARATOR}\n\n{}\n",
         release_note_block(english, &APPENDIX_ENGLISH),
-        release_note_block(chinese, &APPENDIX_CHINESE),
+        release_note_block(vietnamese, &APPENDIX_VIETNAMESE),
     )
 }
 
@@ -2987,8 +2987,9 @@ mod tests {
                 serde_json::to_vec_pretty(&super::ManifestFragment {
                     version: version.to_owned(),
                     entry: super::ManifestEntry {
-                        url: "https://github.com/khanghbduong02/Bongo-Cat/releases/download/v0.0.1/x"
-                            .to_owned(),
+                        url:
+                            "https://github.com/khanghbduong02/Bongo-Cat/releases/download/v0.0.1/x"
+                                .to_owned(),
                         signature: "signature".to_owned(),
                         format: "app".to_owned(),
                     },
@@ -3166,10 +3167,10 @@ mod tests {
     fn the_release_notes_join_both_languages_around_a_rule() {
         let notes = super::compose_release_notes(
             "### ✨ Features\n\n- did a thing",
-            "### ✨ 新功能\n\n- 做了件事",
+            "### ✨ Tính năng\n\n- đã làm một việc",
         );
 
-        let (english, chinese) = notes
+        let (english, vietnamese) = notes
             .split_once("\n\n---\n\n")
             .unwrap_or_else(|| panic!("the two languages must be joined by a rule: {notes}"));
 
@@ -3178,8 +3179,8 @@ mod tests {
             "{english}"
         );
         assert!(
-            chinese.starts_with("## 更新日志\n\n### ✨ 新功能\n\n- 做了件事"),
-            "{chinese}"
+            vietnamese.starts_with("## Lịch sử thay đổi\n\n### ✨ Tính năng\n\n- đã làm một việc"),
+            "{vietnamese}"
         );
         // The separator has to be a thematic break and nothing else, or the renderer on
         // the other side draws a paragraph instead of a rule.
@@ -3222,14 +3223,14 @@ mod tests {
         };
 
         assert_eq!(
-            super::compose_release_notes("- did a thing", "- 做了件事"),
+            super::compose_release_notes("- did a thing", "- đã làm một việc"),
             format!(
                 "## {changelog}\n\n- did a thing\n\n{block_en}\n\n---\n\n\
-                 ## {changelog_zh}\n\n- 做了件事\n\n{block_zh}\n",
+                 ## {changelog_vi}\n\n- đã làm một việc\n\n{block_vi}\n",
                 changelog = super::APPENDIX_ENGLISH.changelog_heading,
                 block_en = block(&super::APPENDIX_ENGLISH),
-                changelog_zh = super::APPENDIX_CHINESE.changelog_heading,
-                block_zh = block(&super::APPENDIX_CHINESE),
+                changelog_vi = super::APPENDIX_VIETNAMESE.changelog_heading,
+                block_vi = block(&super::APPENDIX_VIETNAMESE),
             ),
         );
     }
@@ -3241,7 +3242,7 @@ mod tests {
     /// would be a second, redundant download of the same program.
     #[test]
     fn the_generated_block_offers_every_installable_artifact_and_no_payload() {
-        let notes = super::compose_release_notes("- did a thing", "- 做了件事");
+        let notes = super::compose_release_notes("- did a thing", "- đã làm một việc");
 
         for target in ReleaseTarget::ALL {
             let asset = target.download_asset();
@@ -3269,7 +3270,7 @@ mod tests {
     /// to follow it — and the release page and the window read this same document.
     #[test]
     fn every_link_in_the_release_notes_is_one_the_update_window_opens() {
-        let notes = super::compose_release_notes("- did a thing", "- 做了件事");
+        let notes = super::compose_release_notes("- did a thing", "- đã làm một việc");
 
         let mut links = 0;
         let mut rest = notes.as_str();
@@ -3302,10 +3303,10 @@ mod tests {
     fn each_language_heads_its_changelog_before_the_generated_block() {
         let notes = super::compose_release_notes(
             "### ⚠️ Upgrade Notice\n\n- uninstall the old version first",
-            "### ⚠️ 升级说明\n\n- 请先卸载旧版本",
+            "### ⚠️ Thông báo nâng cấp\n\n- hãy gỡ phiên bản cũ trước",
         );
 
-        let (english, chinese) = notes
+        let (english, vietnamese) = notes
             .split_once("\n\n---\n\n")
             .unwrap_or_else(|| panic!("the two languages must be joined by a rule: {notes}"));
 
@@ -3317,10 +3318,10 @@ mod tests {
                 super::APPENDIX_ENGLISH.downloads_heading,
             ),
             (
-                chinese,
-                super::APPENDIX_CHINESE.changelog_heading,
-                "请先卸载旧版本",
-                super::APPENDIX_CHINESE.downloads_heading,
+                vietnamese,
+                super::APPENDIX_VIETNAMESE.changelog_heading,
+                "hãy gỡ phiên bản cũ trước",
+                super::APPENDIX_VIETNAMESE.downloads_heading,
             ),
         ] {
             let at = |needle: &str| {
@@ -3522,7 +3523,7 @@ See 9.9.8 for the previous notes.
         };
 
         let english = read(super::RELEASE_CHANGELOG_NAME);
-        let chinese = read(super::RELEASE_CHANGELOG_ZH_NAME);
+        let vietnamese = read(super::RELEASE_CHANGELOG_VI_NAME);
         let english = super::documented_versions(&english);
         assert!(
             !english.is_empty(),
@@ -3530,7 +3531,7 @@ See 9.9.8 for the previous notes.
         );
         assert_eq!(
             english,
-            super::documented_versions(&chinese),
+            super::documented_versions(&vietnamese),
             "the two changelogs must document the same versions in the same order"
         );
     }

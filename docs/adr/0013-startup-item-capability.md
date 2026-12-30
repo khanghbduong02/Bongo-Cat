@@ -1,54 +1,33 @@
 # ADR-0013: Startup Item Capability and Environment Isolation
 
-状态：Superseded by ADR-0043
-日期：2026-08-31
+Status: Superseded by ADR-0043
+Date: 2026-08-31
 
 ## Context
 
-BongoCat 支持 macOS 12+，但 `SMAppService.mainAppService` 只在 macOS 13+
-可用。Development 与 Production 又固定使用相同 Bundle ID；若开发构建直接注册 main
-app login item，会覆盖同一用户的生产启动项系统状态。Windows 的当前用户启动项没有同样
-的 Bundle ID 限制，但仍必须按构建环境隔离名称与目标命令。
+BongoCat supports macOS 12+, but `SMAppService.mainAppService` is only available on macOS 13+. Development and Production also use the same fixed Bundle ID; if a development build registers the main app login item directly, it overwrites the production startup item system state for the same user. Windows current-user startup items have no such Bundle ID restriction, but their names and target commands must still be isolated by build environment.
 
-启动项是可选平台能力，失败不能阻止 runtime、overlay 或设置窗口启动。UI 需要区分未启用、
-已启用、路径过期、等待系统批准和当前环境不支持，而不能把所有情况压缩成一个布尔值。
+Startup is an optional platform capability; failure must not prevent the runtime, overlay or settings window from starting. The UI must distinguish disabled, enabled, stale path, awaiting system approval and unsupported in the current environment, instead of collapsing every case into one boolean.
 
 ## Decision
 
-- 共享平台 API 使用稳定的 `StartupItemEnvironment`、`StartupItemState` 和
-  `StartupItemError`，不暴露 registry handle、Objective-C object 或第三方错误类型。
-- Windows 使用当前用户 `HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run`，
-  Development 与 Production 使用不同 value name。启用时写入当前 executable 的带引号绝对
-  路径和 `--run-seconds 0`；状态检测必须区分完全匹配与 stale value；禁用只删除当前环境的
-  value，不读取或修改另一环境。
-- macOS 13+ Production `.app` 使用 `SMAppService.mainAppService`。状态映射保留
-  not-registered、enabled、requires-approval 和 not-found；`not-found` 是可显式尝试注册的
-  预注册状态，不在 adapter 或 UI 提前判为无效。注册/取消注册错误只向上返回稳定匿名 code。
-- macOS 12 返回明确的 unsupported capability，应用其余功能继续运行。不得回退到已废弃的
-  `SMLoginItemSetEnabled`、自行写 LaunchAgent 或修改用户登录项数据库。
-- macOS Development 构建只报告 unsupported build environment，不注册或取消注册
-  `mainAppService`，从而不改变 Production 的系统登录项状态。真实变更 smoke 使用临时签名的
-  Production `.app` 和隔离测试用户/CI runner，并从 `/Applications` 下的临时唯一安装目录
-  启动，使 LaunchServices 与 `SMAppService` 验证的是安装态 main application。
-- 启用、禁用只能由显式用户 command 触发；正常启动只读取状态。平台失败不改变配置，也不
-  阻塞 input/runtime/renderer。
+- The shared platform API uses the stable `StartupItemEnvironment`, `StartupItemState` and `StartupItemError`, and does not expose registry handles, Objective-C objects or third-party error types.
+- Windows uses the current user's `HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run`, with different value names for Development and Production. Enabling writes the quoted absolute path of the current executable and `--run-seconds 0`; status detection must distinguish an exact match from a stale value; disabling deletes only the current environment's value and does not read or modify the other environment.
+- macOS 13+ Production `.app` uses `SMAppService.mainAppService`. The status mapping keeps not-registered, enabled, requires-approval and not-found; `not-found` is a pre-registration state that may explicitly try to register, and is not judged invalid early in the adapter or UI. Register/unregister errors return only stable anonymous codes upward.
+- macOS 12 returns an explicit unsupported capability, and the rest of the app continues to run. It must not fall back to the deprecated `SMLoginItemSetEnabled`, write a LaunchAgent by hand, or modify the user login item database.
+- macOS Development builds only report unsupported build environment and do not register or unregister `mainAppService`, so the Production system login item state is not changed. Real change smoke tests use a temporarily signed Production `.app` and an isolated test user/CI runner, and launch from a temporary unique install directory under `/Applications`, so LaunchServices and `SMAppService` validate the installed main application.
+- Enabling and disabling can only be triggered by an explicit user command; normal startup only reads the status. Platform failure does not change configuration and does not block input/runtime/renderer.
 
 ## Consequences
 
-- macOS 12 用户可使用产品核心功能，但设置页会明确显示登录启动不可用。
-- 开发构建不能直接演练 macOS 注册变更；平台 contract test 与 Production bundle smoke 负责
-  覆盖，公开发布前仍需签名构建和 System Settings 批准路径实测。
-- Windows 安装位置变化会显示 stale，而不是误报 enabled；用户再次启用可原子覆盖当前环境
-  value。
-- 启动项状态属于平台 snapshot，不进入配置 schema，也不由 runtime 动画状态持有。
+- macOS 12 users can use the product's core features, but the settings page clearly shows that launch at login is unavailable.
+- Development builds cannot directly exercise macOS registration changes; platform contract tests and Production bundle smoke tests cover it, and signed builds plus the real System Settings approval path still need testing before public release.
+- A change in Windows installation location shows stale instead of falsely reporting enabled; enabling again atomically overwrites the current environment's value.
+- Startup item state belongs to the platform snapshot, does not enter the configuration schema, and is not held by runtime animation state.
 
 ## Verification
 
-- 纯 contract test 覆盖所有 state/error code、环境命名和 Windows command 编码。
-- Windows 临时当前用户 value smoke 覆盖 disabled -> enabled -> stale -> disabled，并保证只
-  触及当前环境 value。
-- macOS 12 availability probe 不引用缺失 class；macOS 13+ Production bundle smoke 从
-  `/Applications` 的临时安装目录覆盖 status、register/unregister 和 requires-approval 映射，
-  结束时恢复原状态并注销/删除临时 bundle。首次 `not-found` 注册后取消注册允许规范化为
-  `not-registered`，因为两者都不留下启用的登录项。
-- 双平台 smoke 后运行完整 format、Clippy、workspace test 和 release check。
+- Pure contract tests cover every state/error code, environment naming and Windows command encoding.
+- A Windows temporary current-user value smoke test covers disabled -> enabled -> stale -> disabled and ensures only the current environment's value is touched.
+- The macOS 12 availability probe does not reference the missing class; macOS 13+ Production bundle smoke from a temporary install directory under `/Applications` covers status, register/unregister and requires-approval mapping, restores the original state at the end and unregisters/deletes the temporary bundle. Unregistering after a first `not-found` registration may normalize to `not-registered`, because neither leaves an enabled login item.
+- After smoke on both platforms, run the full format, Clippy, workspace test and release check.

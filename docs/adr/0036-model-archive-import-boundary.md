@@ -1,288 +1,178 @@
-# ADR-0036: 模型导入的压缩包来源与解压边界
+# ADR-0036: Archive sources and extraction boundaries for model import
 
-状态：已接受（2026-09-16）→ **已撤回（2026-09-22）**
-依赖：ADR-0030（先复用既有方案）、ADR-0027（诊断包已使用 `zip` 写入器）、ADR-0011（渐进实现与发布门禁）
+Status: Accepted (2026-09-16) → **Withdrawn (2026-09-22)**
+Depends on: ADR-0030 (reuse existing solutions first), ADR-0027 (the diagnostics bundle already uses the `zip` writer), ADR-0011 (progressive implementation and release gates)
 
-> 本文是已撤回的历史设计记录；当前 `ModelStore`、Mver 转换和用户侧封面 writer 位于
-> `bongocat-model-store`，只读包解析与 `PreparedModel` 仍位于 `bongocat-model`。
+> This document is a withdrawn historical design record; the current `ModelStore`, Mver conversion and user-facing cover writer live in `bongocat-model-store`, while read-only package parsing and `PreparedModel` still live in `bongocat-model`.
 
-## 撤回（2026-09-22）
+## Withdrawal (2026-09-22)
 
-维护者决定**先删掉压缩包来源的实现**，恢复时另行确认。以下内容随之移除：
+The maintainer decided to **delete the archive-source implementation first** and confirm separately before restoring it. The following were removed with it:
 
-- `crates/bongocat-model/src/archive.rs` 整个模块（来源识别、`plan_archive`、`extract_archive`、
-  条目名规范化、包装目录剥离、文件管理器元数据过滤）；
-- `ModelStore` 的归档分支（`import_with_observer`、`inspect_source`、`import_mver_with_observer`）、
-  `MverSource::Archive` 变体；
-- `ModelStoreDiagnostic::SourceArchiveUnsupported`（`ALL` 由 13 项回到 12 项），以及它在
-  `bongocat-app` 两个映射函数与两处穷尽性测试里的分支；
-- `ModelPackageLimits::maximum_archive_bytes`；
-- `bongocat-model` 对 `zip`（`deflate-flate2`）与 `flate2` 的依赖；`Cargo.lock` 里 `zip 8.6.0`
-  因此也不再携带 `flate2`；
-- 相关测试：`bongocat-model` 的 11 个归档用例与 `ArchiveBuilder`/`write_archive_tree`/
-  `write_package_archive` 测试辅助、`mver.rs` 的归档转换用例、`bongocat-app` 的
-  `application_imports_folder_and_archive_sources_of_the_same_model` 与 `archive_fixture` 辅助；
-- `examples/model_conversion_smoke.rs` 的 `--source <folder|archive>` 收窄为 `<folder>`。
+- the entire `crates/bongocat-model/src/archive.rs` module (source detection, `plan_archive`, `extract_archive`, entry-name normalization, wrapper-directory stripping, file-manager metadata filtering);
+- the archive branches of `ModelStore` (`import_with_observer`, `inspect_source`, `import_mver_with_observer`), and the `MverSource::Archive` variant;
+- `ModelStoreDiagnostic::SourceArchiveUnsupported` (`ALL` returns from 13 items to 12), and its branches in the two mapping functions and two exhaustiveness tests in `bongocat-app`;
+- `ModelPackageLimits::maximum_archive_bytes`;
+- `bongocat-model`'s dependencies on `zip` (`deflate-flate2`) and `flate2`; `zip 8.6.0` in `Cargo.lock` therefore no longer carries `flate2` either;
+- related tests: the 11 archive cases and the `ArchiveBuilder`/`write_archive_tree`/`write_package_archive` test helpers in `bongocat-model`, the archive conversion cases in `mver.rs`, and `application_imports_folder_and_archive_sources_of_the_same_model` plus the `archive_fixture` helper in `bongocat-app`;
+- `examples/model_conversion_smoke.rs` narrowed `--source <folder|archive>` to `<folder>`.
 
-**本文的全部决策保留**，作为恢复该功能时的设计输入——尤其是决策 1（按内容而非扩展名识别）、
-决策 2（压缩包不是第二个解析器，共用 `PreparedModel` 校验）、以及解压前按中央目录校验的安全边界。
-**恢复前先与维护者确认**：压缩包上传需要一组本次未做的新功能，不是把代码加回来那么简单。
+**All decisions in this document remain**, as design input for restoring the feature — especially decision 1 (detect by content, not extension), decision 2 (an archive is not a second parser; it shares `PreparedModel` validation), and the safety boundary that validates the central directory before extraction. **Confirm with the maintainer before restoring**: archive upload needs a set of new features not done at the time, so it is not as simple as adding the code back.
 
-`bongocat-ui-protocol::model_source_display_name` 的「去掉归档扩展名」规则**保留**：settings service 的
-兜底标题仍与它共用，且删掉它会让恢复时的那条契约失去单一实现；调用方负责提供来源是否为目录。
+`bongocat-ui-protocol::model_source_display_name`'s "strip the archive extension" rule **stays**: the settings service fallback title still shares it, and removing it would leave that contract without a single implementation when restoration happens; the caller is responsible for saying whether the source is a directory.
 
-同日更早的两次 UI 修订也一并成为历史记录，保留如下：决策 10 的「一个来源一个按钮」先被单一上传卡片
-取代（依据是 `rfd 0.17.2` 新增的 `pick_file_or_folder`——`NSOpenPanel` 可以在同一次调用里既接受
-文件又接受目录，决策 10 当时「原生面板没有统一形态」的前提在 macOS 上不再成立；
-`pick_model_directory`/`pick_model_archive` 收敛为 `pick_model_source`，
-`validate_selected_directory`/`validate_selected_archive` 收敛为 `validate_selected_source`），
-随后入口再收窄为只接受文件夹的 `pick_model_folder` + `validate_selected_folder`。这两步的产物
-（`pick_model_source`、`validate_selected_source`）现已随本次撤回一并移除，只留下
-`pick_model_folder`。
+Two earlier UI revisions on the same day also became historical records and are kept below: decision 10's "one button per source" was first replaced by a single upload card (based on `rfd 0.17.2`'s new `pick_file_or_folder` — `NSOpenPanel` can accept both files and directories in one call, so decision 10's premise that "native panels have no unified shape" no longer held on macOS; `pick_model_directory`/`pick_model_archive` were merged into `pick_model_source`, and `validate_selected_directory`/`validate_selected_archive` into `validate_selected_source`), and then the entry point was narrowed further to a folder-only `pick_model_folder` + `validate_selected_folder`. The outputs of those two steps (`pick_model_source`, `validate_selected_source`) are now removed together with this withdrawal, leaving only `pick_model_folder`.
 
-## 原始决策（已撤回，保留作设计输入）
+## Original decisions (withdrawn, kept as design input)
 
-## 背景
+## Background
 
-到本次改动为止，用户只能通过「选择文件夹」导入模型：`ModelStore::import_with_observer` 接收一个
-目录，`PreparedModel::prepare` 就地校验它，`copy_package` 复制进 store 自己的 staging 目录，最后
-`rename` 原子提交。
+Until this change, users could import models only through "Choose folder": `ModelStore::import_with_observer` takes a directory, `PreparedModel::prepare` validates it in place, `copy_package` copies it into the store's own staging directory, and finally `rename` commits it atomically.
 
-但模型站与社区导出普遍给的是 `.zip`。两个真实样本已经暴露了这件事：
+But model sites and community exports overwhelmingly distribute `.zip` files. Two real samples already exposed this:
 
-| 归档文件 | 内部根目录 | 入口 |
+| Archive file | Inner root directory | Entry |
 | --- | --- | --- |
-| `经典小键盘 · 标准模式.zip` | `经典小键盘 · 标准模式/` | `cat.model3.json` |
-| `送葬人 · 标准模式.zip` | `图弟 · 标准模式/` | `demomodel.model3.json` |
+| `Classic Numpad · Standard Mode.zip` | `Classic Numpad · Standard Mode/` | `cat.model3.json` |
+| `Undertaker · Standard Mode.zip` | `Tudi · Standard Mode/` | `demomodel.model3.json` |
 
-两点值得注意：两个归档都把包放在**一层包装目录**下面，而第二个的包装目录名与归档文件名
-**并不一致**。用户要在导入前手动解压，且解压后仍然要自己去猜该选哪一层目录。
+Two things are worth noting: both archives put the package under **one wrapper directory**, and the second archive's wrapper directory name **does not match** its archive filename. Users had to unzip manually before importing, and after unzipping they still had to guess which directory level to choose.
 
-同时，Technical Design 早已写明「模型导入防止路径穿越、符号链接逃逸、压缩炸弹和覆盖现有用户
-数据」，但在此之前没有任何实现对应「压缩炸弹」——因为不存在解压路径。本 ADR 记录把压缩包接成
-一等来源所采用的决策，以及解压这一步的安全边界。
+At the same time, Technical Design had long stated that "model import prevents path traversal, symlink escape, zip bombs and overwriting existing user data", but before this there was no implementation corresponding to "zip bombs" — because no extraction path existed. This ADR records the decisions used to make archives a first-class source, and the safety boundary of the extraction step.
 
-## 决策
+## Decisions
 
-### 1. 来源类型由内容识别，不由扩展名或调用方标志决定
+### 1. The source type is detected from content, not from the extension or a caller flag
 
-`detect_source_kind` 只看文件系统类型与文件头：目录 → 目录来源；常规文件且以 `PK\x03\x04` /
-`PK\x05\x06` / `PK\x07\x08` 开头 → 压缩包来源；其余 → `model_store_source_archive_unsupported`。
+`detect_source_kind` looks only at the filesystem type and the file header: directory → directory source; regular file starting with `PK\x03\x04` / `PK\x05\x06` / `PK\x07\x08` → archive source; anything else → `model_store_source_archive_unsupported`.
 
-因此：归档被改名（`model.package`）仍能导入；叫 `looks-like.zip` 的**目录**仍按目录处理；`.rar`
-或损坏下载得到的是一个稳定诊断，而不是"先解压失败、再报包无效"。用户不需要告诉产品他选的是
-什么，产品也不需要靠字符串猜。
+Therefore: an archive that was renamed (`model.package`) still imports; a **directory** named `looks-like.zip` is still treated as a directory; `.rar` or a broken download produces one stable diagnostic instead of "extraction fails first, then the package is invalid". Users do not have to tell the product what they chose, and the product does not guess from strings.
 
-### 2. 压缩包不是第二个解析器
+### 2. An archive is not a second parser
 
-压缩包来源与目录来源**共用同一套校验**：解压写满 staging 之后，仍然调用同一个
-`PreparedModel::prepare`。压缩包只是"把同样的字节放进 staging 的另一种方式"，因此不可能绕过
-路径规范化、符号链接拒绝、JSON/PNG/FLAC 侧车校验、纹理尺寸上限或包级上限。
+Archive sources and directory sources **share the same validation**: after extraction fills staging, the same `PreparedModel::prepare` is still called. An archive is only "another way to put the same bytes into staging", so it cannot bypass path normalization, symlink rejection, JSON/PNG/FLAC sidecar validation, texture dimension limits or package-level limits.
 
-这是本 ADR 最重要的一条：任何"为压缩包单独写一遍检查"的做法都会在两侧漂移。
+This is the most important decision in this ADR: any "write the checks once separately for archives" approach would drift on the two sides.
 
-### 3. 解压写进 store 自己的 staging 目录
+### 3. Extraction writes into the store's own staging directory
 
-解压目标就是 `create_staging_directory` 建好的 `.importing-<id>-<pid>-<seq>`，不引入第二个临时
-目录、不复用系统 temp。由此得到的性质都是既有的，不需要新机制：
+The extraction target is the `.importing-<id>-<pid>-<seq>` directory created by `create_staging_directory`; no second temporary directory is introduced, and the system temp directory is not reused. The properties this gives are all existing ones and need no new mechanism:
 
-- 提交仍是**一次 `rename`**；失败时 `StagingCleanup` 删掉整个 staging，store 根目录不留痕迹。
-- 权限仍是 store 的 owner-only（目录 0700、文件 0600），解压出来的字节不会经过一个"更宽松的
-  中间位置"。
-- 配置里没有指向临时路径的引用，取消与崩溃恢复沿用既有 `recover_abandoned_operations`。
+- committing is still **one `rename`**; on failure `StagingCleanup` deletes the whole staging directory, leaving no trace in the store root.
+- permissions are still the store's owner-only (directory 0700, files 0600), so extracted bytes never pass through a "looser intermediate location".
+- no configuration references a temporary path, and cancellation and crash recovery reuse the existing `recover_abandoned_operations`.
 
-### 4. 先校验、后解压：plan → extract 两遍
+### 4. Validate first, extract second: two passes, plan → extract
 
-`plan_archive` 只读中央目录（`by_index_raw`，不解压、不解密），在这一遍里完成：条目名规范化、
-条目类型、压缩方法、加密标志、条目数、深度、单文件与整包声明字节。`extract_archive` 才真正
-解压。
+`plan_archive` reads only the central directory (`by_index_raw`, without extracting or decrypting). In this pass it normalizes entry names and checks entry type, compression method, encryption flag, entry count, depth, per-file and whole-archive declared bytes. `extract_archive` does the actual extraction.
 
-这样做的直接收益是**压缩炸弹在还只是一个头部数字的时候就被拒绝**：恶意归档不需要被解压一个
-字节就会失败，store 也不会先建好 staging 再报错。
+The direct benefit is that **a zip bomb is rejected while it is still only a header number**: a malicious archive fails without extracting a single byte, and the store does not create staging first and then fail.
 
-代价是文件被读两遍，以及两遍之间归档可能被替换。后者由第二遍的**逐条目复核**处理：索引位置的
-条目名、声明大小、`is_file` 必须与 plan 一致，实际写出的字节数必须等于声明值，否则
-`model_store_source_changed`。`zip` 默认校验 CRC32，损坏的载荷因此也不会被当作成功。
+The cost is that files are read twice, and the archive may be replaced between the two passes. The latter is handled by **per-entry re-verification** in the second pass: the entry name at the index position, the declared size and `is_file` must match the plan, and the actual bytes written must equal the declared value, otherwise `model_store_source_changed`. `zip` verifies CRC32 by default, so corrupted payloads are not treated as success either.
 
-### 5. 包装目录剥离
+### 5. Wrapper directory stripping
 
-归档一个文件夹必然给每个条目加一层前缀，所以"压缩这个目录"永远是 `X/...`。保留这一层会让入口
-发现失败（`model_entry_missing`），因此 `strip_wrapper_directories` 把它去掉，并且**反复**去掉
-（`a/b/...` 这种嵌套压缩同样常见），直到剩下的条目不再共享同一个首段。
+Archiving a folder necessarily adds one prefix level to every entry, so "zip this directory" is always `X/...`. Keeping that level would make entry discovery fail (`model_entry_missing`), so `strip_wrapper_directories` removes it, and removes it **repeatedly** (`a/b/...` nested zips are just as common), until the remaining entries no longer share the same first segment.
 
-判定规则是被刻意收窄的：
+The rule is deliberately narrow:
 
-- 只有当**所有**条目都以同一个首段开头时才剥离；
-- 任何一个**文件**直接位于归档根就取消剥离（根目录本身就是包）；
-- 一个**目录**条目位于根且等于该首段时不取消剥离——那正是包装目录在声明自己。
+- strip only when **all** entries start with the same first segment;
+- cancel stripping if any **file** sits directly at the archive root (the root itself is the package);
+- do not cancel stripping when a **directory** entry at the root equals that first segment — that is the wrapper directory declaring itself.
 
-最后一条是必要的：`X/` 这个目录条目在每个"压缩文件夹"产物里都存在，如果它取消了剥离，功能
-在真实归档上完全不工作。这个缺陷在开发中真实出现过，由
-`wrapper_prefix_requires_one_directory_shared_by_every_entry` 固定。
+The last point is necessary: the `X/` directory entry exists in every "zip a folder" output; if it cancelled stripping, the feature would not work at all on real archives. This defect actually occurred during development and is pinned by `wrapper_prefix_requires_one_directory_shared_by_every_entry`.
 
-### 6. 归档工具元数据被丢弃
+### 6. Archive tool metadata is discarded
 
-`__MACOSX/**` 与 `._*` / `.DS_Store` / `.localized` / `Thumbs.db` / `desktop.ini` 不参与包：
-它们既不参与包装目录判定，也不被解压。理由与 `ModelStore::list` 忽略同样文件的理由一致——它们
-属于文件管理器，不属于模型。副作用是 `__MACOSX/` 与真正的包目录并列时，包装目录仍能被正确
-识别（否则这一常见形态会直接导入失败）。
+`__MACOSX/**` and `._*` / `.DS_Store` / `.localized` / `Thumbs.db` / `desktop.ini` are not part of the package: they neither participate in wrapper detection nor get extracted. The reason matches why `ModelStore::list` ignores the same files — they belong to the file manager, not the model. A side effect is that when `__MACOSX/` sits next to the real package directory, the wrapper directory is still detected correctly (otherwise this common shape would fail to import outright).
 
-如果一个模型真的引用了被丢弃的 `._*` 文件，它会得到"资源缺失"，这是诚实的结果：包确实不完整。
+If a model really references a discarded `._*` file, it gets "missing resource", which is the honest result: the package really is incomplete.
 
-### 7. 上限：给"容器"一个自己的界
+### 7. Limits: give the "container" its own bound
 
-`ModelPackageLimits` 新增 `maximum_archive_bytes`（默认 1 GiB，与 `maximum_package_bytes` 同值）。
+`ModelPackageLimits` adds `maximum_archive_bytes` (default 1 GiB, same value as `maximum_package_bytes`).
 
-不能复用 `maximum_package_bytes`：那条上限约束的是归档**产出**的包，在归档读取器解析中央目录
-**之前**就要用它挡住输入；而"用 `Stored` 存一个 8 字节包上限的归档"本身可能远大于 8 字节。
-把两者合并会让包字节上限对归档来源永不可达。也不能复用 `maximum_file_bytes`，否则单文件上限
-同样变得不可达。
+It cannot reuse `maximum_package_bytes`: that limit bounds the package an archive **produces**, and must stop the input **before** the archive reader parses the central directory; while "a `Stored` archive holding an 8-byte package limit" can itself be far larger than 8 bytes. Merging the two would make the package byte limit unreachable for archive sources. It also cannot reuse `maximum_file_bytes`, for the same reason: the per-file limit would become unreachable too.
 
-此外有一个独立的**结构上限**：条目数超过 `maximum_file_count × 4` 直接拒绝。乘数给目录条目与
-被丢弃的元数据条目留出余量，同时保证"声明海量条目"的输入不会进入逐条目循环。
+There is also a separate **structural limit**: more than `maximum_file_count × 4` entries is rejected immediately. The multiplier leaves room for directory entries and discarded metadata entries, while ensuring an input declaring a huge number of entries never enters the per-entry loop.
 
-### 8. 诊断码：新增一个，复用其余
+### 8. Diagnostic codes: add one, reuse the rest
 
-新增 `ModelStoreDiagnostic::SourceArchiveUnsupported`（`model_store_source_archive_unsupported`），
-只在"这个文件根本不是可用归档"时使用：无法作为 zip 打开、加密、不支持的压缩方法、条目类型
-既非文件也非目录、容器超出 `maximum_archive_bytes`、无条目、只有目录没有文件。
+A new `ModelStoreDiagnostic::SourceArchiveUnsupported` (`model_store_source_archive_unsupported`) is used only when "this file is not a usable archive at all": cannot open as zip, encrypted, unsupported compression method, entry type neither file nor directory, container exceeds `maximum_archive_bytes`, no entries, or directories only with no files.
 
-其余情形刻意复用既有码，因为它们描述的是同一件事：
+Other cases deliberately reuse existing codes, because they describe the same thing:
 
-| 情形 | 码 |
+| Case | Code |
 | --- | --- |
-| 条目路径绝对 / 穿越 / 平台前缀 / 重复 / 文件与目录冲突 | `SourceEntryUnsupported` |
-| 条目是符号链接 | `SourceSymlinkUnsupported` |
-| 条目类型是设备/FIFO 等 | `SourceEntryUnsupported` |
-| 深度、条目数、单文件或整包字节超限 | `SourceChanged` |
-| 实际字节数与声明不符、归档在两次读取之间变化 | `SourceChanged` |
+| Entry path absolute / traversal / platform prefix / duplicate / file-directory conflict | `SourceEntryUnsupported` |
+| Entry is a symlink | `SourceSymlinkUnsupported` |
+| Entry type is device/FIFO/etc. | `SourceEntryUnsupported` |
+| Depth, entry count, per-file or whole-archive bytes exceed limit | `SourceChanged` |
+| Actual bytes differ from declared, or archive changed between the two reads | `SourceChanged` |
 
-`SourceChanged` 用于上限与声明不符，是因为目录来源在同一处也用它（"源不再匹配已校验的形态"），
-并且对归档而言，声明值就是归档自己的元数据，不一致就是源自相矛盾。这保持了"用户可见结果是
-一组稳定码"的收敛性，而不是为同一结果造第二套词汇。
+`SourceChanged` is used for limits and declared-size mismatches because the directory source also uses it for the same thing ("the source no longer matches the validated shape"), and for an archive the declared value is the archive's own metadata, so an inconsistency means the source contradicts itself. This keeps the convergence to "one set of stable codes as the user-visible result" rather than inventing a second vocabulary for the same outcome.
 
-settings 层把新码映射到既有 `SettingsErrorCode::ModelImportSourceUnsupported`
-（"模型来源中包含不支持的文件"），因此没有新增用户可见错误码。
+The settings layer maps the new code to the existing `SettingsErrorCode::ModelImportSourceUnsupported` ("the model source contains an unsupported file"), so no new user-visible error code is added.
 
-### 9. 依赖：`zip` 的 `deflate-flate2`，并显式依赖 `flate2`
+### 9. Dependencies: `zip`'s `deflate-flate2`, and an explicit `flate2` dependency
 
-`zip =8.6.0` 已在 workspace 依赖里（诊断包用它写 `.zip`），但当时是 `default-features = false`
-且只走 `Stored`，没有解压能力。真实模型归档用 deflate（两个样本的压缩方法都是 8），因此打开
-`features = ["deflate-flate2"]`。
+`zip =8.6.0` was already among the workspace dependencies (the diagnostics bundle uses it to write `.zip`), but at the time it was `default-features = false` and only used `Stored`, with no extraction capability. Real model archives use deflate (both samples use compression method 8), so enable `features = ["deflate-flate2"]`.
 
-`zip` 对 `flate2` 声明的是 `default-features = false`，自己不选后端；而 `flate2` 一个后端都没
-选中时以 `compile_error!` 编译失败。因此 `bongocat-model` **直接**依赖 workspace 的
-`flate2 =1.1.10`，让 `rust_backend`（miniz_oxide，纯 Rust）成为本 crate 在任何构建图里的确定
-事实，而不是依赖"某个兄弟 crate 恰好打开了默认 feature"——那只在测试构建里成立。
+`zip` declares `default-features = false` for `flate2` and does not pick a backend itself; and `flate2` fails to compile with `compile_error!` when no backend is selected. So `bongocat-model` depends **directly** on the workspace's `flate2 =1.1.10`, making `rust_backend` (miniz_oxide, pure Rust) a definite fact for this crate in any build graph, instead of relying on "some sibling crate happens to enable the default feature" — which only held in test builds.
 
-其余 feature 一律不开（无 AES、无 bzip2/zstd/lzma/ppmd/deflate64）：模型归档不需要它们，而未
-开启的压缩方法会以稳定诊断被拒绝（这也是"加密归档"的拒绝路径）。按 ADR-0030 与 `AGENTS.md` §9，
-两个 crate 的版本都在当次用 `cargo info` 核对了 crates.io 最新非 yanked 稳定版：`zip` 8.6.0
-（`9.0.0-pre3` 是预发布，不采用）、`flate2` 1.1.10。
+All other features stay off (no AES, no bzip2/zstd/lzma/ppmd/deflate64): model archives do not need them, and unenabled compression methods are rejected with a stable diagnostic (which is also the rejection path for "encrypted archives"). Per ADR-0030 and `AGENTS.md` §9, both crates' versions were checked against the latest non-yanked stable release on crates.io with `cargo info` at the time: `zip` 8.6.0 (`9.0.0-pre3` is a pre-release and not used), `flate2` 1.1.10.
 
-### 10. UI：一个来源一个按钮（已撤回，见文首）
+### 10. UI: one button per source (withdrawn, see top)
 
-原生面板没有"选文件夹或文件"的统一形态（macOS 是 `pick_folder` 与 `pick_file` 两个不同面板，
-Windows 的 common item dialog 同样区分），所以 Models 页面提供两个按钮：**选择文件夹**与
-**选择压缩包**，各自的 tab index、焦点句柄与 AccessKit 节点齐备。
+Native panels have no unified "choose folder or file" shape (macOS has two different panels, `pick_folder` and `pick_file`, and Windows's common item dialog makes the same distinction), so the Models page provides two buttons: **Choose folder** and **Choose archive**, each with its own tab index, focus handle and AccessKit node.
 
-不做的替代方案：一个按钮加一个模式开关（用户要猜当前是什么模式）、或一个按钮先弹选择再弹面板
-（多一步且同样要说明）。**由按钮决定来源种类，由字节决定它究竟是什么**。
+Alternatives not taken: one button plus a mode switch (users have to guess the current mode), or one button that shows a chooser and then a panel (one extra step, and still needs explanation). **The button decides the source kind; the bytes decide what it actually is.**
 
-压缩包按钮的对话框只过滤 `.zip` 作为便利，**不作为判据**：`validate_selected_archive` 只要求
-"绝对路径 + 真实常规文件"，因此被改名的归档仍可通过，而"不是归档"由 store 报稳定码——对话框
-层拒绝一个能用的归档，会把可导入的文件变成对话框级失败。
+The archive button's dialog filters `.zip` only as a convenience, **not as a criterion**: `validate_selected_archive` requires only "absolute path + real regular file", so a renamed archive still passes, while "not an archive" is reported by the store with a stable code — having the dialog layer reject a usable archive would turn an importable file into a dialog-level failure.
 
-状态文案按所选来源区分（`models.import.archive.*`），不再把"压缩包"说成"文件夹"。挑选过程本身
-与来源无关的三条文案（取消、取消后保留上次选择、选择器必须在 UI 线程）上移到
-`models.import.picker.*`，因为它们描述的是选择器而不是文件夹。
+Status copy distinguishes the selected source (`models.import.archive.*`) and no longer calls an archive a "folder". The three copy strings that are source-independent during picking (cancel, keep the last selection after cancel, selector must be on the UI thread) moved up to `models.import.picker.*`, because they describe the picker, not the folder.
 
-### 11. picker 模块与稳定码改名
+### 11. Picker module and stable-code renaming
 
-`bongocat-platform` 的 `directory_picker` 模块改名为 `model_source_picker`，
-`DirectoryPickerOutcome` / `DirectoryPickerError` 改为 `ModelSourcePickerOutcome` /
-`ModelSourcePickerError`，稳定码前缀由 `directory_picker_*` 改为 `model_source_picker_*`，
-示例改名为 `examples/model_source_picker_smoke.rs` 并新增 `--kind directory|archive`。
+The `directory_picker` module in `bongocat-platform` is renamed to `model_source_picker`, `DirectoryPickerOutcome` / `DirectoryPickerError` become `ModelSourcePickerOutcome` / `ModelSourcePickerError`, the stable-code prefix changes from `directory_picker_*` to `model_source_picker_*`, and the example is renamed to `examples/model_source_picker_smoke.rs` with a new `--kind directory|archive`.
 
-理由是这次改动**引入**了一处不准确：让"压缩包选择器"返回 `DirectoryPickerError` 是错的。与之
-相邻的既有模块名一并修正，代价是 4 个文件里的机械替换与一次示例改名。
+The reason is that this change **introduced** an inaccuracy: having the "archive picker" return `DirectoryPickerError` is wrong. Adjacent existing module names were corrected together; the cost was mechanical replacement in 4 files and one example rename.
 
-### 12. `zip` 归档内容与第三方模型不进入仓库
+### 12. `zip` archive contents and third-party models do not enter the repository
 
-两个真实样本是第三方模型（含 Live2D 模型数据），不提交到仓库。真实归档的验证改为一个由环境
-变量驱动、未设置即跳过的测试：
-`imports_the_archive_samples_named_by_the_environment`（`BONGOCAT_MODEL_ARCHIVE_SAMPLES` 指向一个
-放 `.zip` 的目录）。仓库内的永久测试用测试期生成的归档（真 deflate 流）覆盖结构与拒绝面。
+The two real samples are third-party models (containing Live2D model data) and are not committed to the repository. Verification against real archives became a test driven by an environment variable and skipped when it is unset: `imports_the_archive_samples_named_by_the_environment` (`BONGOCAT_MODEL_ARCHIVE_SAMPLES` points at a directory containing `.zip` files). Permanent repository tests use archives generated at test time (real deflate streams) to cover structure and rejection surfaces.
 
-## 明确不做
+## Explicitly not done
 
-- **`.rar` / `.7z` / `.tar.gz`**：只有 zip 被真实需求驱动。新增格式需要各自的边界分析（tar 的
-  符号链接与硬链接、gzip 的单流特性、7z/rar 的许可证），不在本 ADR 范围。
-- **加密归档**：没有密码输入面，也没有需求。加密条目被拒绝。
-- **新增"解压中"进度阶段**：typed 操作契约的 stage 集合（prepare/copy/validate/commit）不变，
-  解压计入 `Copying` ——它描述的是"把来源字节物化进 staging"，对归档而言就是解压。新增阶段会
-  让 model/ui/app 三处的单调性契约与测试同时改，收益只是一个更细的动词，不值得。
-- **把归档解压到已安装目录**：本产品不允许任何就地更新语义；导入永远是"新 id + 新目录"。
-- **压缩包内的多模型选择**：一个归档 = 一个模型，仍是入口发现规则（0 个 → 缺失，≥2 个 → 歧义）。
+- **`.rar` / `.7z` / `.tar.gz`**: only zip is driven by real need. New formats would each need their own boundary analysis (tar symlinks and hard links, gzip's single-stream nature, 7z/rar licenses) and are out of scope for this ADR.
+- **Encrypted archives**: there is no password input surface and no need. Encrypted entries are rejected.
+- **A new "extracting" progress stage**: the typed operation contract's stage set (prepare/copy/validate/commit) is unchanged; extraction counts as `Copying` — it describes "materializing source bytes into staging", which for archives means extracting. Adding a stage would change the monotonicity contract and tests in model/ui/app together for only a finer verb, which is not worth it.
+- **Extracting an archive into an installed directory**: the product allows no in-place update semantics; import is always "new id + new directory".
+- **Selecting multiple models inside an archive**: one archive = one model, still the entry discovery rule (0 → missing, ≥2 → ambiguous).
 
-## 残余风险与待验证项（不得当作已确认）
+## Residual risks and items to verify (must not be treated as confirmed)
 
-1. **中央目录的分配没有在解析前被界住**。`maximum_archive_bytes` 限制输入文件大小，但
-   `ZipArchive::new` 会在返回**之后**我们才拿到 `len()`；在此期间它已按中央目录声明分配。条目数
-   上限（`× 4`）是在那之后生效的。最坏内存未测量，也没有针对"1 GiB 输入 + 海量声明条目"的测试。
-2. **真实样本只有两个**，且都是单层包装、deflate、无加密、条目数 < 70。zip64、data descriptor、
-   非 UTF-8 条目名、大小写混合扩展名只有合成测试覆盖。
-3. **Windows 未实机验证**：本机是 macOS。归档解压路径本身是平台无关的（`std::fs` + `zip`），
-   但 `SourceArchiveUnsupported` 在 Windows 上的真实触发路径（例如从资源管理器拖出的 zip）没有
-   实测；`just check` 的 Windows 部分按仓库约定在 Windows 实机/CI 上运行。
-4. **UI 实机交互未执行**：两个按钮、压缩包面板、`SelectionInvalid` 文案都只有无头测试覆盖。真实
-   `NSOpenPanel` 选 zip 的路径需要在 macOS 上运行
-   `cargo run -p bongocat-platform --example model_source_picker_smoke -- --expect-selected-any --kind archive`
-   才算验证过。
-5. **`maximum_archive_bytes` 的取值（1 GiB）没有基于实测压力测试**，它与包字节上限同值只是出于
-   "容器通常不大于内容"的判断。
-6. **本次 `cargo update` 顺带了 4 个无关传递依赖的补丁升级**（`synstructure` 0.13.2 → 0.14.0，
-   连带切到 `syn 3`；`yoke-derive`、`zerofrom-derive`、`zlib-rs`）。这是 `AGENTS.md` §9 要求的
-   完整 `cargo update` 的结果，不是本功能需要，但会让 diff 变大。
+1. **Central-directory allocation is not bounded before parsing**. `maximum_archive_bytes` limits the input file size, but `ZipArchive::new` allocates from the central directory's declarations before we get `len()` **after** it returns. The entry-count limit (`× 4`) takes effect only after that. Worst-case memory has not been measured, and there is no test for "1 GiB input + a huge number of declared entries".
+2. **Only two real samples exist**, and both are single-layer wrappers, deflate, unencrypted, with < 70 entries. zip64, data descriptors, non-UTF-8 entry names and mixed-case extensions are covered only by synthetic tests.
+3. **Windows has not been verified on a real machine**: this machine is macOS. The archive extraction path itself is platform-independent (`std::fs` + `zip`), but the real trigger path for `SourceArchiveUnsupported` on Windows (for example a zip dragged out of Explorer) has not been tested; the Windows part of `just check` runs on real Windows/CI per repository convention.
+4. **Real UI interaction has not been exercised**: the two buttons, archive panel and `SelectionInvalid` copy are covered only by headless tests. The real `NSOpenPanel` zip selection path counts as verified only after running `cargo run -p bongocat-platform --example model_source_picker_smoke -- --expect-selected-any --kind archive` on macOS.
+5. **The value of `maximum_archive_bytes` (1 GiB) is not based on measured stress tests**; using the same value as the package byte limit is only a judgement that "a container is usually not larger than its contents".
+6. **This `cargo update` also carried 4 unrelated patch upgrades of transitive dependencies** (`synstructure` 0.13.2 → 0.14.0, which also moved to `syn 3`; `yoke-derive`, `zerofrom-derive`, `zlib-rs`). This is the result of the full `cargo update` required by `AGENTS.md` §9, not needed by this feature, but it makes the diff larger.
 
-## 验证
+## Verification
 
-> 以下证据属于**已撤回**的实现，其中的测试与辅助已随实现删除；保留它只为说明这些决策当年确实被
-> 验证过，恢复时可以直接复用同一批用例。
+> The evidence below belongs to the **withdrawn** implementation; its tests and helpers were deleted with it. It is kept only to show that these decisions really were verified at the time, so the same cases can be reused directly when restoring.
 
-已完成（2026-09-16，本机 macOS 26.5 / aarch64）：
+Completed (2026-09-16, local macOS 26.5 / aarch64):
 
-- `bongocat-model` 60 个测试通过，其中 15 个新增（`store.rs` 10 个 + `archive.rs` 5 个），新增的
-  `store.rs` 用例直接针对压缩包来源：
-  同一包以目录与归档两种来源导入后 `ModelPackageIndex` **逐字段相等**（
-  `zip_and_directory_sources_of_the_same_package_import_identically`，并用"包装目录名与归档名
-  不一致"的形态构造）；按内容而非名字识别（无扩展名、`Stored` 归档、名为 `.zip` 的目录）；
-  嵌套包装剥离与深度上限；`__MACOSX` / `.DS_Store` 被丢弃且不干扰包装识别；非归档 / 截断
-  / 空 / 只有目录的归档；路径穿越（`../`、绝对、平台前缀）与重复条目（`猫//model.moc3` 与
-  `猫/model.moc3` 归一化后相撞）、文件与目录冲突；符号链接条目；四类上限（文件数、整包字节、
-  单文件字节、结构条目数）在解压前拒绝；进度单调 + 取消后无残留 staging 且不影响已装模型。
-  另有 `archive.rs` 内 5 个单元测试覆盖包装判定、剥离、祖先冲突、条目名规范化、元数据识别。
-- **真实归档验证**：`BONGOCAT_MODEL_ARCHIVE_SAMPLES=/tmp/bongocat-samples cargo test -p bongocat-model
-  imports_the_archive_samples` 通过（样本 = 两个真实 zip）。逐字段结果：`经典小键盘 · 标准模式.zip`
-  → 入口 `cat.model3.json`、moc `demomodel.moc3`、3 张 1024x512 纹理、cdi3、3 个表情、
-  2 组动作（各 2 条，1 条带 FLAC 音轨）、31 文件 / 1 218 791 字节；`送葬人 · 标准模式.zip`
-  → 入口 `demomodel.model3.json`、1 张 1024x512 纹理、cdi3、61 文件 / 791 595 字节。两个归档的包装
-  目录都被剥离（安装根目录下直接是 `.model3.json`），源归档未被修改。
-- `bongocat-app` 120（lib）+ 21（bin）个测试通过，新增
-  `application_imports_folder_and_archive_sources_of_the_same_model`：
-  同一模型分别以文件夹与 `.zip` 导入，两个 UUID id 各自独立、索引一致、目录侧标题为 `非 ASCII 模型`、
-  归档侧标题为归档名去掉 `.zip`，两者都出现在 installed 目录里。
-- `bongocat-ui` 115 个测试通过，新增 `model_source_display_name` 的 UTF-8 边界与大小写回归、
-  目录名为 `something.zip` 时保留原名、归档草稿的状态文案为"已选择压缩包/所选压缩包不可用"、
-  两个按钮的 AccessKit 节点与禁用传播。
-- `bongocat-platform` 新增 `pick_model_archive` 的验证测试（归档与"不是归档的文件"都算合法选择，
-  目录/文件互斥拒绝，相对与不存在路径拒绝，稳定码唯一性），示例改为支持 `--kind`。
-- `cargo fmt --all --check`、三组 clippy（workspace `--all-targets --all-features`、
-  `bongocat-app` 的 `storage-test-injection` 与 `production`）、`cargo test --locked --workspace`、
-  `cargo check --locked --workspace --release` 全部通过。
+- `bongocat-model` 60 tests passed, including 15 new ones (10 in `store.rs` + 5 in `archive.rs`); the new `store.rs` cases directly target archive sources:
+  importing the same package from directory and archive sources produces a **field-for-field equal** `ModelPackageIndex` (`zip_and_directory_sources_of_the_same_package_import_identically`, built with the shape where "wrapper directory name differs from archive name"); detection by content rather than name (no extension, `Stored` archive, directory named `.zip`); nested wrapper stripping and depth limit; `__MACOSX` / `.DS_Store` discarded without disturbing wrapper detection; non-archive / truncated / empty / directories-only archives; path traversal (`../`, absolute, platform prefix) and duplicate entries (`cat//model.moc3` and `cat/model.moc3` colliding after normalization), file-directory conflict; symlink entries; all four limit classes (file count, whole-archive bytes, per-file bytes, structural entry count) rejected before extraction; monotonic progress + no leftover staging after cancel, with no effect on installed models.
+  Another 5 unit tests inside `archive.rs` cover wrapper detection, stripping, ancestor conflicts, entry-name normalization and metadata recognition.
+- **Real archive verification**: `BONGOCAT_MODEL_ARCHIVE_SAMPLES=/tmp/bongocat-samples cargo test -p bongocat-model imports_the_archive_samples` passed (samples = two real zips). Field-by-field result: `Classic Numpad · Standard Mode.zip` → entry `cat.model3.json`, moc `demomodel.moc3`, 3 textures of 1024x512, cdi3, 3 expressions, 2 motion groups (2 each, 1 with a FLAC audio track), 31 files / 1 218 791 bytes; `Undertaker · Standard Mode.zip` → entry `demomodel.model3.json`, 1 texture of 1024x512, cdi3, 61 files / 791 595 bytes. Both archives' wrapper directories were stripped (the install root directly contains `.model3.json`), and the source archives were not modified.
+- `bongocat-app` 120 (lib) + 21 (bin) tests passed, with a new `application_imports_folder_and_archive_sources_of_the_same_model`:
+  the same model imported as a folder and as a `.zip` gets two independent UUID ids, identical indexes, folder-side title `Non-ASCII Model` and archive-side title equal to the archive name without `.zip`; both appear in the installed directory.
+- `bongocat-ui` 115 tests passed, including new UTF-8 boundary and case regressions for `model_source_display_name`, keeping the original name when a directory is called `something.zip`, archive-draft status copy "archive selected / selected archive is unavailable", and AccessKit nodes plus disabled propagation for both buttons.
+- `bongocat-platform` adds validation tests for `pick_model_archive` (both an archive and a "file that is not an archive" count as valid choices, directory/file mutual exclusion is rejected, relative and nonexistent paths are rejected, stable codes are unique), and the example now supports `--kind`.
+- `cargo fmt --all --check`, three clippy runs (workspace `--all-targets --all-features`, `bongocat-app` with `storage-test-injection` and `production`), `cargo test --locked --workspace`, and `cargo check --locked --workspace --release` all passed.
 
-**顺带修复的既有缺陷（与本功能无关，需要单独复核）**：`bongocat-platform` 的示例
-`model_source_picker_smoke` **本来无法编译**（已用 `git stash` 在 HEAD 上复现）：
-它引用 `objc2_app_kit::NSBackingStoreType`，而该类型属于 `NSGraphics` feature，清单里没有打开。
-因为本次需要改这个示例，所以补上了 `"NSGraphics"`；这也是 `cargo check --all-targets` 能通过的前提。
-若不接受这次修复，应单独回滚该清单行，并另行处理该示例。
+**Pre-existing defect fixed along the way (unrelated to this feature, needs separate review)**: the `bongocat-platform` example `model_source_picker_smoke` **did not compile before** (reproduced on HEAD with `git stash`): it referenced `objc2_app_kit::NSBackingStoreType`, which belongs to the `NSGraphics` feature, not enabled in the manifest. Because this change needed to modify the example, `"NSGraphics"` was added; that is also a prerequisite for `cargo check --all-targets` to pass. If this fix is not accepted, that manifest line should be rolled back separately and the example handled on its own.

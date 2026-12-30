@@ -6,13 +6,13 @@ Date: 2026-10-21
 ## Context
 
 ADR-0094 had the Windows adapter sample only the foreground thread's HKL. Measured
-on Windows 11 26200 with 微软拼音, 微软五笔 and 微信输入法 installed, that model does
+on Windows 11 26200 with Microsoft Pinyin, Microsoft Wubi and WeChat Input Method installed, that model does
 not describe what the user sees:
 
 - Every installed Text Services input method reports `hklSubstitute` 0 from
   `ITfInputProcessorProfileMgr::EnumProfiles`, and activating one leaves the
-  thread's HKL at the language layout. A window typing with 微软拼音 reports
-  `0x08040804`, the `中文(简体) - 美式键盘` layout. The indicator therefore named a
+  thread's HKL at the language layout. A window typing with Microsoft Pinyin reports
+  `0x08040804`, the `Chinese (Simplified) - US Keyboard` layout. The indicator therefore named a
   keyboard layout the user had not selected.
 - `ImmGetDescriptionW` returns nothing for these input methods, so the IMM
   fallback could not correct it either.
@@ -37,15 +37,15 @@ profile manager:
 - A freshly started process does the same, which is why restarting appeared to fix
   the indicator.
 
-Measured with the session switched from 微信输入法 to 微软拼音 in between reads:
+Measured with the session switched from WeChat Input Method to Microsoft Pinyin in between reads:
 
 | state | answer |
 | --- | --- |
-| no manager held, before the switch | 微信输入法 |
-| no manager held, after the switch | 微软拼音 |
-| manager held across the switch | 微信输入法 (frozen) |
-| new manager created while one is held | 微信输入法 (frozen) |
-| after dropping the held manager | 微软拼音 |
+| no manager held, before the switch | WeChat Input Method |
+| no manager held, after the switch | Microsoft Pinyin |
+| manager held across the switch | WeChat Input Method (frozen) |
+| new manager created while one is held | WeChat Input Method (frozen) |
+| after dropping the held manager | Microsoft Pinyin |
 
 Creating and dropping a manager costs about 5 µs, so reading the session on every
 snapshot is cheaper than the 200 ms tick it serves.
@@ -62,7 +62,7 @@ flag are process-scoped, and the session's choice leaves no trace in the registr
 Open-source implementations were inspected:
 [ImTip](https://github.com/aardio/ImTip) (aardio) and
 [InputTip](https://github.com/abgox/InputTip) (AutoHotkey) report the language and
-the 中/英 mode — `InputTip/src/core/ime.ahk` maps the layout id to CN/EN/US/JP/KR
+the CN/EN mode — `InputTip/src/core/ime.ahk` maps the layout id to CN/EN/US/JP/KR
 and reads the open status and conversion mode of its IME window — because they read
 a retained profile manager and therefore cannot see a switch either;
 [IME_Indicator](https://github.com/HaujetZhao/IME_Indicator) (Rust) reads the mode
@@ -96,7 +96,7 @@ The identity is then the profile the session reports, not an inference:
    is ignored: that window is on another language whatever the session activated.
 
 The identity is the profile alone. The conversion mode inside an input method —
-the 中/英 toggle — is deliberately not read and not reported in this release: the
+the CN/EN toggle — is deliberately not read and not reported in this release: the
 indicator shows which input method is running, and a toggle inside one method is
 not a change of source, so it neither changes the display nor counts as a switch
 for the plugin's switch-only policy. Should that state be wanted later, it is
@@ -121,7 +121,7 @@ application identity, and it never switches an input method.
   tick, with the correct localized name and the method's own icon. No restart is
   involved. ADR-0094 records why the tick is the trigger on Windows: no
   notification for an in-place input method switch reaches a background process.
-  Switching the 中/英 mode inside one method does not change the display, because
+  Switching the CN/EN mode inside one method does not change the display, because
   the display is the input method.
 - The "exactly one installed input method" heuristic is gone, along with the
   catalogue enumeration and the installed-method list it needed: the session says
@@ -148,16 +148,16 @@ application identity, and it never switches an input method.
   one layout handle, mask decoding and icon fitting, plus the packaged-process
   protocol test. Clippy with `-D warnings`, `cargo fmt --check`, `cargo check
   --workspace` and the desktop smoke example all pass.
-- On a logged-in Windows 11 desktop, with the session switched between 微信输入法
-  and 微软拼音 by a separate process while the plugin kept running: the plugin
-  published `微信输入法`, then `微软拼音`, then `微信输入法`, each with its own
+- On a logged-in Windows 11 desktop, with the session switched between WeChat Input Method
+  and Microsoft Pinyin by a separate process while the plugin kept running: the plugin
+  published `WeChat Input Method`, then `Microsoft Pinyin`, then `WeChat Input Method`, each with its own
   4096-byte icon, on the next tick, with no restart.
 - A 60-tick soak across three switches: no errors, tick round trip 1.9 ms average
   and 3.8 ms worst, clean shutdown.
-- A 中/英 toggle inside the running method left the published name unchanged, as
+- A CN/EN toggle inside the running method left the published name unchanged, as
   intended for this release.
-- Icons extracted for all eleven installed input methods (微软拼音, 微软五笔,
-  微信输入法, 微软仓颉, 微软速成, 微软注音, 繁体中文大易, 繁体中文行列, the
+- Icons extracted for all eleven installed input methods (Microsoft Pinyin, Microsoft Wubi,
+  WeChat Input Method, Microsoft Cangjie, Microsoft Quick, Microsoft Bopomofo, Traditional Chinese Dayi, Traditional Chinese Array, the
   Japanese and Korean Microsoft IMEs) were decoded and compared visually with each
   method's own artwork.
 - The layout branch is covered by unit tests: the US layout reports `ENG` with no
@@ -166,4 +166,4 @@ application identity, and it never switches an input method.
 - Not verified: Windows 10, a UWP or elevated foreground window, a legacy IMM32
   input method (none installed), a window pinned to a language other than the
   session's, and a Chinese keyboard layout (only input methods are installed for
-  Chinese here, so its label could not be compared with the system's).
+  the Chinese language here, so its label could not be compared with the system's).

@@ -1,17 +1,17 @@
-# ADR-0087: 嵌套模型文件夹发现与顺序导入
+# ADR-0087: Nested model folder discovery and ordered import
 
-状态：Accepted（issue #1105）
-日期：2026-10-08
-依赖：ADR-0037、ADR-0047、ADR-0055、ADR-0059
+Status: Accepted (issue #1105)
+Date: 2026-10-08
+Depends on: ADR-0037, ADR-0047, ADR-0055, ADR-0059
 
-## 决策
+## Decision
 
-- settings worker 调用 model store 只读扫描所选文件夹。普通包仍由 `PreparedModel` 与既有输入模式分类验证，Mver 源仍由现有内容检测识别。识别到模型根后停止向其内部寻找其他模型，避免把 Mver 的模式资源当成独立模型。
-- 扫描复用包的目录深度和文件数量限制（目录也计入扫描条目预算），按相对路径排序。拒绝符号链接、非普通文件/目录、路径逃逸和包含目标 store 的来源；不写来源、不创建 staging。没有候选时保留原有普通包错误路径；直接模型根保留原有导入行为。
-- 嵌套单模型自动进入原流程；多个模型用 GPUI Kit Dialog + Checkbox 选择，显示所选文件夹名与候选相对路径，默认全选，空选禁止确认。模型选择与模式选择共用弹框构建器，列表高度受窗口约束并支持滚动。
-- 所选模型按显示顺序排队，每个模型重新检查来源并依次完成模式选择、导入和封面截取，再处理下一个。取消当前导入或关闭选择弹框终止剩余队列；失败报告通知并继续后续独立模型，成功结果不回滚。取消模式选择终止剩余队列。
-- 队列仅是 UI 临时草稿，不持久化。所有复制、验证、转换、提交仍在 settings worker，使用已有单模型 command 与随机 UUID，不引入配置字段、依赖、平台 API 或第二种导入来源。
+- The settings worker calls the model store to scan the selected folder read-only. Ordinary packages are still validated by `PreparedModel` and the existing input-mode classification, and Mver sources are still detected by the existing content detection. Once a model root is recognized, scanning stops looking inside it for other models, so Mver's mode resources are not mistaken for independent models.
+- The scan reuses the package's directory-depth and file-count limits (directories also count toward the scan entry budget) and sorts by relative path. Symlinks, non-regular files/directories, path escapes and sources containing the target store are rejected; nothing is written to the source and no staging is created. When there are no candidates, the original ordinary-package error path is kept; a direct model root keeps the original import behavior.
+- A single nested model enters the existing flow automatically; multiple models are selected with a GPUI Kit Dialog + Checkbox showing the selected folder name and candidate relative paths, all checked by default, with confirmation disabled when nothing is selected. Model selection and mode selection share the dialog builder; the list height is constrained by the window and supports scrolling.
+- Selected models are queued in display order; each model re-checks its source and completes mode selection, import and cover capture in turn before the next one. Cancelling the current import or closing the selection dialog stops the remaining queue; failures are reported with a notification and later independent models continue, while successful results are not rolled back. Cancelling mode selection stops the remaining queue.
+- The queue is only temporary UI draft state and is not persisted. All copying, validation, conversion and committing still happen in the settings worker, using the existing single-model command and a random UUID; no configuration field, dependency, platform API or second import source is introduced.
 
-## 验证与门禁
+## Verification and gates
 
-自动化覆盖嵌套深度、单/多模型、Mver 不拆分、无效候选过滤、扫描预算、链接与 store 拒绝，以及选择门禁、顺序推进、取消和失败路径。双平台实机导入与 DPI/Retina 目视验收仍需各平台证据，不以 macOS 结果代替 Windows。
+Automation covers nested depth, single and multiple models, not splitting Mver, invalid candidate filtering, the scan budget, rejecting links and the store, as well as the selection gate, sequential progress, cancel and failure paths. Real import on both platforms and visual DPI/Retina acceptance still need evidence from each platform; macOS results do not replace Windows.

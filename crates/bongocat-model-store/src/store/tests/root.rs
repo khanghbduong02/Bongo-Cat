@@ -108,7 +108,7 @@ fn a_cover_replacement_lands_on_the_package_cover_and_leaves_no_staging_file() {
     let store = model_store(data.path());
     let id = ModelId::parse("cover").expect("model id");
     let installed = store
-        .import(id.clone(), fixture("非 ASCII 模型"))
+        .import(id.clone(), fixture("Mô hình không ASCII"))
         .expect("import model");
 
     let replacement = b"\x89PNG\r\n\x1a\nreplacement".to_vec();
@@ -143,19 +143,19 @@ fn a_cover_cannot_be_replaced_on_a_model_that_is_not_installed() {
 fn imports_valid_package_without_modifying_source() {
     let data = tempdir().expect("data root");
     let store = model_store(data.path());
-    let source = fixture("非 ASCII 模型");
-    let source_moc = fs::read(source.join("模型 数据.moc3")).expect("source moc");
+    let source = fixture("Mô hình không ASCII");
+    let source_moc = fs::read(source.join("dữ liệu mô hình.moc3")).expect("source moc");
     let installed = store
         .import(ModelId::parse("unicode").expect("model id"), &source)
         .expect("import model");
 
     assert_eq!(installed.root(), store.root().join("unicode"));
-    assert_eq!(installed.index().moc, "模型 数据.moc3");
+    assert_eq!(installed.index().moc, "dữ liệu mô hình.moc3");
     assert_eq!(
-        fs::read(source.join("模型 数据.moc3")).expect("source unchanged"),
+        fs::read(source.join("dữ liệu mô hình.moc3")).expect("source unchanged"),
         source_moc
     );
-    assert!(installed.root().join("猫.model3.json").is_file());
+    assert!(installed.root().join("mèo.model3.json").is_file());
 }
 
 #[cfg(unix)]
@@ -168,7 +168,7 @@ fn model_store_data_is_owner_only() {
     let installed = store
         .import(
             ModelId::parse("private").expect("model id"),
-            fixture("非 ASCII 模型"),
+            fixture("Mô hình không ASCII"),
         )
         .expect("import model");
 
@@ -189,7 +189,7 @@ fn model_store_data_is_owner_only() {
         0o700
     );
     assert_eq!(
-        fs::metadata(installed.root().join("猫.model3.json"))
+        fs::metadata(installed.root().join("mèo.model3.json"))
             .expect("installed model file metadata")
             .permissions()
             .mode()
@@ -220,12 +220,12 @@ fn duplicate_id_never_overwrites_installed_model() {
     let store = model_store(data.path());
     let id = ModelId::parse("unicode").expect("model id");
     let installed = store
-        .import(id.clone(), fixture("非 ASCII 模型"))
+        .import(id.clone(), fixture("Mô hình không ASCII"))
         .expect("first import");
     fs::write(installed.root().join("user-marker"), b"keep").expect("marker");
 
     let error = store
-        .import(id, fixture("非 ASCII 模型"))
+        .import(id, fixture("Mô hình không ASCII"))
         .expect_err("duplicate import");
     assert_eq!(error.code, ModelStoreDiagnostic::AlreadyExists);
     assert_eq!(
@@ -306,7 +306,7 @@ fn import_rejects_even_internal_symbolic_links() {
 fn delete_retires_only_the_selected_installed_model() {
     let data = tempdir().expect("data root");
     let store = model_store(data.path());
-    let fixture = fixture("非 ASCII 模型");
+    let fixture = fixture("Mô hình không ASCII");
     let alpha = ModelId::parse("alpha").expect("model id");
     let beta = ModelId::parse("beta").expect("model id");
     store.import(alpha.clone(), &fixture).expect("import alpha");
@@ -360,7 +360,7 @@ fn legacy_sources_are_described_by_their_own_bytes() {
     // A genuine package is still a package.
     assert_eq!(
         store
-            .inspect_source(fixture("非 ASCII 模型"))
+            .inspect_source(fixture("Mô hình không ASCII"))
             .expect("describe package"),
         ModelSourceContent::Package
     );

@@ -1,25 +1,25 @@
 # Cubism SDK Source and License Gate
 
-状态：开发基线已固定并进入 workspace；最终发布清单仍待完成
-记录日期：2026-08-30
+Status: the development baseline is pinned and in the workspace; the final release checklist is still pending
+Recorded: 2026-08-30
 
-> 本文记录工程门禁，不构成法律意见。许可证的最终解释、Expandable Application 的认定和发布授权只能由 Live2D 或合格的法律顾问确认。
+> This document records an engineering gate and is not legal advice. The final interpretation of the license, the determination of Expandable Application, and publication authorization can only be confirmed by Live2D or a qualified legal advisor.
 
 ## 1. Version Decision
 
-当前本地实现以 **Cubism 5 SDK for Native R5**（`5-r.5`，2026-04-02）作为固定验证版本。该版本对应 Core `06.00.0001`。
+The current local implementation uses **Cubism 5 SDK for Native R5** (`5-r.5`, 2026-04-02) as the pinned verification version. That version corresponds to Core `06.00.0001`.
 
-| 内容                     | 固定来源                                                                        | 固定引用                                                                                                   |
-| ------------------------ | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Native Framework         | [Live2D/CubismNativeFramework](https://github.com/Live2D/CubismNativeFramework) | tag `5-r.5`，commit `145155d2c5bdd8d23475cef9cc3ab46d3220190c`                                             |
-| Native Samples           | [Live2D/CubismNativeSamples](https://github.com/Live2D/CubismNativeSamples)     | tag `5-r.5`，commit `b8024738f108e6003e4925193e8d5ec04cd18196`                                             |
-| Core header 与平台二进制 | [官方 Native SDK 下载页](https://www.live2d.com/en/sdk/download/native/)        | `CubismSdkForNative-5-r.5.zip`；SHA-256 `7ff3a4bbc19c0a8728965aa522ab77eb11b252916453e68a8a78d3b71188bb12` |
+| Item                     | Pinned source                                                                    | Pinned reference                                                                                           |
+| ------------------------ | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Native Framework         | [Live2D/CubismNativeFramework](https://github.com/Live2D/CubismNativeFramework) | tag `5-r.5`, commit `145155d2c5bdd8d23475cef9cc3ab46d3220190c`                                             |
+| Native Samples           | [Live2D/CubismNativeSamples](https://github.com/Live2D/CubismNativeSamples)     | tag `5-r.5`, commit `b8024738f108e6003e4925193e8d5ec04cd18196`                                             |
+| Core header and platform binaries | [Official Native SDK download page](https://www.live2d.com/en/sdk/download/native/) | `CubismSdkForNative-5-r.5.zip`; SHA-256 `7ff3a4bbc19c0a8728965aa522ab77eb11b252916453e68a8a78d3b71188bb12` |
 
-两个 GitHub release 都没有附带 release asset。Samples 仓库只提交 Core 的 README、CHANGELOG、LICENSE 和 `RedistributableFiles.txt`，明确声明 Core 二进制不在仓库中。不能从第三方镜像、旧安装包或未知来源补齐 Core。
+Neither GitHub release carries a release asset. The Samples repository only commits the Core README, CHANGELOG, LICENSE and `RedistributableFiles.txt`, and explicitly states that the Core binaries are not in the repository. Core must not be filled in from third-party mirrors, old installers or unknown sources.
 
 ### 1.1 Local inspection evidence
 
-2026-08-30 使用仓库中的 offline inspector 和固定 archive hash 得到：
+On 2026-08-30, the repository's offline inspector and the pinned archive hash produced:
 
 | Artifact                           | SHA-256                                                            |
 | ---------------------------------- | ------------------------------------------------------------------ |
@@ -30,98 +30,87 @@
 | macOS x64 static library           | `288c0cb9ff03242c5ef043f601fa4dbbb6a238ebb8c45c7132bad7d51adb7dfd` |
 | macOS universal dylib              | `d6b029354e47e81c1e063ad2de3cfc63bdd0b7bf3fe8dd079de17c2a4b43b27f` |
 
-最初验证只把 macOS universal dylib 解压到临时目录；`file`/`lipo` 确认同时包含 arm64
-和 x86_64，动态调用 `csmGetVersion()` 返回 `0x06000001`，
-`csmGetLatestMocVersion()` 返回 `6`。外部生成的 arm64 binding 随后完成三个预置
-Moc 各 100 次 revive/model/update/array/drop，并由 `leaks` 得到 0-byte leak；详见
-`core-r5-probe.md`。维护者之后批准把产品开发所需的最小 Core/header 子集和
-真实 target bindings 固定到 `vendor/cubism/5-r.5` 与 `bongocat-live2d`；
-完整 ZIP、Framework 源码、临时 universal dylib 和 inspector JSON 仍不进入仓库。
-Windows 原生 ABI、macOS Intel 原生验证和第二机器复核仍保持未完成。
+The first verification only extracted the macOS universal dylib to a temporary directory; `file`/`lipo` confirmed it contains both arm64 and x86_64, a dynamic call to `csmGetVersion()` returned `0x06000001`, and `csmGetLatestMocVersion()` returned `6`. An externally generated arm64 binding then completed 100 cycles of revive/model/update/array/drop for each of the three preset Mocs and `leaks` reported a 0-byte leak; see `core-r5-probe.md` for details. The maintainer later approved pinning the minimal Core/header subset and real target bindings needed for product development under `vendor/cubism/5-r.5` and `bongocat-live2d`; the full ZIP, Framework sources, temporary universal dylib and inspector JSON still do not enter the repository. Native Windows ABI, native macOS Intel verification and second-machine review remain unfinished.
 
-下载页要求下载者先阅读并同意 Live2D Proprietary Software License Agreement 与 Live2D Open Software License Agreement，并写明下载或启动软件即表示同意。因此 AI、CI、bootstrap 脚本和构建脚本均不得代替维护者勾选协议、绕过下载页或自动获取 ZIP。
+The download page requires downloaders to first read and agree to the Live2D Proprietary Software License Agreement and the Live2D Open Software License Agreement, and states that downloading or starting the software constitutes agreement. Therefore AI, CI, bootstrap scripts and build scripts must not tick the agreements on the maintainer's behalf, bypass the download page or fetch the ZIP automatically.
 
 ## 2. Core Binary Matrix
 
-R5 `Core/README.md` 和 `Core/RedistributableFiles.txt` 给出以下首发相关能力：
+R5 `Core/README.md` and `Core/RedistributableFiles.txt` give the following first-release-related capabilities:
 
 | Rust target               | R5 Core artifact                                                                                       | Disposition                                                      |
 | ------------------------- | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
-| `x86_64-pc-windows-msvc`  | `Core/dll/windows/x86_64/Live2DCubismCore.dll` 与 import `.lib`；另有 MSVC 141/142/143 static variants | 首发候选；先验证 DLL + import library                            |
-| `i686-pc-windows-msvc`    | `Core/dll/windows/x86/` 与 MSVC 141/142/143 static variants；DLL 调用约定为 `__stdcall`                | **产品范围外**；BongoCat 不构建或发布 x86                  |
-| `aarch64-pc-windows-msvc` | 无 desktop Windows ARM64 artifact；只有 experimental UWP ARM64 DLL                                     | **最终 target 集外**；Windows on ARM 使用 x64 仿真，UWP DLL 不作为产品 Core |
-| `aarch64-apple-darwin`    | `Core/lib/macos/arm64/libLive2DCubismCore.a`；另有 macOS bundle/dylib                                  | 首发候选；先验证 architecture-specific static library            |
-| `x86_64-apple-darwin`     | `Core/lib/macos/x86_64/libLive2DCubismCore.a`；另有 macOS bundle/dylib                                 | 首发候选；需 Intel 实机与发布链验证                              |
+| `x86_64-pc-windows-msvc`  | `Core/dll/windows/x86_64/Live2DCubismCore.dll` and import `.lib`; plus MSVC 141/142/143 static variants | First-release candidate; verify DLL + import library first       |
+| `i686-pc-windows-msvc`    | `Core/dll/windows/x86/` and MSVC 141/142/143 static variants; DLL calling convention is `__stdcall`    | **Outside product scope**; BongoCat does not build or ship x86   |
+| `aarch64-pc-windows-msvc` | No desktop Windows ARM64 artifact; only an experimental UWP ARM64 DLL                                 | **Outside the final target set**; Windows on ARM uses x64 emulation, the UWP DLL is not a product Core |
+| `aarch64-apple-darwin`    | `Core/lib/macos/arm64/libLive2DCubismCore.a`; plus macOS bundle/dylib                                  | First-release candidate; verify the architecture-specific static library first |
+| `x86_64-apple-darwin`     | `Core/lib/macos/x86_64/libLive2DCubismCore.a`; plus macOS bundle/dylib                                 | First-release candidate; needs real Intel hardware and release-chain verification |
 
-`RedistributableFiles.txt` 列出的 Core 文件才是 Proprietary Software License 下的可再分发候选，并要求按 Live2D 提供的原样形式分发。BongoCat 不修改、重打包为另一种库格式或从二进制反向生成源码。最终选择 static 或 dynamic linkage 之前，还要验证 ad-hoc 签名、更新替换、崩溃符号和最终安装包中的许可文件；Developer ID 公证不在产品范围内。
+Only the Core files listed in `RedistributableFiles.txt` are redistribution candidates under the Proprietary Software License, and they must be distributed in the unmodified form provided by Live2D. BongoCat does not modify them, repackage them into another library format or reverse-generate source from the binaries. Before choosing static or dynamic linkage, ad-hoc signing, update replacement, crash symbols and license files in the final installer must also be verified; Developer ID notarization is not in product scope.
 
 ## 3. License Gate
 
-### 3.1 Core 与 Framework 是两套许可边界
+### 3.1 Core and Framework are two separate license boundaries
 
-- Cubism Core 使用 Live2D Proprietary Software License。
-- Native Framework 和 Native Samples 属于 Live2D Cubism Components，使用 Live2D Open Software License；它不是 MIT/Apache/BSD 类宽松许可证。
-- 官方 `NOTICE.md` 包含 `©Live2D`。发布 notice、终端用户条款和 trademark 展示方式必须在发布许可确认后形成明确清单。
+- Cubism Core uses the Live2D Proprietary Software License.
+- Native Framework and Native Samples are Live2D Cubism Components and use the Live2D Open Software License; it is not an MIT/Apache/BSD-style permissive license.
+- The official `NOTICE.md` contains `©Live2D`. Release notices, end-user terms and trademark presentation must form an explicit list after release licensing is confirmed.
 
-BongoCat 的 Rust 源码不能直接复制、翻译或机械移植 Framework C++ 实现后仍默认按仓库 Apache-2.0 许可证发布。在 Live2D 书面答复或法律评审明确边界前，Framework 源码只能用于识别待验证行为，不能作为可直接移植的实现素材。若纯 Rust motion/expression/physics/pose 实现无法在许可边界内完成，必须先停下并取得明确的书面结论，不能静默引入长期 C++ 业务 bridge。
+BongoCat's Rust source must not copy, translate or mechanically port the Framework C++ implementation and then assume it is published under the repository's Apache-2.0 license. Until a written Live2D answer or legal review defines the boundary, Framework source may only be used to identify behavior to verify, not as material for a direct port. If a pure Rust motion/expression/physics/pose implementation cannot be completed within the license boundary, work must stop and obtain a clear written conclusion; a long-lived C++ business bridge must not be introduced silently.
 
-### 3.2 Expandable Application 是发布阻塞
+### 3.2 Expandable Application is a release blocker
 
-Proprietary Software License 将“通过增加或组合文件/数据，使用或生成不定数量模型”的派生应用列为 `Expandable Application`。BongoCat 支持用户持续导入自定义模型，工程上应保守地按该定义适用处理。
+The Proprietary Software License classifies derived applications that "use or generate an indefinite number of models by adding or combining files/data" as `Expandable Application`. BongoCat supports continuous user import of custom models, so engineering must conservatively treat the definition as applicable.
 
-协议写明：
+The agreement states:
 
-- 发布 Expandable Application 前，需要预先向 Live2D 申请并获得批准；
-- 获批后还需要签署适用于 Expandable Application 的单独 Publication License Agreement；
-- 一般用户、教育机构和年销售额低于 1000 万日元的小规模主体豁免不适用于 Expandable Application；
-- Live2D 保留最终认定权。
+- Before releasing an Expandable Application, prior application must be made to Live2D and approval obtained;
+- After approval, a separate Publication License Agreement for the Expandable Application must be signed;
+- The exemptions for general users, educational institutions and small entities with annual sales below 10 million yen do not apply to Expandable Applications;
+- Live2D reserves the final determination right.
 
-因此在获得 Live2D 书面结论前：
+Therefore, until a written Live2D conclusion is obtained:
 
-- 可以继续不公开分发的本地技术验证和产品实现；
-- 不得发布包含 Cubism Core/Framework 的 BongoCat 安装包；
-- 不得将“开源”“免费”或当前收入规模当作自动豁免；
-- 发布授权是显式阻塞条件：未取得书面结论前不分发含 Cubism artifact 的安装包。
+- Non-public local technical verification and product implementation may continue;
+- No BongoCat installer containing Cubism Core/Framework may be published;
+- "Open source", "free" or the current revenue level must not be treated as an automatic exemption;
+- Publication authorization is an explicit blocking condition: no installer containing Cubism artifacts is distributed before a written conclusion.
 
-维护者联系 Live2D 时应一次性确认：
+When contacting Live2D, the maintainer should confirm in one request:
 
-1. BongoCat 的任意用户模型导入是否属于 Expandable Application；
-2. Apache-2.0 开源的 Rust 应用通过原始 C API 调用 Core 是否允许；
-3. 独立实现 model3、motion、expression、physics 和 pose 时，哪些规范或 Framework 行为可以作为实现依据；
-4. Windows DLL/import library 与 macOS static library 的发布、签名和更新方式；
-5. 必须随源码、安装包和应用 UI 提供的 license、notice、终端用户保护条款和 attribution；
-6. Publication License Agreement 的申请主体、费用、地域、分发渠道与版本更新条件。
+1. Whether BongoCat's arbitrary user model import is an Expandable Application;
+2. Whether an Apache-2.0 open-source Rust application may call Core through the original C API;
+3. Which specifications or Framework behavior may be used as implementation basis when independently implementing model3, motion, expression, physics and pose;
+4. How Windows DLL/import library and macOS static library are published, signed and updated;
+5. Which licenses, notices, end-user protection terms and attribution must ship with the source, installer and application UI;
+6. Subject, fees, territory, distribution channels and version-update terms of the Publication License Agreement.
 
 ## 4. Controlled Acquisition
 
-合法取得 SDK 后执行以下流程：
+After legally obtaining the SDK, run this flow:
 
-1. 维护者在官方页面自行阅读并接受当时有效的两份协议，下载固定版本；当前文件为 `CubismSdkForNative-5-r.5.zip`。
-2. 完整 ZIP 保存在仓库外的受控开发目录，不提交到 Git，不复制到 CI cache 或公开 artifact。
-3. 运行 `python3 tools/inspect-cubism-sdk.py /absolute/path/CubismSdkForNative-5-r.5.zip --expected-sha256 7ff3a4bbc19c0a8728965aa522ab77eb11b252916453e68a8a78d3b71188bb12`。
-4. 首次验证记录 ZIP SHA-256、Core version、每个目标文件的路径/大小/hash，并由另一位维护者或独立机器复核。
-5. 维护者从已验证 ZIP 选择产品所需的最小 Core/header 子集，保持原始文件 bytes，
-   使用 inspector 报告中的 header SHA-256 运行 `tools/cubism-bindgen`；经维护者批准的
-   bindings 固定到 `bongocat-live2d/src/sys`，不在 build 时重新生成。
-6. 第二位维护者使用记录的 bindgen/libclang/target 配置独立生成并比较 output/config hash，再执行对应 Core 的 compile/link/ABI smoke；详见 `binding-generation.md`。
-7. 当前 expected SHA-256 已写入本文；后续运行使用 `--expected-sha256` 拒绝漂移，第二人或第二机器复核仍待完成。
-8. 发布阶段再设计安装包中的 Core 复制、notice 生成和签名流程；构建与 CI 默认保持离线。
+1. The maintainer personally reads and accepts the two agreements then in effect on the official page and downloads the pinned version; the current file is `CubismSdkForNative-5-r.5.zip`.
+2. The complete ZIP is kept in a controlled development directory outside the repository, not committed to Git, not copied to CI cache or public artifacts.
+3. Run `python3 tools/inspect-cubism-sdk.py /absolute/path/CubismSdkForNative-5-r.5.zip --expected-sha256 7ff3a4bbc19c0a8728965aa522ab77eb11b252916453e68a8a78d3b71188bb12`.
+4. The first verification records the ZIP SHA-256, Core version and path/size/hash of each target file, and is rechecked by another maintainer or an independent machine.
+5. The maintainer selects the minimal Core/header subset the product needs from the verified ZIP, keeps the original file bytes, and runs `tools/cubism-bindgen` using the header SHA-256 from the inspector report; the maintainer-approved bindings are pinned under `bongocat-live2d/src/sys` and are not regenerated at build time.
+6. A second maintainer independently generates with the recorded bindgen/libclang/target configuration and compares the output/config hash, then runs the compile/link/ABI smoke for the corresponding Core; see `binding-generation.md`.
+7. The current expected SHA-256 is written into this document; later runs use `--expected-sha256` to reject drift, and second-person or second-machine review remains pending.
+8. The release stage then designs Core copying into the installer, notice generation and signing; build and CI stay offline by default.
 
-检查器只读取 ZIP central directory 和所需文件并计算 hash，不解压文件、不接受许可、不联网。它拒绝路径穿越、绝对路径、反斜杠路径、重复路径、符号链接、加密 entry 和异常膨胀 archive，并按 `cubism-framework-behavior-sources.md` 校验关键 Framework 文件属于固定的 R5 Git tree。
+The inspector only reads the ZIP central directory and the needed files and computes hashes; it does not extract files, accept licenses or use the network. It rejects path traversal, absolute paths, backslash paths, duplicate paths, symlinks, encrypted entries and abnormally expanded archives, and verifies that the key Framework files belong to the pinned R5 Git tree as described in `cubism-framework-behavior-sources.md`.
 
 ## 5. Evidence Still Required
 
-以下事项尚未完成，不能由版本/许可文档替代：
+The following items are not done and cannot be replaced by version/license documents:
 
-- 当前官方 ZIP SHA-256 已记录；第二来源复核仍待完成；
-- 已建立可重复 raw binding 契约并把真实 r.5 的 macOS/Windows target binding 固定到
-  产品 crate；macOS arm64 Core/model 与 Windows x64 Rust 交叉 check 已通过，仍缺
-  双人审阅、Windows x64 原生 link/ABI 和 macOS x64 原生 ABI smoke；
-- macOS arm64 已完成真实 Core 加载、版本查询、三个预置 Moc 的 consistency/model/drawable/offscreen 数组与 100-cycle 析构；Windows x64 和 macOS x64 仍待完成；
-- 缺少包含非零 r.5 offscreen/enhanced rendering 数据的授权模型 fixture；
-- motion、expression、physics、pose 的独立 Rust 实现依据及许可书面结论；
-- Live2D 对 BongoCat Expandable Application 与公开发布方式的书面答复；
-- 最终安装包中 Core、license、notice、签名和更新方式的审计。
+- The current official ZIP SHA-256 is recorded; second-source review is still pending;
+- A reproducible raw binding contract is established and real r.5 macOS/Windows target bindings are pinned in the product crate; macOS arm64 Core/model and Windows x64 Rust cross-check passed, but two-person review, native Windows x64 link/ABI and native macOS x64 ABI smoke are still missing;
+- macOS arm64 completed real Core loading, version query, consistency/model/drawable/offscreen arrays for the three preset Mocs and 100-cycle destruction; Windows x64 and macOS x64 are still pending;
+- An authorized model fixture containing non-zero r.5 offscreen/enhanced rendering data is missing;
+- The basis for independent Rust implementations of motion, expression, physics and pose, and a written licensing conclusion;
+- A written Live2D answer on BongoCat's Expandable Application and public release method;
+- An audit of Core, license, notice, signing and updating in the final installer.
 
 ## 6. Sources
 

@@ -370,7 +370,7 @@ fn development_and_production_applications_never_share_roots() {
     assert!(production_root.join("config.json").is_file());
     assert_ne!(development_root, production_root);
 
-    let source = repository_root().join("shared/fixtures/model-fixtures/cases/非 ASCII 模型");
+    let source = repository_root().join("shared/fixtures/model-fixtures/cases/Mô hình không ASCII");
     import_one(&mut development_app, "same-id", &source);
     import_one(&mut production_app, "same-id", source);
     let development_ids = installed_catalog_ids(&development_app);
@@ -439,14 +439,22 @@ fn failed_installed_model_preparation_preserves_the_active_model() {
     let mut application = Application::start_with_layout(layout).expect("start application");
     let fixtures = repository_root().join("shared/fixtures/model-fixtures/cases");
 
-    let active_id = import_one(&mut application, "active", fixtures.join("非 ASCII 模型"))
-        .id()
-        .as_str()
-        .to_owned();
-    let broken_id = import_one(&mut application, "broken", fixtures.join("非 ASCII 模型"))
-        .id()
-        .as_str()
-        .to_owned();
+    let active_id = import_one(
+        &mut application,
+        "active",
+        fixtures.join("Mô hình không ASCII"),
+    )
+    .id()
+    .as_str()
+    .to_owned();
+    let broken_id = import_one(
+        &mut application,
+        "broken",
+        fixtures.join("Mô hình không ASCII"),
+    )
+    .id()
+    .as_str()
+    .to_owned();
 
     let active = application
         .select_model(ModelOrigin::Installed, active_id.as_str())
@@ -462,7 +470,7 @@ fn failed_installed_model_preparation_preserves_the_active_model() {
         active_id
     );
 
-    std::fs::remove_file(models_root.join(&broken_id).join("模型 数据.moc3"))
+    std::fs::remove_file(models_root.join(&broken_id).join("dữ liệu mô hình.moc3"))
         .expect("corrupt installed model");
 
     let error = application

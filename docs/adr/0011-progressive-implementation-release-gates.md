@@ -1,57 +1,34 @@
 # ADR-0011: Progressive Implementation With Release Gates
 
-状态：Accepted
-日期：2026-08-30
+Status: Accepted
+Date: 2026-08-30
 
-> 后续修订（2026-09-23）：ADR-0033 已退役 Windows 原生 ARM64，Windows on ARM 改由 x64 仿真覆盖；因此本文的 Windows ARM64 desktop Core 发布门槛只作历史记录。
+> Later revision (2026-09-23): ADR-0033 retired Windows native ARM64, and Windows on ARM is now covered by x64 emulation; therefore the Windows ARM64 desktop Core release gate in this document is kept as historical record only.
 
 ## Context
 
-Phase 0 已通过独立 spike 验证 runtime、配置隔离、GPUI 设置窗口、原生 overlay
-和可校正输入的核心所有权模型。剩余证据主要依赖厂商授权、标准 Cubism SDK、
-物理设备、辅助技术、目标系统和签名环境。把这些外部证据全部作为创建产品
-workspace 的前置条件，会阻止已经具备自动化契约的业务模块进入正式实现。
+Phase 0 has validated the core ownership model for the runtime, configuration isolation, GPUI settings window, native overlay and reconcilable input through independent spikes. The remaining evidence mainly depends on vendor authorization, the standard Cubism SDK, physical devices, assistive technology, target systems and a signing environment. Making all of this external evidence a precondition for creating the product workspace would block business modules that already have automated contracts from entering formal implementation.
 
-维护者已提供仓库外的 `CubismSdkForNative-5-r.5.zip`，并明确授权本地技术
-验证和正式产品代码开发；公开发布授权和实机验收延后到产品完成后处理。
+The maintainer has supplied `CubismSdkForNative-5-r.5.zip` outside the repository and explicitly authorized local technical validation and formal product code development; public release authorization and on-device acceptance are deferred until the product is complete.
 
 ## Decision
 
-项目采用渐进式实现，并把开发门禁与发布门禁分离：
+The project uses progressive implementation and separates development gates from release gates:
 
-- 允许建立正式 Rust workspace，并逐步实现 runtime、配置、模型、UI、平台和
-  renderer；每项仍必须满足自己的自动化测试和代码边界。
-- Phase 0 未完成项继续保持未勾选。缺失的 Cubism 行为、物理设备、辅助功能、
-  GPU、更新签名和目标系统证据不能由编译或合成测试替代。
-- Cubism 发布授权、最终 SDK/二进制清单、Windows ARM64 desktop Core、实机矩阵、
-  更新签名、更新回滚和 soak 结果全部是 stable 发布门禁，不再阻止
-  不公开分发的本地开发。
-- 本项目没有 macOS Developer ID 或 Windows 代码签名证书。操作系统代码签名与公证不属于
-  stable 发布门禁；macOS 发布物使用 ad-hoc 签名，Windows 发布未签名安装器。
-- 维护者批准把功能开发所需的最小 Core、header、生成 bindings 和预置模型固定到
-  `vendor/` 与 `resources/`，使本地开发和目标 ABI 检查可复现。完整
-  SDK ZIP 与 Framework 源码不进入仓库；公开安装包仍在发布阶段核对 attribution、
-  再分发范围和最终合规清单。
-- 产品构建默认不联网，也不从未固定来源下载 SDK。缺少本地 SDK 时，与 Cubism
-  无关的 workspace、测试和 CI 必须保持可用。
-- 完整设置 UI 仍受 ADR-0009 的辅助功能条件约束；允许建立 UI crate 和最小产品
-  窗口，但不得把未通过的交互或辅助功能宣称为可发布功能。
+- A formal Rust workspace may be created, and the runtime, configuration, models, UI, platform and renderer can be implemented step by step; each item must still satisfy its own automated tests and code boundaries.
+- Unfinished Phase 0 items stay unchecked. Missing Cubism behavior, physical devices, accessibility, GPU, update signing and target system evidence cannot be replaced by compilation or synthetic tests.
+- Cubism release authorization, the final SDK/binary manifest, Windows ARM64 desktop Core, the real-device matrix, update signing, update rollback and soak results are all stable release gates and no longer block local development without public distribution.
+- This project has no macOS Developer ID or Windows code signing certificate. OS code signing and notarization are not stable release gates; macOS artifacts use ad-hoc signing and Windows ships an unsigned installer.
+- The maintainer approved pinning the minimum Core, headers, generated bindings and preset models needed for feature development into `vendor/` and `resources/`, so local development and target ABI checks are reproducible. The complete SDK ZIP and Framework source do not enter the repository; public installers still verify attribution, redistribution scope and the final compliance checklist at the release stage.
+- Product builds are offline by default and never download the SDK from an unpinned source. Without the local SDK, the workspace, tests and CI unrelated to Cubism must remain usable.
+- The complete settings UI is still bound by the accessibility conditions of ADR-0009; the UI crate and minimal product window may be created, but failing interactions or accessibility must not be claimed as releasable features.
 
 ## Supplied SDK Disposition
 
-当前本地基线是 Cubism SDK for Native `5-r.5`，archive SHA-256 为
-`7ff3a4bbc19c0a8728965aa522ab77eb11b252916453e68a8a78d3b71188bb12`，Core
-版本为 `06.00.0001`。它包含 Windows x64 和 macOS arm64/x64 Core，不包含
-desktop Windows ARM64 Core。
+The current local baseline is Cubism SDK for Native `5-r.5`, with archive SHA-256 `7ff3a4bbc19c0a8728965aa522ab77eb11b252916453e68a8a78d3b71188bb12` and Core version `06.00.0001`. It contains the Windows x64 and macOS arm64/x64 Core, and does not contain a desktop Windows ARM64 Core.
 
-此前提供的 `CubismSdkMotionSyncPluginForNative-5-r.2.1.zip` 是可选 MotionSync
-插件，SHA-256 为
-`26baaf30b0ebb26bc6253884aa61b010666e2ecc2491e3a7fff6d43eb64d6548`。它不是
-标准 Native SDK，不能加载 `.moc3`，当前不进入产品范围。
+The previously supplied `CubismSdkMotionSyncPluginForNative-5-r.2.1.zip` is an optional MotionSync plugin with SHA-256 `26baaf30b0ebb26bc6253884aa61b010666e2ecc2491e3a7fff6d43eb64d6548`. It is not the standard Native SDK and cannot load `.moc3`; it is not in scope for the product.
 
 ## Consequences
 
-正式实现可以从已验证的 runtime/config 契约开始，不再等待外部测试人员或合规
-流程。发布状态必须单独判断；“功能已实现”不表示“可以公开分发”。如果后续发布
-核对、SDK ABI 或实机验证失败，受影响的发布目标保持阻塞，并通过后续 ADR 调整
-能力或目标矩阵，不能用错误架构的 artifact 或模拟结果绕过。
+Formal implementation can start from the validated runtime/config contracts without waiting for external testers or compliance processes. Release status must be decided separately; "the feature is implemented" does not mean "it may be publicly distributed". If later release verification, SDK ABI or on-device validation fails, the affected release targets stay blocked and the capability or target matrix is adjusted through a later ADR; artifacts with the wrong architecture or simulated results may not be used to bypass the gate.

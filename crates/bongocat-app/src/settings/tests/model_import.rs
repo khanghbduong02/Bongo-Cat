@@ -22,7 +22,7 @@ fn service_queues_a_cover_capture_per_imported_model_and_installs_the_result() {
     let client = service.client();
     client
         .import_model_blocking(SettingsModelImportRequest {
-            title: "我的猫".to_owned(),
+            title: "Mèo của tôi".to_owned(),
             source_root: model_fixture(),
             selected_mver_modes: Vec::new(),
         })
@@ -88,7 +88,7 @@ fn service_imports_a_model_without_selecting_it_and_refreshes_the_catalog() {
 
     let imported = client
         .import_model_blocking(SettingsModelImportRequest {
-            title: "送葬人 · 标准模式".to_owned(),
+            title: "Mô hình mẫu · Chế độ tiêu chuẩn".to_owned(),
             source_root: model_fixture(),
             selected_mver_modes: Vec::new(),
         })
@@ -104,7 +104,7 @@ fn service_imports_a_model_without_selecting_it_and_refreshes_the_catalog() {
         .iter()
         .find(|entry| entry.origin == SettingsModelOrigin::Imported)
         .expect("installed entry");
-    assert_eq!(first.title, "送葬人 · 标准模式");
+    assert_eq!(first.title, "Mô hình mẫu · Chế độ tiêu chuẩn");
     assert_eq!(
         first.input_mode,
         Some(SettingsModelMode::Standard),
@@ -118,13 +118,18 @@ fn service_imports_a_model_without_selecting_it_and_refreshes_the_catalog() {
         bongocat_model::ModelId::parse(&first.id).is_ok(),
         "the store key must be a portable id"
     );
-    assert!(models_root.join(&first.id).join("猫.model3.json").is_file());
+    assert!(
+        models_root
+            .join(&first.id)
+            .join("mèo.model3.json")
+            .is_file()
+    );
 
     // Importing the same source folder again stays independent: both ids
     // are service-generated UUIDs, never derived from titles or names.
     let second = client
         .import_model_blocking(SettingsModelImportRequest {
-            title: "经典小键盘 · 标准模式".to_owned(),
+            title: "Bàn phím số cổ điển · Chế độ tiêu chuẩn".to_owned(),
             source_root: model_fixture(),
             selected_mver_modes: Vec::new(),
         })
@@ -145,7 +150,7 @@ fn service_imports_a_model_without_selecting_it_and_refreshes_the_catalog() {
     assert!(
         installed
             .iter()
-            .any(|entry| entry.title == "经典小键盘 · 标准模式")
+            .any(|entry| entry.title == "Bàn phím số cổ điển · Chế độ tiêu chuẩn")
     );
     for entry in &installed {
         assert_eq!(entry.input_mode, Some(SettingsModelMode::Standard));
@@ -153,7 +158,12 @@ fn service_imports_a_model_without_selecting_it_and_refreshes_the_catalog() {
             &entry.availability,
             SettingsModelAvailability::Ready { .. }
         ));
-        assert!(models_root.join(&entry.id).join("猫.model3.json").is_file());
+        assert!(
+            models_root
+                .join(&entry.id)
+                .join("mèo.model3.json")
+                .is_file()
+        );
     }
 
     client.shutdown_blocking().expect("service shutdown");
@@ -342,8 +352,8 @@ fn service_discovers_nested_candidates_and_reuses_the_existing_import_command() 
     let service = ApplicationSettingsService::start(application).expect("service");
     let client = service.client();
     let sources = tempdir().expect("collection");
-    copy_model_fixture_tree(&model_fixture(), &sources.path().join("a/猫"));
-    copy_model_fixture_tree(&model_fixture(), &sources.path().join("b/猫"));
+    copy_model_fixture_tree(&model_fixture(), &sources.path().join("a/mèo"));
+    copy_model_fixture_tree(&model_fixture(), &sources.path().join("b/mèo"));
     let content = client
         .inspect_model_source_blocking(sources.path().to_owned())
         .expect("discover");
@@ -356,7 +366,7 @@ fn service_discovers_nested_candidates_and_reuses_the_existing_import_command() 
             .map(|model| model.label.clone())
             .collect::<Vec<_>>(),
         ["a", "b"].map(|parent| std::path::PathBuf::from(parent)
-            .join("猫")
+            .join("mèo")
             .to_string_lossy()
             .into_owned())
     );
@@ -369,7 +379,7 @@ fn service_discovers_nested_candidates_and_reuses_the_existing_import_command() 
         );
         client
             .import_model_blocking(SettingsModelImportRequest {
-                title: "猫".to_owned(),
+                title: "mèo".to_owned(),
                 source_root: model.source_root.clone(),
                 selected_mver_modes: Vec::new(),
             })
@@ -384,7 +394,7 @@ fn service_discovers_nested_candidates_and_reuses_the_existing_import_command() 
         .collect::<Vec<_>>();
     assert_eq!(imported.len(), 2);
     assert_ne!(imported[0].id, imported[1].id);
-    assert!(imported.iter().all(|entry| entry.title == "猫"));
+    assert!(imported.iter().all(|entry| entry.title == "mèo"));
     assert!(snapshot.active_model.is_none());
     client.shutdown_blocking().unwrap();
     service.join().unwrap();

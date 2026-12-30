@@ -1,0 +1,91 @@
+name: 💡 Đề xuất tính năng
+description: Đề xuất điều BongoCat nên làm
+title: "[feat] "
+labels: ["feature request"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Cảm ơn bạn đã đề xuất. Hai điều giúp một đề xuất tính năng hữu ích:
+
+        - Nêu **vấn đề** trước: bạn đang muốn làm gì mà BongoCat chưa cho phép?
+        - Nêu **giải pháp** sau, và một mô tả sơ bộ vẫn tốt hơn là không có.
+
+        Nếu BongoCat đã có tính năng này nhưng làm sai, một [báo cáo lỗi](https://github.com/khanghbduong02/Bongo-Cat/issues/new/choose) sẽ được sửa nhanh hơn. Nếu ý tưởng tương tự đã có trong issue, hãy bổ sung trường hợp dùng của bạn vào đó thay vì mở issue mới.
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Nền tảng
+      description: Tính năng này dành cho hệ điều hành nào? Linux không nằm trong phạm vi phát hành, nên các đề xuất liên quan chưa được lên kế hoạch.
+      options:
+        - Windows
+        - macOS
+        - Cả hai
+        - Linux (không nằm trong phạm vi phát hành)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Nên thuộc phần nào?
+      description: Phần nào của BongoCat sẽ liên quan, để đề xuất đến đúng bộ phận phân loại.
+      options:
+        - Hiển thị, chuyển động hoặc biểu cảm của mô hình
+        - "Thư viện mô hình: nhập, xóa hoặc trạng thái mô hình"
+        - "Cửa sổ mô hình: kích thước, vị trí, độ mờ, xuyên qua chuột"
+        - "Nhập liệu: bàn phím"
+        - "Nhập liệu: chuột"
+        - "Nhập liệu: tay cầm"
+        - Phím tắt
+        - "Ngoại hình & ngôn ngữ"
+        - "Ứng dụng & hệ thống: khởi động cùng hệ thống, biểu tượng khay hoặc thanh menu, nhật ký"
+        - Cập nhật
+        - Bố cục hoặc câu chữ trong cửa sổ cài đặt
+        - Cài đặt, khởi chạy hoặc quyền
+        - Một phần hoàn toàn mới
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Vấn đề
+      description: Bạn đang muốn làm gì, điều gì ngăn bạn hoàn thành, và hiện bạn làm việc đó bằng cách nào.
+      placeholder: Tôi quay màn hình để làm hướng dẫn, và cửa sổ mô hình luôn lọt vào bản quay.
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Giải pháp bạn nghĩ đến
+      description: Thay đổi bạn muốn có. Một câu hoặc một bản phác thảo là đủ.
+      placeholder: Tự động ẩn cửa sổ mô hình khi quay màn hình, và hiện lại khi quay xong.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Các cách khác bạn đã cân nhắc
+      description: Những cách khác bạn đã thử để có cùng kết quả, kể cả cách tạm đang có.
+    validations:
+      required: false
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Thông tin thêm
+      description: Ảnh chụp, bản phác thảo, mô hình hoặc ứng dụng bạn dùng cùng, hoặc mức độ bạn cần tính năng này thường xuyên.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Trước khi gửi
+      options:
+        - label: Tôi đã tìm trong các issue và pull request, và ý tưởng này chưa có trong danh sách.
+          required: true

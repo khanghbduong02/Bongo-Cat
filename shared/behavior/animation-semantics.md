@@ -1,7 +1,7 @@
 # Animation and Model Command Semantics
 
-状态：已接受
-版本：1
+Status: Accepted
+Version: 1
 
 ## Commands represented by fixtures
 

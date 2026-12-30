@@ -1,17 +1,17 @@
-# ADR-0049: 地球键与 `Fn` 的语义分离
+# ADR-0049: Semantic separation of the Globe key and `Fn`
 
-状态：已接受（2026-09-19）
-依赖：ADR-0041（完整键位词表与绑定覆盖）、ADR-0042（键位图存在才触发按键动作）、ADR-0038（左右 Alt 的键位图命名与旧名兼容）、ADR-0037（应用内导入 BongoCatMver 模型）
+Status: Accepted (2026-09-19)
+Depends on: ADR-0041 (complete key vocabulary and binding coverage), ADR-0042 (a key action triggers only when its key image exists), ADR-0038 (left/right Alt key image naming and legacy-name compatibility), ADR-0037 (in-app import of BongoCatMver models)
 
-## 背景
+## Context
 
-需求是"F1–F24 与 macOS 左下角地球键都要完整支持，且不能共用一张图"。考古后有一处前提需要修正：
-**今天并不存在共用，`Fn` 也从来不是地球键的名字。**
+The requirement is "F1–F24 and the macOS bottom-left Globe key must both be supported completely, and must not share one image". After archaeology, one premise needs correction:
+**there is no sharing today, and `Fn` was never the name of the Globe key.**
 
-决定本 ADR 形态的事实：
+Facts that determine the shape of this ADR:
 
-1. **`Fn` 是"F 编号通配符"，不是 Fn 键。** 唯一产生点是旧版
-   `pre-refactor:src/composables/useDevice.ts:105-110`：
+1. **`Fn` is an "F-number wildcard", not the Fn key.** Its only producer is the legacy
+   `pre-refactor:src/composables/useDevice.ts:105-110`:
 
    ```js
    if (key.startsWith('F') && unsupportedKey) {
@@ -19,120 +19,151 @@
    }
    ```
 
-   只对"模型没逐键画图"的 `F<数字>` 生效。两个预置键盘模型出厂的
-   `resources/models/{standard,keyboard}/resources/left-keys/Fn.png`（各自 55 张键位图之一）
-   就是这张共享图。物理 Fn 键在 `rdev` 里叫 `Function`，`F` 后没有数字，命不中该正则。
+   It applies only to `F<number>` keys for which the model has not drawn a per-key image. The
+   `resources/models/{standard,keyboard}/resources/left-keys/Fn.png` files shipped with the two
+   built-in keyboard models (one of each model's 55 key images) are that shared image. The physical
+   Fn key is called `Function` in `rdev`, has no digit after `F`, and does not match that regex.
 
-2. **旧版地球键的名字是 `Function`，而且它是可达的。** `rdev` 的 macOS 表
-   `const FUNCTION: CGKeyCode = 63;` → `Key::Function`（上游 `rdev/src/macos/keycodes.rs:36,274`），
-   `pre-refactor:src-tauri/src/core/device.rs` 用 `format!("{:?}", key)` 取名；旧版 model store 的键集
-   就是模型包自己的文件名主干（`pre-refactor:src/pages/main/index.vue:82`），所以一个提供
-   `Function.png` 的模型在旧版里确实能画出地球键——只是已知的预置与社区模型都没有这张图。
+2. **In the legacy version the Globe key's name is `Function`, and it is reachable.** `rdev`'s macOS
+   table `const FUNCTION: CGKeyCode = 63;` maps to `Key::Function` (upstream
+   `rdev/src/macos/keycodes.rs:36,274`), `pre-refactor:src-tauri/src/core/device.rs` derives names with
+   `format!("{:?}", key)`, and the legacy model store's key set is the model package's own filename
+   stems (`pre-refactor:src/pages/main/index.vue:82`). A model that provided `Function.png` therefore
+   could draw the Globe key in the legacy version — known built-in and community models simply never
+   shipped that image.
 
-3. **地球键在 BongoCat 里完全不可达。** `bongocat-platform/src/macos.rs` 的 `map_key_code`
-   没有 keycode `63` 的 arm，而 `FlagsChanged` 分支先查表再解码（同文件 `1636-1641`），查不到就计入
-   `unmapped_keys` 丢弃。缺的只是这一个 arm：`ModifierDecoder` 早就认识 63（`modifier_family_bit`
-   里有 `63 => MaskSecondaryFn`）。
+3. **The Globe key is completely unreachable in BongoCat.** `map_key_code` in
+   `bongocat-platform/src/macos.rs` has no arm for keycode `63`, and the `FlagsChanged` branch looks up
+   the table before decoding (same file, `1636-1641`); when the lookup misses it counts the key in
+   `unmapped_keys` and drops it. Only that one arm is missing: `ModifierDecoder` has recognised 63 for
+   a long time (`modifier_family_bit` contains `63 => MaskSecondaryFn`).
 
-4. **`Fn` 不能同时是两个键的名字。** 若地球键取名 `Fn`，旧包里的 `Fn.png`（功能键共享图）与新地球键
-   美术就同名，导入归一化无法区分二者；而本产品不做迁移（AGENTS.md §4.1），用户数据根里已安装的
-   模型不会被重新归一化。结果是按 F3 画出地球图、按地球键画出功能键图——双向回归，且没有能同时满足
-   两边的归一化规则。这不是取舍，是方案本身不成立。
+4. **`Fn` cannot be the name of two keys at once.** If the Globe key were named `Fn`, then the
+   `Fn.png` in old packages (the shared function-key image) and the new Globe key artwork would share
+   a name, and import normalisation could not tell them apart. This product does not migrate (AGENTS.md
+   §4.1), so models already installed in user data roots will not be re-normalised. The result would be
+   pressing F3 to draw the Globe picture and pressing the Globe key to draw the function-key picture —
+   a regression in both directions, with no normalisation rule that can satisfy both sides. This is
+   not a trade-off; the design itself does not work.
 
-5. **地球键不在 HID Keyboard/Keypad 页。** 它是 Apple 厂商页 `0xFF` 的 usage `0x03`（`KeyboardFn`）。
-   任何 `0x04..=0xe7` 式区间都覆盖不到它，所以命名、绑定、两处契约并集都必须显式写出。
+5. **The Globe key is not on the HID Keyboard/Keypad page.** It is Apple vendor page `0xFF`, usage
+   `0x03` (`KeyboardFn`). No `0x04..=0xe7` interval covers it, so naming, bindings, and the union of
+   both contracts must list it explicitly.
 
-## 决策
+## Decision
 
-### 1. 地球键 = `Globe`
+### 1. Globe key = `Globe`
 
-`bongocat-render` 新增 `GLOBE_KEY_USAGE: u16 = 0xff03`（`0xff00 | 0x03` 的折叠值）作为六处共用的
-唯一来源；`bongocat-runtime::PhysicalKey::GLOBE` 就是它，`bongocat-platform` 的 keycode 表也引用它
-而不是重写数值。
+`bongocat-render` adds `GLOBE_KEY_USAGE: u16 = 0xff03` (the folded value `0xff00 | 0x03`) as the single
+source shared by all six places; `bongocat-runtime::PhysicalKey::GLOBE` is that value, and the keycode
+table in `bongocat-platform` also refers to it instead of repeating the number.
 
-不叫 `Fn`：见事实 4。不叫 `GlobeKey`：词表里没有 `*Key` 后缀，而 `KeyA`…`KeyZ` 是 W3C
-`KeyboardEvent.code` 的既有拼写，加后缀会被读成同一族。`Function` 是旧名，但它与功能键回退名 `Fn`
-只差两个字符而意思不同——这个仓库已经被 `Backslash`/`BackSlash` 这类近似名坑过一次（ADR-0050），
-词表里不该再放一对。
+Not `Fn`: see fact 4. Not `GlobeKey`: the vocabulary has no `*Key` suffix, while `KeyA`…`KeyZ` is the
+existing W3C `KeyboardEvent.code` spelling and adding a suffix would make it read as the same family.
+`Function` is the legacy name, but it differs from the function-key fallback name `Fn` by only two
+characters while meaning something different — this repository has already been bitten by a
+near-identical pair such as `Backslash`/`BackSlash` (ADR-0050), and the vocabulary should not carry
+another pair like that.
 
-### 2. `Fn` 保持原义，`Fn.png` 不改名、不迁移
+### 2. `Fn` keeps its original meaning; `Fn.png` is neither renamed nor migrated
 
-`Fn` 是 F1–F24 的共享回退图名，语义本来就正确。改名会把每个现存模型的功能键美术挪到地球键上，
-是对全部现存模型的行为回归，也与"导入要兼容旧图片资源"直接冲突。
+`Fn` is the shared fallback image name for F1–F24, and that meaning is already correct. Renaming it
+would move every existing model's function-key artwork onto the Globe key: a behaviour regression for
+all existing models, and a direct conflict with "import must stay compatible with legacy image
+assets".
 
-地球键与功能键的候选列表**完全不相交**：
+The candidate lists for the Globe key and the function keys are **fully disjoint**:
 
 ```text
 F1 … F24 (0x3a..=0x45, 0x68..=0x73) → F1 … F24, Fn
 0xff03   (Globe)                    → Globe, Function
 ```
 
-模型只提供 `Fn.png` 时地球键画不出来；只提供 `Globe.png` 时功能键画不出来。
+A model that only provides `Fn.png` cannot draw the Globe key; one that only provides `Globe.png`
+cannot draw the function keys.
 
-### 3. 地球键的候选与旧名兼容
+### 3. Globe key candidates and legacy-name compatibility
 
-`Function` 是旧版对同一物理键的可达名，排在最具体名之后。导入归一化把
-`resources/{left-,right-}keys/Function.png` 改名为 `Globe.png`；运行时的 `Function` 候选保证
-**已经安装过**的包（不会被重新归一化）仍然能画。这与 ADR-0038 对 `AltGr` 的处理同构。
+`Function` is the legacy version's reachable name for the same physical key, and it sits after the
+most specific name. Import normalisation renames
+`resources/{left-,right-}keys/Function.png` to `Globe.png`; the runtime `Function` candidate ensures
+that packages **already installed** (which will not be re-normalised) still draw. This is isomorphic to
+ADR-0038's handling of `AltGr`.
 
-### 4. macOS 映射 keycode 63
+### 4. macOS maps keycode 63
 
-`map_key_code` 加 `63 => PhysicalKey::GLOBE.hid_usage()`。Windows 不加：Fn 键由键盘固件处理，
-Raw Input 从不报告它，没有可映射的码。
+`map_key_code` gets `63 => PhysicalKey::GLOBE.hid_usage()`. Windows gets no mapping: the Fn key is
+handled by keyboard firmware and Raw Input never reports it, so there is no code to map.
 
-### 5. Mver 转换补齐 F13–F24
+### 5. Mver conversion fills in F13–F24
 
-`legacy_virtual_key_name` 加 `0x7C..=0x87` → `F13`…`F24`。`VK_F13`…`VK_F24` = `124`…`135` 是
-`windows` crate `Win32/UI/Input/KeyboardAndMouse` 里的连续常量（可离线交叉验证），不是猜的硬件表。
-地球键在旧版码空间里不存在，转换永不产出 `Globe.png`。
+`legacy_virtual_key_name` adds `0x7C..=0x87` → `F13`…`F24`. `VK_F13`…`VK_F24` = `124`…`135` are
+consecutive constants in the `windows` crate's `Win32/UI/Input/KeyboardAndMouse`, which can be
+cross-checked offline; they are not a guessed hardware table. The Globe key does not exist in the
+legacy code space, so conversion never outputs `Globe.png`.
 
-## 明确不做
+## Explicitly not done
 
-- **不重命名 `Fn.png`**，理由见决策 2。
-- **不为地球键新增任何预置美术**：两个预置键盘模型与 `gamepad` 都保持现状，按下地球键不产生任何动作
-  （ADR-0042 的缺图规则）。
-- **不加 Windows 映射**：Fn 由固件处理，Raw Input 不报告。
-- **不猜 Windows 的 F13–F24 扫描码**：仓库此前已在 TODO `P4-MODEL-LEGACY-SOURCE` 判定"缺可依据的
-  扫描码，不猜值"，本次沿用；macOS 侧 Carbon 没有 `kVK_F21`…`kVK_F24`。
-- **不改 `FUNCTION_KEY_USAGES` 的边界**：`Fn` 回退仍只覆盖 `0x3a..=0x45` 与 `0x68..=0x73`。
+- **Do not rename `Fn.png`**, for the reason in Decision 2.
+- **Do not add any built-in artwork for the Globe key**: both built-in keyboard models and `gamepad`
+  stay as they are, and pressing the Globe key produces no action (ADR-0042's missing-image rule).
+- **Do not add a Windows mapping**: Fn is handled by firmware, and Raw Input does not report it.
+- **Do not guess Windows scan codes for F13–F24**: the repository already decided in TODO
+  `P4-MODEL-LEGACY-SOURCE` that there is "no scan code to rely on; do not guess a value", and that
+  decision stands. On macOS, Carbon has no `kVK_F21`…`kVK_F24`.
+- **Do not change the bounds of `FUNCTION_KEY_USAGES`**: the `Fn` fallback still covers only
+  `0x3a..=0x45` and `0x68..=0x73`.
 
-## 残余风险与待验证项（不得当作已确认）
+## Residual risks and items to verify (must not be treated as confirmed)
 
-1. **F21–F24 是"命名到位但两个平台都不可达"**：Windows 扫描码不补（见上），macOS 没有对应 keycode。
-   词表保留它们是为了让模型可以先画图，不是声称平台能报。
-2. **macOS 实机地球键未验证**：`CGEventSourceKeyState(63)` 的周期校正是否会误释放地球键，只有合成事件
-   证据（见验证），真实 HID 状态没测过。
-3. **`Function.png` 兼容路径只有单元测试覆盖**：没有真实用户数据根里的旧模型样本，`Function.png` 在
-   野外是否存在也不确定（它从未随任何已知模型出厂）。
-4. **`Fn` 这个名字仍然容易误读**：它读起来像 Fn 键。本 ADR 选择不动它（改名会回归现存模型），代价是
-   文档必须反复强调；`bongocat-live2d::key_name_candidates` 的文档注释已写明这一点。
-5. **地球键归左手**：与其余键盘区一致，但爪部落点没有实机观感确认。
-6. **`bongocat-overlay` 的预览工具不认地球键**（`preview_input_bindings`，
-   `macos/switch_preview.rs` / `windows/switch_preview.rs`）。该表停留在 ADR-0041 之前的形态，
-   连 F1–F12 都没有，也不感知键位图，
-   ADR-0042 残余风险 4 已记录它是人工诊断工具、本次未收敛。`just preview` 因此不覆盖地球键。
+1. **F21–F24 are "named, but unreachable on both platforms"**: Windows scan codes are not filled in
+   (see above), and macOS has no matching keycodes. The vocabulary keeps them so models can draw the
+   images up front; it does not claim that the platforms can report them.
+2. **The Globe key has not been verified on real macOS hardware**: whether periodic reconciliation with
+   `CGEventSourceKeyState(63)` wrongly releases the Globe key has only synthetic event evidence (see
+   Verification); real HID state has not been tested.
+3. **The `Function.png` compatibility path is covered only by unit tests**: there is no sample of an
+   old model in a real user data root, and it is unclear whether `Function.png` exists in the wild
+   (it never shipped with any known model).
+4. **The name `Fn` is still easy to misread**: it reads like the Fn key. This ADR chooses not to touch
+   it (renaming would regress existing models), at the cost of having to stress the point repeatedly
+   in documentation; the doc comment on `bongocat-live2d::key_name_candidates` already says so.
+5. **The Globe key belongs to the left hand**: consistent with the rest of the keyboard area, but the
+   paw placement has not been confirmed visually on real hardware.
+6. **The `bongocat-overlay` preview tool does not know the Globe key**
+   (`preview_input_bindings`, `macos/switch_preview.rs` / `windows/switch_preview.rs`). That table is
+   stuck in its pre-ADR-0041 form, lacks even F1–F12, and is unaware of key images. ADR-0042 residual
+   risk 4 already records that it is a manual diagnostic tool and was not brought in line in this
+   change. `just preview` therefore does not cover the Globe key.
 
-## 验证
+## Verification
 
-已完成（2026-09-19，本机 macOS / aarch64）：
+Completed (2026-09-19, local macOS / aarch64):
 
-- `bongocat-live2d` 55 测试（新增 2）：
-  `the_globe_key_never_shares_an_image_with_the_function_row` 断言 `0xff03` 的候选恰为
-  `["Globe", "Function"]`、F1–F24 的候选不含 `Globe`/`Function`，并用合成资源断言 `Fn.png` 画不出
-  地球键、`Globe.png` 与 `Function.png` 都画不出功能键；
-  `every_key_image_name_the_conversion_can_install_resolves_to_a_key`（见 ADR-0050）。
-- `bongocat-platform` 62 测试（新增 1）：
-  `this_adapter_reports_f1_through_f20_and_the_globe_key_only` 遍历全部 `u16` keycode，断言可达功能键
-  恰为 `0x3a..=0x45` ∪ `0x68..=0x6f`（F1–F20），且 `0xff03` 是唯一不在 `0x07` 页的产出；
-  `mac_key_codes_map_to_usb_hid_usages` 补 `map_key_code(63) == Some(PhysicalKey::GLOBE)`。
-- `bongocat-runtime` 74 测试（新增 1）：
-  `the_globe_key_projects_through_the_model_snapshot_like_any_other_key` 走完
-  input → binding → `model_snapshot`，证明这条路径不按下标索引 usage、不窄化成 `u8`，且未绑定时完全惰性。
-- `bongocat-app` `--lib`（新增 1）：`the_globe_key_binds_only_for_a_model_that_ships_its_image` 断言
-  四个预置/已安装模型都不绑地球键，而提供 `Globe.png` 或 `Function.png` 的模型绑到左手。
-- `bongocat-model`（新增 2）：`the_globe_key_image_is_renamed_from_its_pre_rename_stem` 断言
-  `Function.png` → `Globe.png` 且 `Fn.png` 原样保留。
-- **变异验证**：6 处改动逐个还原（删命名 arm、删 keycode arm、删归一化项、把 `BackSlash` 改回旧拼写、
-  删 F13 arm、删绑定语句），对应测试全部变红（exit 101），随后逐个还原并复核文件内容一致。
+- `bongocat-live2d`, 55 tests (2 new):
+  `the_globe_key_never_shares_an_image_with_the_function_row` asserts that the candidates for `0xff03`
+  are exactly `["Globe", "Function"]`, that the F1–F24 candidates contain neither `Globe` nor
+  `Function`, and uses synthetic assets to assert that `Fn.png` cannot draw the Globe key and that
+  neither `Globe.png` nor `Function.png` can draw a function key;
+  `every_key_image_name_the_conversion_can_install_resolves_to_a_key` (see ADR-0050).
+- `bongocat-platform`, 62 tests (1 new):
+  `this_adapter_reports_f1_through_f20_and_the_globe_key_only` iterates over every `u16` keycode and
+  asserts that the reachable function keys are exactly `0x3a..=0x45` ∪ `0x68..=0x6f` (F1–F20) and that
+  `0xff03` is the only output outside the `0x07` page;
+  `mac_key_codes_map_to_usb_hid_usages` adds `map_key_code(63) == Some(PhysicalKey::GLOBE)`.
+- `bongocat-runtime`, 74 tests (1 new):
+  `the_globe_key_projects_through_the_model_snapshot_like_any_other_key` runs the full path
+  input → binding → `model_snapshot`, proving that it does not index usages by position, does not
+  narrow to `u8`, and is completely inert when unbound.
+- `bongocat-app` `--lib` (1 new): `the_globe_key_binds_only_for_a_model_that_ships_its_image` asserts
+  that none of the four built-in/installed models binds the Globe key, while a model that provides
+  `Globe.png` or `Function.png` binds it to the left hand.
+- `bongocat-model` (2 new): `the_globe_key_image_is_renamed_from_its_pre_rename_stem` asserts
+  `Function.png` → `Globe.png` and that `Fn.png` is kept as it is.
+- **Mutation verification**: each of the six changes was reverted one at a time (remove the naming
+  arm, remove the keycode arm, remove the normalisation entry, change `BackSlash` back to the old
+  spelling, remove the F13 arm, remove the binding statement). The corresponding tests all turned red
+  (exit 101); each change was then restored and the file contents were checked to match.
 
-**未运行**：macOS 实机地球键与爪部观感、Windows 实机、真实社区模型回归、UI 实机点击。
+**Not run**: the Globe key and paw placement on real macOS hardware, real Windows hardware, regression
+on real community models, and clicking in the real UI.

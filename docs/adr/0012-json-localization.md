@@ -1,66 +1,102 @@
 # ADR-0012: JSON Localization
 
-状态：已接受（2026-09-10；2026-10-06、2026-10-26 修订）
+Status: Accepted (2026-09-10; revised 2026-10-06, 2026-10-26)
 
-## 决策
+## Decision
 
-BongoCat 使用 `rust-i18n = 4.2.4` 加载编译期嵌入的 JSON 语言资源。应用层资源由独立的 `bongocat-i18n` crate 管理，默认语言为 `en-US`，已落地的语言为 `zh-CN`、`zh-TW`、`ar-SA`、`vi-VN`、`pt-BR`、`ko-KR`、`fr-FR` 与 `ru-RU`。
+BongoCat uses `rust-i18n = 4.2.4` to load compile-time embedded JSON language resources.
+Application-level resources are managed by the separate `bongocat-i18n` crate; the default
+language is `en-US`, and the shipped languages are `zh-CN`, `zh-TW`, `ar-SA`, `vi-VN`,
+`pt-BR`, `ko-KR`, `fr-FR`, and `ru-RU`.
 
-**语言命名采用带地区子标签的提名式**，与 `en-US` 一致：一份语言只发一份 catalog，地区子标签提名这份文案所依据的主要变体，并不声称 catalog 未携带的地区特化。`en-US` 本身也是这种名字——它同样服务 `en-GB`。
+**Language naming uses a nominating style with a region subtag**, consistent with `en-US`:
+one catalog ships per language, the region subtag nominates the primary variety the copy
+was written in, and it does not claim a regional specialization the catalog does not carry.
+`en-US` is itself this kind of name — it also serves `en-GB`.
 
-**解析走 RFC 4647 的 language-subtag fallback**（浏览器 `Intl`、CLDR 与操作系统自身的做法）：
-按 primary subtag 匹配已发布 catalog，`ar`/`ar-EG`/`ar_MA`/`ar-SA` 全部落到 `ar-SA`，`vi` 与
-`vi-VN` 全部落到 `vi-VN`，`pt`/`pt-PT`/`pt-BR` 全部落到 `pt-BR`，`ko` 与 `ko-KR` 全部落到 `ko-KR`，
-`fr`/`fr-CA`/`fr-BE`/`fr-CH` 全部落到 `fr-FR`，`ru` 与各俄语地区标签全部落到 `ru-RU`，
-`en`/`en-GB` 全部落到 `en-US`。
-因此机器实际上报的 tag 几乎总不是 catalog 自身的名字，而 primary subtag 匹配让它们收敛到同一份
-文案，而不是各自回退英文。`pt-BR` 尤其说明这件事的必要性：葡萄牙语没有单一写法，catalog 只发
-一种变体，报 `pt-PT` 的机器读到的也是它。
+**Resolution uses RFC 4647 language-subtag fallback** (the approach of browser `Intl`,
+CLDR, and operating systems themselves): matching the primary subtag against the shipped
+catalogs maps `ar`/`ar-EG`/`ar_MA`/`ar-SA` all to `ar-SA`, `vi` and `vi-VN` all to
+`vi-VN`, `pt`/`pt-PT`/`pt-BR` all to `pt-BR`, `ko` and `ko-KR` all to `ko-KR`,
+`fr`/`fr-CA`/`fr-BE`/`fr-CH` all to `fr-FR`, `ru` and all Russian region tags to `ru-RU`,
+and `en`/`en-GB` all to `en-US`.
+A machine's reported tag is therefore almost never the catalog's own name, and primary
+subtag matching converges them onto the same copy rather than each falling back to English.
+`pt-BR` illustrates why this is needed: Portuguese has no single spelling, the catalog ships
+only one variety, and a machine reporting `pt-PT` reads it too.
 
-**语言枚举的变体名按语言本身命名，不带地区**：`Arabic`、`Vietnamese`、`Portuguese`、`Korean`、
-`French`、`Russian` 各自服务整个语言，地区子标签只是提名，`PortugueseBrazil` 这类名字会声称 catalog 并不携带的地区特化。
-语言下拉里的名称按 endonym 规则写成本地人自称语言的名字，同样不附地区后缀——`Português` 而不是
-`Português (Brasil)`，`العربية` 而不是 `العربية (السعودية)`，`한국어` 而不是 `한국어(대한민국)`，
-`Français` 而不是 `Français (France)`，`Русский` 而不是 `Русский (Россия)`，对应的 i18n key 也只写
-`portuguese`、`arabic`、`korean`、`french`、`russian`。`ChineseSimplified` 是唯一保留限定词的名字，
-因为它命中的确实是脚本分叉：`zh` 下的简繁是两种书写体系。
+**Variant names in the language enumeration are named after the language itself, without a
+region**: `Arabic`, `Vietnamese`, `Portuguese`, `Korean`, `French`, and `Russian` each
+serve the whole language; region subtags only nominate, and names like `PortugueseBrazil`
+would claim a regional specialization the catalog does not carry.
+Names in the language dropdown use endonym rules — the name local speakers call the
+language, likewise without a region suffix: `Português` rather than `Português (Brasil)`,
+`العربية` rather than `العربية (السعودية)`, `한국어` rather than `한국어(대한민국)`,
+`Français` rather than `Français (France)`, `Русский` rather than `Русский (Россия)`, and
+the corresponding i18n keys are only `portuguese`, `arabic`, `korean`, `french`, `russian`.
+`ChineseSimplified` is the only name that keeps a qualifier, because it really does hit a
+script split: Simplified and Traditional under `zh` are two different writing systems.
 
-`zh` 是唯一不能只看 primary subtag 的情形：简繁是不同书写体系而非地区变体，因此两种写法各发
-一份 catalog（`zh-CN` 简体、`zh-TW` 繁体），并在 `zh` 分支内按书写体系子标签直接分流，不进入
-下面的 subtag 循环。`hant` 与 `TW`/`HK`/`MO` 判为繁体，`hans` 与其余 `zh` 标签判为简体——两种
-拼写都要覆盖，因为平台只报地区子标签时 `TW`/`HK`/`MO` 是唯一可用的线索。
-`bongocat-config` 的 `Language::from_system_locale` 与 `bongocat-i18n::locale_code` 各做一次
-同样的判定：两个 crate 之间不存在依赖方向，不能共用一个 helper，行为必须由测试对齐。
+`zh` is the one case that cannot be decided by the primary subtag alone: Simplified and
+Traditional are different writing systems rather than regional variants, so each writing
+system ships its own catalog (`zh-CN` Simplified, `zh-TW` Traditional) and is routed inside
+the `zh` branch by script subtag directly, without entering the subtag loop below. `hant`
+and `TW`/`HK`/`MO` are judged Traditional; `hans` and the remaining `zh` tags are judged
+Simplified — both spellings must be covered because `TW`/`HK`/`MO` are the only available
+clue when a platform reports only the region subtag.
+`bongocat-config`'s `Language::from_system_locale` and `bongocat-i18n::locale_code` each
+make the same determination: there is no dependency direction between the two crates, so
+they cannot share one helper, and tests must keep their behavior aligned.
 
-语言文件放在 `crates/bongocat-i18n/locales/`，每种语言一个 JSON 文件，使用 `_version: 1`
-和真正嵌套的领域结构。`rust-i18n` 在编译期将嵌套路径解析为查找 key；JSON 源文件本身不得使用
-点号分隔的扁平 key。Rust UI 在文案实际使用处直接引用稳定的领域路径，不内嵌翻译文本或维护
-enum 到 key 的集中映射。
+Language files live in `crates/bongocat-i18n/locales/`, one JSON file per language, using
+`_version: 1` and a genuinely nested domain structure. `rust-i18n` resolves nested paths
+into lookup keys at compile time; the JSON source files themselves must not use dot-
+separated flat keys. Rust UI code refers directly to stable domain paths where the copy is
+used, neither embedding translated text nor maintaining a central enum-to-key map.
 
-新增一种语言是一次**数据加注册**的改动，不改变本 ADR 的任何结构决定：写一份与 `en-US` 同
-key、同占位符的 JSON，然后在 `build.rs` 的 `CATALOGS`、`Language`/`SettingsLanguage` 两个
-枚举及其 `code`/`catalog_locale`/`from_system_locale`/`resolve`、`settings_language_display_name`
-和 `tools/validate-locales.py` 的 `EXPECTED_LOCALES` 中各加一项。语言下拉里每种语言用自身
-文字书写（endonym），而不是当前窗口语言的名字。
+Adding a language is a **data plus registration** change that does not alter any structural
+decision of this ADR: write a JSON file with the same keys and placeholders as `en-US`, then
+add one entry in `CATALOGS` in `build.rs`, in the `Language`/`SettingsLanguage` enums and
+their `code`/`catalog_locale`/`from_system_locale`/`resolve`,
+`settings_language_display_name`, and `EXPECTED_LOCALES` in `tools/validate-locales.py`.
+Each language in the language dropdown is written in its own script (endonym), not in the
+name used by the current window language.
 
-## 约束
+## Constraints
 
-- 翻译 key 使用小写 `snake_case`，按 `navigation`、`settings`、`models`、`shortcuts`、
-  `diagnostics`、`about`、`actions`、`status` 和 `errors` 等领域分层；字段名必须表达具体上下文。
-- 插值使用 `rust-i18n` 的 `%{name}` 语法；所有语言必须保持相同的占位符集合。
-- 找不到语言或 key 时回退到 `en-US`；`system` 在配置/平台层先解析为受支持语言。
-- GPUI 语言切换通过已有带 revision 的设置 snapshot 触发重绘；本地化查询不进入 overlay frame loop。
-- 新文案必须先加入 JSON，再由 Rust 使用 key；禁止在 `.rs` 中新增自然语言翻译文本。
-- `bongocat-i18n` 是唯一调用 `rust_i18n::i18n!` 的 catalog owner。UI 使用其 `text(locale, key)`
-  facade，并在使用点写出 key；不得为 UI crate 再初始化同一份 catalog 或依赖全局 locale。
-- 测试/CI 必须检查 JSON 可解析、语言 key 集合相同、值为非空字符串且占位符集合一致。
-  语言清单只在 `crates/bongocat-i18n/src/tests/mod.rs` 的 `LOCALES` 一处枚举，各条比较型测试
-  都遍历它，因此新增语言不会让某条比较悄悄少覆盖一种语言。
-- UI 文案的书写约定见 `docs/localization-copy-conventions.md`。当前已落地的一条：**省略号一律写
-  单个 `…`（U+2026，视觉上是三个点）**，禁止中文排版习惯的 `……`（六个点）与拉丁写法的 ASCII
-  `...`——同一个 key 由所有语言共用，写法必须与语言无关。该规则由 `tools/validate-locales.py`
-  机械强制，不依赖 review。
+- Translation keys use lower-case `snake_case` and are layered by domain:
+  `navigation`, `settings`, `models`, `shortcuts`, `diagnostics`, `about`, `actions`,
+  `status`, and `errors`; field names must express the specific context.
+- Interpolation uses `rust-i18n`'s `%{name}` syntax; every language must keep the same set
+  of placeholders.
+- A missing language or key falls back to `en-US`; `system` is first resolved to a
+  supported language at the configuration/platform layer.
+- GPUI language switching triggers a redraw through the existing revisioned settings
+  snapshot; localization lookups do not enter the overlay frame loop.
+- New copy must first be added to JSON and then used by Rust through its key; adding new
+  natural-language translation text in `.rs` files is forbidden.
+- `bongocat-i18n` is the only catalog owner calling `rust_i18n::i18n!`. The UI uses its
+  `text(locale, key)` facade and writes the key at the use site; a UI crate must not
+  initialize the same catalog again or depend on a global locale.
+- Tests/CI must check that the JSON is parseable, that language key sets are equal, that
+  values are non-empty strings, and that placeholder sets match. The language list is
+  enumerated in only one place, `LOCALES` in `crates/bongocat-i18n/src/tests/mod.rs`, and
+  every comparison test iterates it, so adding a language cannot silently leave a
+  comparison covering one language fewer.
+- UI copy writing conventions are in `docs/localization-copy-conventions.md`. One rule
+  currently in place: **write the ellipsis as a single `…` (U+2026, visually three dots)**;
+  the Chinese typographic habit `……` (six dots) and the Latin ASCII `...` are forbidden —
+  one key is shared by all languages, so the spelling must be language-independent. The
+  rule is mechanically enforced by `tools/validate-locales.py`, not left to review.
 
-## 取舍
+## Trade-offs
 
-`gpui-kit` 的底层 `gpui-component` 也使用 `rust-i18n`，因此依赖生态一致。`rust-i18n` 与传递的 `rust-i18n-macro`／`rust-i18n-support` 必须停在同一个补丁序列：4.2.4 的宏展开调用 `rust_i18n::replace_patterns_cow`，只存在于 4.2.4 的运行时 crate，跨版本混用会让 `gpui-component` 与 `bongocat-i18n` 同时编译失败。JSON 比 YAML/TOML 更适合现有前端资源、翻译工具和跨语言校验；本方案不引入 Fluent 的复数/选择语法。若后续产品需要复杂 ICU/Fluent 消息，应另行提交 ADR，不在业务代码中混用第二套格式。
+`gpui-component` underneath `gpui-kit` also uses `rust-i18n`, so the dependency ecosystem
+is consistent. `rust-i18n` and its transitive `rust-i18n-macro`/`rust-i18n-support` must
+stay on the same patch series: the 4.2.4 macro expansion calls
+`rust_i18n::replace_patterns_cow`, which exists only in the 4.2.4 runtime crate, and mixing
+versions makes both `gpui-component` and `bongocat-i18n` fail to compile. JSON fits the
+existing front-end resources, translation tools, and cross-language validation better than
+YAML/TOML; this approach does not introduce Fluent's plural/select syntax. If the product
+later needs complex ICU/Fluent messages, a separate ADR should be submitted rather than
+mixing a second format into business code.

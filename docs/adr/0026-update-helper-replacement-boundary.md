@@ -1,68 +1,33 @@
 # ADR-0026: Update Helper Replacement Boundary
 
-状态：已被 ADR-0029 取代（2026-09-13）
+Status: Superseded by ADR-0029 (2026-09-13)
 
-## 背景
+## Background
 
-ADR-0021 至 ADR-0025 已将 manifest、artifact URL、下载和 staging 限制为不可变、已验证的
-项目类型。它们不授权网络 worker、GPUI 或 installer 写入正在运行的 product files。若将这一
-边界隐含在后续 helper 中，path substitution、部分替换、权限扩大和 rollback 降级都会绕过已有
-的签名与 anti-rollback 结论。
+ADR-0021 through ADR-0025 already constrain the manifest, artifact URL, download and staging to immutable, verified project types. They do not authorize a network worker, GPUI or installer to write into running product files. Leaving this boundary implicit in a later helper would let path substitution, partial replacement, privilege expansion and rollback downgrades bypass the existing signing and anti-rollback conclusions.
 
-## 威胁模型
+## Threat Model
 
-- 不可信输入包括 update endpoint、manifest transport、artifact bytes、staging directory contents、
-  product directory contents、环境变量、当前工作目录和用户可修改的 registry/launch arguments。
-- 可信输入只包括编译进当前 app 的环境、target/arch、trust key、当前 installation root，和由
-  VerifiedArtifact 只读 accessor 传递的 release identity、精确长度、digest 与 staging file。
-  私钥、endpoint 配置和任意用户配置均不进入 helper。
-- helper 与 app 同为当前用户权限；它不得请求 elevation、安装 service/driver、写入 HKLM、修改其他
-  用户 profile，或以 Development/Production 用户数据目录作为 product replacement source/target。
-- 被攻击者替换、删除或锁定的 app/helper/staging file 必须导致失败关闭和保留已知可运行 product，
-  而不是重试到另一路径或启动未知 binary。
+- Untrusted input includes the update endpoint, manifest transport, artifact bytes, staging directory contents, product directory contents, environment variables, the current working directory, and user-modifiable registry/launch arguments.
+- Trusted input includes only the environment compiled into the current app, target/arch, trust key, current installation root, and the release identity, exact length, digest and staging file passed through the VerifiedArtifact read-only accessor. Private keys, endpoint configuration and arbitrary user configuration do not enter the helper.
+- The helper runs with the same permissions as the app, under the current user; it must not request elevation, install a service/driver, write to HKLM, modify another user's profile, or use Development/Production user data directories as product replacement source/target.
+- An app/helper/staging file replaced, deleted or locked by an attacker must fail closed and keep the known working product, rather than retrying another path or launching an unknown binary.
 
-## 决策
+## Decision
 
-- update helper 是独立、平台限定的 Rust owner，不属于 bongocat-update、runtime 或 GPUI。它只在
-  app 完成 shutdown coordinator 的停止 frame tick、输入、runtime、config flush、audio/renderer/overlay
-  release 后启动；app 必须等待 helper acknowledgement 或将本次更新报告为未安装。helper 不接受裸
-  URL、manifest、target、版本、安装目录或 shell command-line replacement request。
-- 调用方传入的 installation root 必须等于平台固定的 current-user product root。Windows 为
-  $LOCALAPPDATA\Programs\BongoCat，macOS 为当前已签名 .app bundle；helper 在写入前重新解析
-  root、拒绝 reparse point/symlink/非目录和任何与当前 target/arch 不一致的 payload。它绝不从
-  StorageLayout 的 config、state、models、backups、logs 或 updates root 导出安装路径。
-- helper 只接受同一环境 UpdateDownloadCoordinator 完成的唯一 staging file，重新检查 regular-file
-  identity、所有权、无 link、精确 byte length 与 SHA-256，并执行对应 OS package signature/integrity
-  verification。解包后的每个 product file 必须保持在 private same-volume work directory，拒绝 link、
-  absolute path、path traversal 和已有 uninstaller；不允许把 archive entry 直接写入 product root。
-- 替换采用 prepare -> validate -> commit：先在 product root 同卷创建全新的 private candidate directory，
-  验证 candidate 的 target/arch、required resources、OS signature 与 executable launchability；再将
-  current root 原子重命名为唯一 rollback directory，将 candidate 原子重命名为 current root。任何
-  prepare/validate/commit failure 都不得删除 current root。commit 后 launch failure、health timeout 或
-  explicit failure acknowledgement 必须在同一 helper invocation 内将 rollback directory 原子恢复；成功
-  acknowledgement 后才删除 rollback directory。
-- 同一 installation root 一次只允许一个 helper。lock/pid ownership 失效、父进程未退出、超时、unexpected
-  child process 或 ambiguous recovery state 都停止替换并保留可诊断的 anonymous failure code。下一次
-  launch 仅可在验证 current/rollback 两个固定 sibling 的签名与 target 后恢复其中一个；不得猜测、
-  merge 或扫描其他目录。
-- helper 不联网、不解析 JSON、不检查更新、不记录 URL、路径、按键、artifact 内容或签名材料。日志只记录
-  stable replacement phase/error code、environment、target 和 release sequence；其保留策略服从应用
-  diagnostics contract。Windows NSIS installer 继续只用于初始/显式 per-user packaging，不成为
-  background update executor。
+- The update helper is an independent, platform-scoped Rust owner, not part of bongocat-update, runtime or GPUI. It starts only after the app has completed the shutdown coordinator's steps: stop frame tick, input, runtime, config flush, audio/renderer/overlay release; the app must wait for the helper acknowledgement or report the update as not installed. The helper does not accept raw URLs, manifests, targets, versions, install directories or shell command-line replacement requests.
+- The installation root passed by the caller must equal the platform-fixed current-user product root. On Windows this is `$LOCALAPPDATA\Programs\BongoCat`, and on macOS it is the current signed `.app` bundle; the helper re-resolves the root before writing, rejects reparse points/symlinks/non-directories and any payload whose target/arch does not match the current one. It never derives the installation path from StorageLayout's config, state, models, backups, logs or updates root.
+- The helper accepts only the single staging file completed by the same-environment UpdateDownloadCoordinator, rechecks regular-file identity, ownership, absence of links, exact byte length and SHA-256, and performs the corresponding OS package signature/integrity verification. Each unpacked product file must stay in a private same-volume work directory; links, absolute paths, path traversal and any existing uninstaller are rejected; archive entries may not be written directly into the product root.
+- Replacement uses prepare -> validate -> commit: first create a fresh private candidate directory on the same volume as the product root, validate the candidate's target/arch, required resources, OS signature and executable launchability; then atomically rename the current root to a unique rollback directory and atomically rename the candidate to the current root. No prepare/validate/commit failure may delete the current root. After commit, a launch failure, health timeout or explicit failure acknowledgement must atomically restore the rollback directory within the same helper invocation; the rollback directory is deleted only after a success acknowledgement.
+- Only one helper is allowed per installation root at a time. Lost lock/pid ownership, a parent process that has not exited, a timeout, an unexpected child process or an ambiguous recovery state all stop replacement and keep a diagnosable anonymous failure code. The next launch may recover one of the two fixed sibling roots, current/rollback, only after verifying its signature and target; it must not guess, merge or scan other directories.
+- The helper does not use the network, parse JSON, check for updates, or log URLs, paths, keys, artifact content or signing material. Logs record only the stable replacement phase/error code, environment, target and release sequence; retention follows the application diagnostics contract. The Windows NSIS installer remains for initial/explicit per-user packaging only and does not become a background update executor.
 
-## 验证
+## Verification
 
-- 平台 contract tests 覆盖拒绝裸输入、root/staging link substitution、path traversal、cross-environment、
-  cross-target、invalid signature、concurrent helper、parent alive、prepare failure、atomic commit failure、
-  launch/health failure rollback 与成功后 cleanup。
-- Windows 10 1903+ 和 Windows 11 以非管理员 profile 验证 lock、upgrade、rollback、
-  uninstall 后无残留和 Development/Production 数据保留；macOS 12+ 验证 ad-hoc signed bundle、
-  quarantine、rollback 和 data preservation。Developer ID 公证与 Authenticode 不在产品范围内。
-- 断电/kill fault injection 在每个 prepare/rename/acknowledgement 点重启，断言只会启动完整已验证的
-  current 或 rollback product，且 never deletes user data。
+- Platform contract tests cover rejection of raw input, root/staging link substitution, path traversal, cross-environment, cross-target, invalid signature, concurrent helper, parent alive, prepare failure, atomic commit failure, launch/health failure rollback and cleanup after success.
+- Windows 10 1903+ and Windows 11 verify lock, upgrade, rollback, no leftovers after uninstall and Development/Production data preservation under a non-administrator profile; macOS 12+ verifies the ad-hoc signed bundle, quarantine, rollback and data preservation. Developer ID notarization and Authenticode are out of product scope.
+- Power-loss/kill fault injection restarts at every prepare/rename/acknowledgement point and asserts that only a complete verified current or rollback product ever starts, and that user data is never deleted.
 
-## 后续边界
+## Later Boundaries
 
-本 ADR 不实现 helper、OS signature verification、archive format、health protocol、endpoint、公钥或
-release hosting。每个实现需要独立平台代码、自动化与实机证据；在上述验证通过前，更新安装和 stable
-发布仍不可宣称完成。
+This ADR does not implement the helper, OS signature verification, archive format, health protocol, endpoint, public key or release hosting. Each implementation needs independent platform code, automated tests and on-device evidence; until the verification above passes, update installation and stable release may still not be claimed complete.

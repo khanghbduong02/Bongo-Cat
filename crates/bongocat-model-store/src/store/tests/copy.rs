@@ -11,7 +11,7 @@ fn successful_import_reports_all_stages_and_final_copy_totals() {
     store
         .import_with_observer(
             ModelId::parse("observed").expect("model id"),
-            fixture("非 ASCII 模型"),
+            fixture("Mô hình không ASCII"),
             |update| progress.borrow_mut().push(update),
             || false,
         )

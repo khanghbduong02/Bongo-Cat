@@ -394,8 +394,11 @@ fn selecting_a_folder_enters_the_shared_source_reading_state(cx: &mut TestAppCon
 
 #[test]
 fn the_suggested_title_is_the_chosen_folders_own_name() {
-    let root = PathBuf::from("/private/我的猫 · 标准模式");
-    assert_eq!(suggested_model_title(&root), "我的猫 · 标准模式");
+    let root = PathBuf::from("/private/Mèo của tôi · Chế độ tiêu chuẩn");
+    assert_eq!(
+        suggested_model_title(&root),
+        "Mèo của tôi · Chế độ tiêu chuẩn"
+    );
     // A path with no name of its own has nothing to suggest, so the page falls
     // back to the placeholder the service also uses.
     assert_eq!(suggested_model_title(&PathBuf::from("/")), "custom-model");
@@ -411,7 +414,7 @@ fn nested_candidate(label: &str) -> SettingsModelSourceCandidate {
 #[gpui_kit::test]
 fn a_single_nested_model_skips_selection_and_is_reinspected(cx: &mut TestAppContext) {
     let (view, visual, endpoint) = settings_view_with_endpoint(cx);
-    let model = nested_candidate("one/deep/猫");
+    let model = nested_candidate("one/deep/mèo");
     view.update(visual, |view, cx| {
         view.model_import.source_root = Some(PathBuf::from("/selected"));
         view.apply_model_source_content(
@@ -421,7 +424,7 @@ fn a_single_nested_model_skips_selection_and_is_reinspected(cx: &mut TestAppCont
             cx,
         );
         assert!(view.model_import.model_selection_dialog.is_none());
-        assert_eq!(view.model_import.title, "猫");
+        assert_eq!(view.model_import.title, "mèo");
         assert!(view.model_import.queued_sources.is_empty());
     });
     visual.run_until_parked();
@@ -439,7 +442,7 @@ fn a_single_nested_model_skips_selection_and_is_reinspected(cx: &mut TestAppCont
         panic!("import");
     };
     assert_eq!(request.source_root, model.source_root);
-    assert_eq!(request.title, "猫");
+    assert_eq!(request.title, "mèo");
     assert!(request.selected_mver_modes.is_empty());
 }
 
@@ -451,7 +454,7 @@ fn model_selection_survives_render_and_empty_selection_cannot_start_a_run(cx: &m
         view.model_import.title = "Collection".to_owned();
         view.apply_model_source_content(
             SettingsModelSourceContent::Folder {
-                models: vec![nested_candidate("a/猫"), nested_candidate("b/猫")],
+                models: vec![nested_candidate("a/mèo"), nested_candidate("b/mèo")],
             },
             cx,
         );

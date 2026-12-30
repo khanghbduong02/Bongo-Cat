@@ -1,211 +1,261 @@
-# 更新日志书写规范
+# Changelog Writing Conventions
 
-> **文档性质：规范性约定。** 本文说明 `CHANGELOG.md` 与 `CHANGELOG.zh-CN.md` 的条目粒度、
-> 分段标题、版本标题与发布提交格式。修改时机和判断流程以 `AGENTS.md` §9.5 为准；
-> 目标架构仍以 `docs/technical-design.md` 和 `docs/adr/` 为准。
+> **Document type: normative convention.** This document defines the entry granularity,
+> section headings, version headings and release commit format for `CHANGELOG.md` and
+> `CHANGELOG.vi-VN.md`. When to edit an entry and how to decide follow `AGENTS.md` §9.5;
+> the target architecture still follows `docs/technical-design.md` and `docs/adr/`.
 >
-> UI 文案的书写规范另见 `docs/localization-copy-conventions.md`；该文 §1.2 明确把
-> `CHANGELOG` 排除在自己的适用范围之外，所以两套规范互不覆盖。
+> UI copy conventions are documented separately in `docs/localization-copy-conventions.md`;
+> §1.2 of that document explicitly excludes `CHANGELOG` from its scope, so the two sets of
+> rules do not overlap.
 
-适用范围：两份应用 CHANGELOG 与两份插件 CHANGELOG。§1 的固定词表只约束
-**版本条目内**的变更分段标题，
-版本标题（`## <version> - <date>`）另见 §2。
+Scope: both application changelogs and both plugin changelogs. The fixed vocabulary in §1
+only governs change section headings **inside a version entry**; version headings
+(`## <version> - <date>`) are covered in §2.
 
-## 0. 条目是 PR 的交付摘要，不是开发记录
+## 0. An entry is a PR delivery summary, not a development log
 
-**一个 PR 在每种语言中至多一条。** 只写最终交付给用户的主要变化，选一个最合适的 section，
-不按 commit、子功能或开发中的修复逐项追加。同一 PR 尚未发布功能的卡片样式调整、交互修复、
-命名调整和测试补全均不另写；只有核心交付改变或摘要失实、缺少必要升级提醒时才改写原条目。
-纯内部或文档 PR 可以不写。完整判断流程、检查范围与提交/推送前检查见 `AGENTS.md` §9.5。
+**A PR contributes at most one entry per language.** Write only the main change finally
+delivered to users, choose the single most fitting section, and do not add items per
+commit, per sub-feature or per fix made during development. Card style adjustments,
+interaction fixes, naming changes and test additions for a feature that is still
+unreleased in the same PR are not written separately; rewrite the original entry only when
+the core delivery changes, the summary becomes inaccurate, or a necessary upgrade notice
+is missing. Purely internal or documentation PRs may skip the changelog. The complete
+decision process, review scope and pre-commit/pre-push checks are in `AGENTS.md` §9.5.
 
-例如，插件系统 PR 只需一条“新增插件系统与插件中心，支持插件管理和模型窗口扩展，提供番茄时钟、
-按键音效插件。”；不要再为该 PR 内的按钮修复、卡片布局、插件改名等分别写“界面”或“问题修复”。
-相关细节保留在 PR 正文、ADR 或任务报告，不改写已发布历史，也不合并其他 PR 的条目。
+For example, a plugin-system PR needs only one entry: "Added the plugin system and Plugin
+Center, with plugin management and model-window extension, and shipped the Pomodoro and
+Key Sounds plugins."; do not also write separate "Interface" or "Bug Fixes" entries for
+button fixes, card layout or plugin renames within that PR. Keep related details in the
+PR body, ADR or task report; do not rewrite released history or merge entries from other
+PRs.
 
-§1.5 的自动校验覆盖格式与双语一致性，不判断 PR 归属或开发细节是否值得发布；后者必须按上述
-流程审查，不能把格式校验通过当作内容合规。
+The automated checks in §1.5 cover format and bilingual consistency; they do not judge PR
+ownership or whether development details are worth publishing. That must be reviewed by
+the process above, and a green format check is not proof of content compliance.
 
-## 1. 分段标题只能取自固定词表
+## 1. Section headings may only come from the fixed vocabulary
 
-**规则：一个分段标题由一个 emoji 加一个固定文案组成，英文侧和中文侧各自只能从词表里取。**
+**Rule: a section heading consists of one emoji plus one fixed label, and the English side
+and the Vietnamese side may each only take labels from the vocabulary.**
 
-插件更新日志的层级比应用更深一层：插件名称是插件名称，变更分类仍然使用同一份
-「emoji + 文案」词表，例如 `#### ✨ Features` / `#### ✨ 新功能`。因此插件可以
-直接复用应用已有的所有分类，不为插件另造标题或翻译。
+The plugin changelog has one more level than the application changelog: plugin names are
+plugin names, while change categories still use the same "emoji + label" vocabulary, for
+example `#### ✨ Features` / `#### ✨ Tính năng`. Plugins therefore reuse every existing
+application category directly; do not invent plugin-specific headings or translations.
 
-发布时 `just release-notes` 会把两份 changelog 的同一条目**拼成同一份文档**（GitHub
-release 正文和 App 内更新窗口读的是同一个文件），读者会在同一段文字里连续看到中英文。
-如果分段标题是临时想出来的，就会出现"中文条目有这一节、英文条目没有"或"同一节两种
-叫法"，而读者无从判断这是漏译还是本来就不同。
+At release time `just release-notes` **joins the same entry from the two changelogs into
+one document** (the GitHub release body and the in-app update window read the same file),
+so a reader sees English and Vietnamese next to each other in one text. If section
+headings are made up on the spot, one language can have a section the other does not, or
+the same section can have two names, and the reader cannot tell whether a translation is
+missing or the sections are genuinely different.
 
-因此**词表按 emoji 索引**：emoji 是这一节的标识，两侧文案是它的固定写法。
+Therefore **the vocabulary is indexed by emoji**: the emoji identifies the section, and
+the two labels are its fixed spellings.
 
-| Emoji | 英文 | 中文 |
+| Emoji | English | Tiếng Việt |
 | --- | --- | --- |
-| ⚠️ | Upgrade Notice | 升级说明 |
-| ✨ | Features | 新功能 |
-| 🐛 | Bug Fixes | 问题修复 |
-| ⚡️ | Performance | 性能优化 |
-| 🔐 | Security | 安全 |
-| ⬆️ | Dependencies | 依赖更新 |
-| 🗑️ | Removals | 移除 |
-| 🎨 | Interface | 界面 |
-| 🌍 | Localization | 本地化 |
-| ⚙️ | Configuration | 配置 |
-| 🧪 | Testing | 测试 |
-| ♻️ | Refactoring | 重构 |
-| 🔧 | Maintenance | 维护 |
-| 📝 | Documentation | 文档 |
-| ⏪ | Reverts | 回退 |
-| 💻 | Support Changes | 支持范围变化 |
+| ⚠️ | Upgrade Notice | Thông báo nâng cấp |
+| ✨ | Features | Tính năng |
+| 🐛 | Bug Fixes | Sửa lỗi |
+| ⚡️ | Performance | Hiệu năng |
+| 🔐 | Security | Bảo mật |
+| ⬆️ | Dependencies | Phụ thuộc |
+| 🗑️ | Removals | Loại bỏ |
+| 🎨 | Interface | Giao diện |
+| 🌍 | Localization | Bản địa hóa |
+| ⚙️ | Configuration | Cấu hình |
+| 🧪 | Testing | Kiểm thử |
+| ♻️ | Refactoring | Tái cấu trúc |
+| 🔧 | Maintenance | Bảo trì |
+| 📝 | Documentation | Tài liệu |
+| ⏪ | Reverts | Hoàn tác |
+| 💻 | Support Changes | Thay đổi hỗ trợ |
 
-不需要某一节就整节省略，不要保留空标题，也不要为了凑齐词表而新增空节。
+Omit a section entirely when it is not needed. Do not keep empty headings, and do not add
+empty sections just to complete the vocabulary.
 
-### 1.1 emoji 的变体选择符不作要求
+### 1.1 The emoji variation selector is not required
 
-`⚠️`（U+26A0 U+FE0F）与 `⚠`（U+26A0）在不同编辑器里都会被写出来，U+FE0F 只决定字形
-怎么画，不决定它是哪一节。校验比较前会去掉 U+FE0F，所以两种写法都算对；**不要**为了
-"统一"去批量改写某一侧的 emoji。
+`⚠️` (U+26A0 U+FE0F) and `⚠` (U+26A0) are both produced by different editors. U+FE0F only
+decides how the glyph is drawn, not which section it names. The check strips U+FE0F before
+comparing, so both spellings are correct; **do not** batch-rewrite emoji on one side just
+to "standardise" them.
 
-## 1.2 新增一节
+## 1.2 Adding a section
 
-需要词表里没有的分段时，**在词表里加一行**，同时给出英文和中文，再在两份 changelog 里使用。
-不要只在一侧新增后靠人工翻译——那正是本规范要消除的情况。
+When a section is needed that the vocabulary does not have, **add one row to the
+vocabulary**, give both the English and Vietnamese labels, then use it in both changelogs.
+Do not add it on one side only and rely on manual translation — that is exactly the
+situation this convention removes.
 
-### 1.3 下载链接与赞助不进 changelog
+### 1.3 Download links and sponsors do not go in the changelog
 
-发布说明不只有 changelog 条目。`bongocat-packaging` 给每个语言块**生成**一个
-`## Changelog` / `## 更新日志` 标题，并在块末尾生成一节下载链接和一节赞助（见 §1.4），
-再与两份 changelog 的条目合成同一份文件。
-**不要把这些内容写进 `CHANGELOG.md` 或 `CHANGELOG.zh-CN.md`**：
+Release notes are more than the changelog entry. `bongocat-packaging` **generates** a
+`## Changelog` / `## Lịch sử thay đổi` heading for each language block, and generates a
+download-links section and a sponsors section at the end of the block (see §1.4), then
+joins them with the entries from the two changelogs into one file.
+**Do not write these contents into `CHANGELOG.md` or `CHANGELOG.vi-VN.md`**:
 
-- 它们的每一项事实都由打包工具已经持有的值生成——产物名来自 `ReleaseTarget::download_asset`，
-  下载地址来自 `release_asset_url`，版本号来自同一个 `CARGO_PKG_VERSION`；手写一份就多出一处
-  要在每次发版时人工核对的地方。
-- 它们每个版本都一样，进 changelog 等于每次发版改两个文件重述一遍不变的文字。
-- 词表管的是 changelog **条目内**的 `###` 分段。生成块用的是 `##`，因此**不需要**在词表里
-  加行，加了反而会让门禁去校验一份根本不由人写的文案。
+- Every fact in them is generated from values the packaging tool already holds — asset
+  names come from `ReleaseTarget::download_asset`, download URLs come from
+  `release_asset_url`, and the version comes from the same `CARGO_PKG_VERSION`; writing
+  them by hand adds another place that must be checked manually on every release.
+- They are the same for every version, so putting them in the changelog means editing two
+  files on every release to repeat unchanging text.
+- The vocabulary governs `###` sections **inside a changelog entry**. The generated block
+  uses `##`, so it **does not need** a row in the vocabulary; adding one would make the
+  gate check copy that no human writes.
 
-要改文案、换赞助或加赞助商，改 `crates/bongocat-packaging/src/main.rs` 里的
-`APPENDIX_ENGLISH`、`APPENDIX_CHINESE` 和 `RELEASE_SPONSORS`，两份 changelog 不动。
+To change the wording, replace a sponsor or add a sponsor, edit `APPENDIX_ENGLISH`,
+`APPENDIX_VIETNAMESE` and `RELEASE_SPONSORS` in `crates/bongocat-packaging/src/main.rs`;
+the two changelogs stay unchanged.
 
-### 1.4 生成块的形状
+### 1.4 Shape of the generated block
 
-`--extract-release-notes` 产出的文件是「`## Changelog` → 条目 → 生成块 → `---` → `## 更新日志`
-→ 条目 → 生成块」。每个语言块内，changelog 条目在前、生成块在后：条目通常以「⚠️ 升级说明」
-开头，而 2.0.0 这类版本要求先卸载旧版本再装新版本，读者应当先读到这句再点到下载链接。
+The file produced by `--extract-release-notes` is "`## Changelog` → entry → generated block
+→ `---` → `## Lịch sử thay đổi` → entry → generated block". Inside each language block,
+the changelog entry comes first and the generated block second: the entry usually opens
+with "⚠️ Thông báo nâng cấp", and a version such as 2.0.0 requires uninstalling the old
+version before installing the new one, so the reader should reach that sentence before the
+download links.
 
-条目自己只写 `###` 分段，而生成块的各节都是 `##`。所以**条目前面必须由工具补一个
-`## Changelog` / `## 更新日志`**：没有它，条目会顶着文档开头，它的 `###` 看上去像是属于
-前一个块，而读者分不清哪一半是人写的、哪一半是发版时生成的。这个 `##` 同样**不要**写进
-changelog 文件——门禁会把粘进去的写法拦下来。
+The entry itself writes only `###` sections, while every section in the generated block is
+`##`. So **the tool must add a `## Changelog` / `## Lịch sử thay đổi` heading before the
+entry**: without it the entry sits at the top of the document and its `###` headings look
+like they belong to the previous block, and the reader cannot tell which half is written
+by a human and which half was generated at release time. This `##` heading must also
+**not** be written into the changelog file — the gate rejects that copy.
 
-生成块只用 App 内更新窗口能安全渲染的 Markdown：普通链接和列表项，不含图片和内联 HTML
-（`crates/bongocat-ui/src/update_markdown` 会拒绝解释两者）。链接目标一律 `https`，
-因为窗口只把 `https` 渲染成可点击控件，其余 scheme 会被降级为纯文本。
+The generated block uses only Markdown the in-app update window can render safely:
+ordinary links and list items, with no images and no inline HTML
+(`crates/bongocat-ui/src/update_markdown` refuses to interpret both). Link targets are
+always `https`, because the window renders only `https` as a clickable control and
+downgrades every other scheme to plain text.
 
-### 1.5 怎么强制
+### 1.5 How it is enforced
 
-`tools/tests/test_release_changelog_contract.py` 的 `ChangelogSectionVocabularyTests`
-逐条断言：
+`ChangelogSectionVocabularyTests` in `tools/tests/test_release_changelog_contract.py`
+asserts item by item:
 
-- 两侧每个 `###` 标题的 emoji 在词表内，且文案与词表逐字相同；
-- 两侧的 emoji 序列**完全一致且顺序相同**（漏译一侧会失败）；
-- 词表自身没有重复项。
+- every `###` heading's emoji on both sides is in the vocabulary, and its label matches
+  the vocabulary verbatim;
+- the emoji sequences on both sides are **identical and in the same order** (a missing
+  translation on one side fails);
+- the vocabulary itself has no duplicates.
 
-`ReleaseNotesContractTests` 另外断言两份 changelog 都没有写 §1.3 的生成块标题——有人把它
-粘进 changelog 就会失败，因为发布后那几行会各出现两次。
+`ReleaseNotesContractTests` additionally asserts that neither changelog contains the
+generated block headings from §1.3 — pasting them into a changelog fails, because the
+release would publish those lines twice.
 
 ```sh
 python3 -m unittest tools.tests.test_release_changelog_contract
 ```
 
-因此这条规则**不依赖 review 记忆**：写错、漏译或在词表外自造一节都会在门禁上变红。
-`python3 -m unittest discover -s tools/tests` 会一并跑到它。
+So this rule **does not depend on reviewer memory**: a wrong heading, a missing
+translation or a section invented outside the vocabulary turns the gate red.
+`python3 -m unittest discover -s tools/tests` runs it as part of the suite.
 
-## 2. 版本标题
+## 2. Version headings
 
-版本标题是 `## <version> - <date>`。`just release-notes` 按
-`[workspace.package].version`（即 `just version` 打印的值）去 changelog 里找对应条目，
-找不到就让发布失败。因此发版时必须把 `## Unreleased` 改成 `## <version> - <date>`。
-详见 `docs/adr/0033-build-packaging-and-release-toolchain.md`。
+A version heading is `## <version> - <date>`. `just release-notes` looks up the matching
+entry in the changelog by `[workspace.package].version` (the value printed by
+`just version`), and fails the release if it cannot find it. So on release, change
+`## Unreleased` to `## <version> - <date>`. See
+`docs/adr/0033-build-packaging-and-release-toolchain.md` for details.
 
-## 3. 发布提交：标题固定为 `chore: release v<version>`
+## 3. Release commits: the title is fixed as `chore: release v<version>`
 
-**规则：打 tag 的那个 commit，标题必须逐字为 `chore: release v<version>`，其中
-`${version}` 就是 tag 去掉 `v` 后的部分。**
+**Rule: the commit that is tagged must have the verbatim title
+`chore: release v<version>`, where `${version}` is the tag without its leading `v`.**
 
 ```
 chore: release v2.0.0
 ```
 
-理由：
+Reasons:
 
-- **历史读起来和发布页一致。** `git log` 里一眼能看出哪个 commit 是发版点，不必先知道
-  版本号再去找 tag。
-- **版本升级是可检索的。** `git log --grep='^chore: release'` 就能列出所有发版点。
-- **它把「发版」和「改代码」分成两类。** 发版 commit 只装版本相关的改动（版本号、
-  changelog 标题），功能改动留在各自的 `feat`/`fix` 里。Conventional Commits 的
-  `chore` 正是这个用途。
+- **History reads the same as the release page.** `git log` shows which commit is a
+  release point at a glance, without having to know the version first and then find the
+  tag.
+- **Version bumps are searchable.** `git log --grep='^chore: release'` lists every
+  release point.
+- **It separates "release" from "change code".** A release commit contains only
+  version-related changes (the version number and changelog headings), while feature
+  changes stay in their own `feat`/`fix` commits. The Conventional Commits `chore` type
+  is exactly for this.
 
-### 3.1 怎么强制
+### 3.1 How it is enforced
 
-`.github/workflows/app-release.yml` 的「Check the tag against the single product version
-source」步骤在**构建之前**就断言这件事，所以标题写错只需几秒就失败，而不是等三个平台
-白跑二十分钟：
+The "Check the tag against the single product version source" step in
+`.github/workflows/app-release.yml` asserts this **before the build**, so a wrong title
+fails in seconds instead of after three platforms run for twenty minutes for nothing:
 
 ```text
-::error::the commit tagged v2.0.0 is titled 'fix: 某个功能'; a release commit must be titled 'chore: release v2.0.0'
+::error::the commit tagged v2.0.0 is titled 'fix: a feature'; a release commit must be titled 'chore: release v2.0.0'
 ```
 
-这个断言和同一步里既有的 tag／版本号一致性断言是同一个守卫：只有
-`GITHUB_REF_TYPE == 'tag'` 时才生效，因此用 `workflow_dispatch` 手动跑不会误伤。
+This assertion uses the same guard as the existing tag/version consistency assertion in
+the same step: it applies only when `GITHUB_REF_TYPE == 'tag'`, so a manual
+`workflow_dispatch` run is not affected.
 
-### 3.2 发版时的动作顺序
+### 3.2 Order of actions for a release
 
 ```sh
-# 1. 版本号只有一个来源，改它：[workspace.package].version
-# 2. 两份 changelog 的 `## Unreleased` 改成 `## 2.0.0 - <date>`
-# 3. 提交，标题逐字为 `chore: release v2.0.0`
+# 1. The version has one source; edit it: [workspace.package].version
+# 2. Change `## Unreleased` in both changelogs to `## 2.0.0 - <date>`
+# 3. Commit with the verbatim title `chore: release v2.0.0`
 git commit -m "chore: release v2.0.0"
-# 4. 打 tag 并推送，流水线按 tag 触发
+# 4. Tag and push; the pipeline triggers on the tag
 git tag -a v2.0.0 -m "Release 2.0.0"
 git push origin master && git push origin v2.0.0
 ```
 
-改完第 2 步先本地验一次，避免构建跑完才发现发布说明取不到：
+After step 2, verify locally once so a missing release note is not discovered only after
+the build has finished:
 
 ```sh
 just release-notes release-notes.md
 ```
 
-### 3.3 插件发布提交
+### 3.3 Plugin release commits
 
-插件使用同一套发布提交规则，但标签命名空间是 `plugins-v<version>`，标题必须逐字为：
+Plugins use the same release commit rule, but their tag namespace is
+`plugins-v<version>`, and the title must be verbatim:
 
 ```text
 chore: release plugins-v1.0.0
 ```
 
-发布 commit 只更新 `plugins/*/Cargo.toml`、`plugins/*/plugin.json` 中的插件版本，以及
-`plugins/CHANGELOG.md`、`plugins/CHANGELOG.zh-CN.md` 对应条目的日期；功能修复先单独提交。
-随后在 `master` 上打附注 tag `plugins-v<version>` 并推送，流水线会验证 tag、版本、双语
-changelog 和提交标题，再构建三个平台并以非 Latest Release 发布。
+The release commit only updates the plugin version in `plugins/*/Cargo.toml` and
+`plugins/*/plugin.json`, and the dates of the matching entries in `plugins/CHANGELOG.md`
+and `plugins/CHANGELOG.vi-VN.md`; feature fixes must be committed separately first. Then
+tag `plugins-v<version>` as an annotated tag on `master` and push; the pipeline verifies
+the tag, versions, bilingual changelogs and commit title, then builds all three platforms
+and publishes them as a non-Latest Release.
 
-### 3.4 GitHub Release 标题
+### 3.4 GitHub Release titles
 
-**规则：Release 标题是「产品名 + 裸版本号」，不带 tag 的 `v` 前缀。**
+**Rule: the Release title is "product name + bare version number", with no `v` prefix
+from the tag.**
 
-- 应用：`BongoCat <version>`，例如 `BongoCat 2.4.0`。
-- 插件：`BongoCat Plugins <version>`，例如 `BongoCat Plugins 1.0.0`。
+- Application: `BongoCat <version>`, for example `BongoCat 2.4.0`.
+- Plugins: `BongoCat Plugins <version>`, for example `BongoCat Plugins 1.0.0`.
 
-版本号取 `just version` 打印的裸值，`v` 只是 tag 命名空间，不进入面向用户的标题。
-字段来源与呈现分工：产物的 `CFBundleShortVersionString`、更新 manifest、App 内 About、
-changelog 版本标题全是裸 `x.y.z`，Release 标题与它们保持一致；tag 身份由 Release 页与
-`gh release list` 的 tag 列单独显示，不需要写进标题。
+The version is the bare value printed by `just version`; `v` is only the tag namespace
+and does not enter the user-facing title. Field source and presentation duties: the
+artifact's `CFBundleShortVersionString`, the update manifest, the in-app About page and
+the changelog version heading are all bare `x.y.z`, and the Release title matches them;
+tag identity is shown separately by the Release page and the `gh release list` tag column
+and does not need to be written into the title.
 
-标题由流水线生成，不手写：应用在 `.github/workflows/app-release.yml` 的 publish job 用
-`--title "BongoCat ${GITHUB_REF_NAME#v}"`，插件在 `.github/workflows/plugin-release.yml`
-用 `--title "BongoCat Plugins ${RELEASE_TAG#plugins-v}"`。回填或更正历史 Release 标题时用
-同一条「产品名 + 裸版本号」规则，不改 tag、不改发布 commit 标题。
+Titles are generated by the pipeline, not written by hand: the application's publish job
+in `.github/workflows/app-release.yml` uses
+`--title "BongoCat ${GITHUB_REF_NAME#v}"`, and plugins in
+`.github/workflows/plugin-release.yml` use
+`--title "BongoCat Plugins ${RELEASE_TAG#plugins-v}"`. When backfilling or correcting a
+historical Release title, use the same "product name + bare version number" rule and do
+not change the tag or the release commit title.
 

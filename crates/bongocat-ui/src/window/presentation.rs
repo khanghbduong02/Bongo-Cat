@@ -369,11 +369,12 @@ fn modifier_key_token(modifier: ModifierKey) -> &'static str {
 /// the same table the shortcut display uses, so this row and a recorded
 /// `Control+Shift+A` cannot disagree about what a shift looks like.
 ///
-/// The side **leads**, and it is a word in the interface language. `⇧L` reads as
-/// a variant of the symbol rather than as a label for it; `左⇧` reads the way the
-/// key is spoken. The modifier symbol stays untranslated — `⇧` means shift in
-/// every language — so the side word is the one part of this label that follows
-/// the interface, exactly like the row's own title.
+/// The side **leads**, and it is a word in the interface language. A letter
+/// after the symbol reads as a variant of the symbol rather than as a label for
+/// it, so the side word comes first, the way the key is spoken. The modifier
+/// symbol stays untranslated — `⇧` means shift in every language — so the side
+/// word is the one part of this label that follows the interface, exactly like
+/// the row's own title.
 pub(super) fn modifier_key_display(modifier: ModifierKey, language: SettingsLanguage) -> String {
     format_modifier_key_display(modifier, cfg!(target_os = "macos"), language)
 }

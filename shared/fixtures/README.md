@@ -1,6 +1,6 @@
 # Shared Behavior Fixtures
 
-本目录保存平台无关的行为输入和规范化结果。Fixture 是产品协议，不绑定 GPUI、系统 API 或 renderer。
+This directory stores platform-independent behavior inputs and normalized results. Fixtures are the product protocol; they are not tied to GPUI, system APIs or the renderer.
 
 ```text
 fixtures/
@@ -17,35 +17,34 @@ fixtures/
     cases/
 ```
 
-配置 schema 的有效/拒绝样本位于 `shared/config/fixtures/`，由同一标准 validator 检查；它们不代表用户数据，也不进入发布产物。
+Accepted and rejected config schema samples live in `shared/config/fixtures/` and are checked by the same standard validator; they do not represent user data and do not enter release artifacts.
 
-## 约定
+## Conventions
 
-- `schemaVersion` 从 1 开始；破坏性变更必须递增。
-- `atMs` 是序列开始后的单调相对时间。
-- 相同 `atMs` 的事件按数组顺序处理。
-- `key_down/up` 使用稳定物理键名，不使用本地化字符。
-- Expected snapshot 中所有集合按 UTF-8 字典序排序。
-- 浮点值在比较前按 runner 规定的精度规范化；v1 使用小数点后 6 位。
-- `model.parameters` 是序列完整的规范化参数投影：包含 `context.keySides` 声明的 keyboard side/gamepad button，以及序列触达的 mouse button；即使当前值为 `0.0` 也不得省略。runner 不能根据 expected 中已有 key 反向选择要计算的参数。
-- Expected snapshot 必须声明 `provenance`：`legacy_observation`、`product_decision` 或 `bug_fix`；golden 更新不得没有来源。
-- Fixture 不包含绝对路径、用户模型 id、真实快捷键或个人数据。
-- `manifest.json` 是输入与期望 fixture 的显式登记表；`schemaVersion` 为 1，`id`、文件名必须唯一，
-  且每个输入 fixture 必须有同名的期望 fixture。新增或删除 fixture 时必须同步更新清单。
+- `schemaVersion` starts at 1; breaking changes must increment it.
+- `atMs` is monotonic relative time from the start of the sequence.
+- Events with the same `atMs` are processed in array order.
+- `key_down/up` use stable physical key names, not localized characters.
+- All sets in an expected snapshot are sorted in UTF-8 lexicographic order.
+- Floating-point values are normalized to the precision specified by the runner before comparison; v1 uses 6 decimal places.
+- `model.parameters` is the sequence's complete normalized parameter projection: it includes the keyboard sides/gamepad buttons declared by `context.keySides` and the mouse buttons touched by the sequence; even when the current value is `0.0` it must not be omitted. The runner must not reverse-select the parameters to compute from the keys already present in the expected snapshot.
+- Expected snapshots must declare `provenance`: `legacy_observation`, `product_decision` or `bug_fix`; a golden update must not be without a source.
+- Fixtures do not contain absolute paths, user model ids, real shortcuts or personal data.
+- `manifest.json` is the explicit registry of input and expected fixtures; `schemaVersion` is 1, `id` and file names must be unique, and every input fixture must have an expected fixture with the same name. Adding or removing a fixture requires updating the manifest in the same change.
 
-## Runner 责任
+## Runner responsibilities
 
-`bongocat-runtime` 的 Rust fixture 测试必须：
+The Rust fixture tests in `bongocat-runtime` must:
 
-1. 校验 input 和 expected schema；
-2. 使用可注入时钟按顺序执行事件；
-3. 在 checkpoint 生成规范化 snapshot；
-4. 输出字段级差异；
-5. 在 Windows/macOS 对相同 fixture 给出相同业务结果。
+1. validate the input and expected schemas;
+2. execute events in order with an injectable clock;
+3. produce a normalized snapshot at each checkpoint;
+4. output field-level differences;
+5. give the same business result for the same fixture on Windows and macOS.
 
-Platform adapter 的 scan code、系统权限和原始消息另设平台 fixture，不混入本目录。动画和模型 command 的优先级、切换清理和音效顺序见 `shared/behavior/animation-semantics.md`。
+Platform adapter scan codes, system permissions and raw messages have separate platform fixtures and do not mix into this directory. For animation and model command priority, switch cleanup and sound order, see `shared/behavior/animation-semantics.md`.
 
-运行不依赖第三方包的跨文件检查：
+Run these cross-file checks without third-party packages:
 
 ```text
 python3 tools/validate-fixtures.py
@@ -54,6 +53,6 @@ python3 tools/run-input-fixtures.py
 cargo test --locked -p bongocat-runtime --test shared_input_fixtures
 ```
 
-`validate-fixtures.py` 检查 input/expected 配对、id、事件时间顺序和 checkpoint 对应关系；同时把合成模型包复制到临时目录，验证 package discovery、JSON 解析、引用路径和纹理头限制。`bongocat-model` / `bongocat-model-store` 的 fixture contract 测试使用产品解析器重跑同一异常包 contract。`validate-json-schema.py` 使用 `tools/requirements.txt` 中固定版本的 `jsonschema`，先检查四份 schema 自身，再验证 input、expected、配置和窗口状态 fixture。
+`validate-fixtures.py` checks input/expected pairing, ids, event time order and checkpoint correspondence; it also copies synthetic model packages to a temporary directory and verifies package discovery, JSON parsing, reference paths and texture header limits. The fixture contract tests in `bongocat-model` / `bongocat-model-store` re-run the same abnormal-package contract with the product parser. `validate-json-schema.py` uses the pinned `jsonschema` version in `tools/requirements.txt`; it first checks the four schemas themselves, then validates input, expected, configuration and window-state fixtures.
 
-`run-input-fixtures.py` 保留为轻量独立 oracle；`bongocat-runtime` 的 `shared_input_fixtures` 测试使用产品强类型事件和状态 reducer 执行同一 9 组序列，并逐 checkpoint 比较完整规范化 snapshot。两者都不是平台采集测试，Windows/macOS 的真实输入仍由 product smoke 覆盖。音效事件只验证为有序、非阻塞的协议输入，不会在 expected snapshot 中伪造音频设备结果。模型包 fixture 验证静态资源边界，不调用 Cubism Core，也不替代 drawable、动作求值或 renderer 兼容测试。
+`run-input-fixtures.py` is kept as a lightweight independent oracle; the `shared_input_fixtures` test in `bongocat-runtime` executes the same 9 sequences with product strongly-typed events and the state reducer, and compares the full normalized snapshot at each checkpoint. Neither is a platform capture test; real input on Windows and macOS is still covered by product smoke tests. Sound events are verified only as ordered, non-blocking protocol input; no fake audio device result is produced in the expected snapshots. Model package fixtures verify static resource boundaries, do not call Cubism Core, and do not replace drawable, motion evaluation or renderer compatibility tests.

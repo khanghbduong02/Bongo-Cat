@@ -592,7 +592,7 @@ fn service_opens_a_models_own_folder_without_advancing_revision() {
 
     client
         .import_model_blocking(SettingsModelImportRequest {
-            title: "我的猫".to_owned(),
+            title: "Mèo của tôi".to_owned(),
             source_root: model_fixture(),
             selected_mver_modes: Vec::new(),
         })

@@ -103,8 +103,8 @@ fn model_import_suggestions_show_the_source_folder_name() {
         "Keyboard Model 2"
     );
     assert_eq!(
-        suggested_model_title(Path::new("/private/source/送葬人 · 标准模式")),
-        "送葬人 · 标准模式"
+        suggested_model_title(Path::new("/private/source/Mô hình mẫu · Chế độ tiêu chuẩn")),
+        "Mô hình mẫu · Chế độ tiêu chuẩn"
     );
     assert_eq!(suggested_model_title(Path::new("/")), "custom-model");
     assert_eq!(suggested_model_title(Path::new("/src/name ")), "name");
@@ -113,8 +113,8 @@ fn model_import_suggestions_show_the_source_folder_name() {
 #[test]
 fn model_title_input_is_free_form_bounded_text() {
     assert_eq!(
-        sanitize_model_title_input("  送葬人 · 标准模式 "),
-        "送葬人 · 标准模式"
+        sanitize_model_title_input("  Mô hình mẫu · Chế độ tiêu chuẩn "),
+        "Mô hình mẫu · Chế độ tiêu chuẩn"
     );
     assert_eq!(sanitize_model_title_input("a\tb"), "ab");
     assert_eq!(sanitize_model_title_input("a\nb"), "ab");

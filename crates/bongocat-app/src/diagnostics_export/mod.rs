@@ -515,7 +515,7 @@ mod tests {
                 entries: vec![
                     SettingsModelEntry {
                         id: "private-model-name".to_owned(),
-                        title: "我的猫".to_owned(),
+                        title: "Mèo của tôi".to_owned(),
                         input_mode: Some(SettingsModelMode::Keyboard),
                         origin: SettingsModelOrigin::Imported,
                         availability: SettingsModelAvailability::Ready {

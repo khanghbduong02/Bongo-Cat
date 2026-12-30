@@ -735,7 +735,7 @@ fn a_behavior_name_is_parsed_bounded_and_held_once_per_behavior() {
                 source: ModelSource::BuiltIn,
             },
             behavior_id: "expression:live2d_expression1.exp3.json".to_owned(),
-            name: "开心".to_owned(),
+            name: "Vui vẻ".to_owned(),
         },
     ];
     config.validate().expect("well-formed names");

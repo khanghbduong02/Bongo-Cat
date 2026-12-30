@@ -37,12 +37,17 @@ impl Render for OptionLabelProbe {
 fn a_dropdown_menu_is_as_wide_as_its_longest_option(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let visual = cx.add_empty_window();
-    let options = ["关闭", "仅表情", "仅动作", "表情和动作"];
+    let options = [
+        "Off",
+        "Expressions only",
+        "Motions only",
+        "Expressions and motions",
+    ];
     let (all_options, longest, shortest) = visual.update(|window, _| {
         (
             dropdown_menu_width(window, options),
-            dropdown_menu_width(window, ["表情和动作"]),
-            dropdown_menu_width(window, ["关闭"]),
+            dropdown_menu_width(window, ["Expressions and motions"]),
+            dropdown_menu_width(window, ["Off"]),
         )
     });
 
@@ -61,7 +66,7 @@ fn a_dropdown_menu_is_as_wide_as_its_longest_option(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn the_open_menu_covers_the_rendered_label_and_its_row_chrome(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
-    let label = "表情和动作";
+    let label = "Expressions and motions";
     let (_, visual) = cx.add_window_view(|_, _| OptionLabelProbe {
         label: label.into(),
     });

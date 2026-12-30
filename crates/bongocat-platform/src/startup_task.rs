@@ -48,8 +48,8 @@ mod tests {
 
     #[test]
     fn xml_special_characters_and_unicode_are_literal_data() {
-        let xml = definition("user<&", "C:\\猫 & <cat>\"'.exe", true);
+        let xml = definition("user<&", "C:\\mèo & <cat>\"'.exe", true);
         assert!(xml.contains("user&lt;&amp;"));
-        assert!(xml.contains("猫 &amp; &lt;cat&gt;&quot;&apos;.exe"));
+        assert!(xml.contains("mèo &amp; &lt;cat&gt;&quot;&apos;.exe"));
     }
 }

@@ -2,7 +2,7 @@
 
 <div align="center">
 
-English | [简体中文](README.zh-CN.md)
+English | [Tiếng Việt](README.vi-VN.md)
 
 </div>
 

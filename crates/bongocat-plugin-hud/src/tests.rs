@@ -12,7 +12,7 @@ fn icon_text_rasterizes_at_desktop_scales_without_an_interaction_target() {
     use bongocat_plugin_sdk::StatusIcon;
     let renderer = crate::HudRenderer::new(font());
     for icon in [
-        StatusIcon::Badge("中".into()),
+        StatusIcon::Badge("A".into()),
         StatusIcon::Rgba([255, 0, 0, 128].repeat(1024)),
         StatusIcon::Rgba([0, 0, 0, 128].repeat(1024)),
     ] {
@@ -20,7 +20,7 @@ fn icon_text_rasterizes_at_desktop_scales_without_an_interaction_target() {
             anchor: Anchor::BottomRight,
             nodes: vec![UiNode::IconText {
                 icon: icon.clone(),
-                text: "Pinyin / 拼音".into(),
+                text: "Pinyin / Telex".into(),
             }],
         };
         assert!(view.validate());
@@ -64,7 +64,7 @@ fn a_view_measures_to_its_widest_node_and_stacked_height() {
             UiNode::Text {
                 text: "05:00".into(),
             },
-            UiNode::button("toggle", "Start / 开始", ActionIcon::Play),
+            UiNode::button("toggle", "Start / Bắt đầu", ActionIcon::Play),
         ],
     };
     let (width, height) = crate::measure_view(&view, &font);

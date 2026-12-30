@@ -1,140 +1,137 @@
-# ADR-0039: 主 Enter 与小键盘 Enter 的键位图命名与旧名兼容
+# ADR-0039: Key image naming for main Enter and keypad Enter, and legacy-name compatibility
 
-状态：已接受（2026-09-17）
-依赖：ADR-0038（左右 Alt 的键位图命名与旧名兼容）、ADR-0037（应用内导入 BongoCatMver 模型）、ADR-0036（模型导入来源识别与 staging 边界；**该 ADR 已于 2026-09-22 撤回**）、ADR-0004（可校正输入状态）
+Status: Accepted (2026-09-17)
+Depends on: ADR-0038 (key image naming and legacy-name compatibility for left/right Alt), ADR-0037 (in-app import of BongoCatMver models), ADR-0036 (model import source detection and staging boundary; **that ADR was withdrawn on 2026-09-22**), ADR-0004 (reconcilable input state)
 
-修订（2026-09-22）：ADR-0036 撤回后模型来源只剩目录，本文决策 4 里「目录与 `.zip` 两种来源」的
-归档一半不再适用。**命名决策本身未变。**
+Revision (2026-09-22): after ADR-0036 was withdrawn, the only model source left is a directory, so the archive half of "two sources: directory and `.zip`" in decision 4 of this document no longer applies. **The naming decision itself is unchanged.**
 
-## 背景
+## Background
 
-ADR-0038 处理了左右 Alt 的 `rdev` 旧名，但同一套 `rdev` 词汇表还有第二个问题：主 Enter 键
-（HID usage `0x28`）的键位图叫 `Return`。仓库预置模型
-（`resources/models/{standard,keyboard}/resources/left-keys/Return.png`）与真实社区模型
-（`送葬人 · 标准模式`、`Bongo Cat v0.16/BongoCat - 标准模式`）都带 `Return.png`，而运行时
-`key_name_candidates(0x28)` 也查这个名字——两者自洽，但 `Return` 不是 HID 语义的名字。
+ADR-0038 handled the `rdev` legacy names for left/right Alt, but the same `rdev` vocabulary has a second problem: the key image for the main Enter key
+(HID usage `0x28`) is called `Return`. Repository preset models
+(`resources/models/{standard,keyboard}/resources/left-keys/Return.png`) and real community models
+(community character models and `Bongo Cat v0.16/BongoCat`'s standard mode) all carry `Return.png`, and runtime
+`key_name_candidates(0x28)` also looks up that name — the two are consistent, but `Return` is not an HID-semantic name.
 
-更实际的缺口在小键盘：小键盘 Enter 是另一个物理键（HID `0x58`，Windows Raw Input 的
-make code `0x1c` + E0 扩展位，macOS keycode `76`），`bongocat-platform` 在两个平台上都把它
-正确映射为 `0x58`，但 `key_name_candidates` 对 `0x58` 没有任何候选——按下小键盘 Enter 什么都不
-画。旧词汇表里也没有这个名字：翻遍本机全部真实样本（送葬人、经典小键盘、Bongo Cat v0.16），
-没有任何模型为小键盘 Enter 配图，旧产品对它是完全无感的。
+The more practical gap is the keypad: keypad Enter is a different physical key (HID `0x58`, Windows Raw Input
+make code `0x1c` + E0 extended bit, macOS keycode `76`); `bongocat-platform` maps it correctly to `0x58` on both platforms, but `key_name_candidates` has no candidates for `0x58` — pressing keypad Enter draws nothing.
+The old vocabulary has no name for it either: scanning all real samples on this machine (a character model, a keypad model, and Bongo Cat v0.16),
+no model provides artwork for keypad Enter, and the old product was completely unaware of it.
 
-两个决定本 ADR 形态的事实：
+Two facts shape this ADR:
 
-1. **`Num` 前缀在产品词汇表里已被数字行占用。** `key_name_candidates(0x1e..=0x27)` 输出
-   `Num1..Num0`（主键区数字行），预置模型与社区模型按这个约定画图。小键盘 Enter 不能叫
-   `NumEnter`，否则和既有语义冲突。
-2. **BongoCatMver 的键位表不区分两个 Enter。** legacy 表用 Windows 虚拟键码 + `GetKeyState`
-   查询，`VK_RETURN`（`0x13` 之前的 `0x0D`，教程编号 `13`）对主 Enter 与小键盘 Enter 都为真，
-   与 `VK_MENU` 之于左右 Alt 完全同类（ADR-0038 决策 4 的先例）。真实样本
-   （`bongo_cat_mver_0.1.6_64`）的 keyboard/standard 绑定不含 `13`，gamepad 的 `13` 是十字键下，
-   所以这次改动不影响真实样本的转换产物。
+1. **The `Num` prefix is already taken by the number row in the product vocabulary.** `key_name_candidates(0x1e..=0x27)` outputs
+   `Num1..Num0` (main number row), and preset models and community models draw according to that convention. Keypad Enter cannot be called
+   `NumEnter`, or it would conflict with existing semantics.
+2. **BongoCatMver's key table does not distinguish the two Enters.** The legacy table uses Windows virtual-key codes + `GetKeyState`
+   queries; `VK_RETURN` (`0x0D` before the `0x13` note, tutorial number `13`) is true for both main Enter and keypad Enter,
+   exactly like `VK_MENU` for left/right Alt (the precedent of ADR-0038 decision 4). Real samples
+   (`bongo_cat_mver_0.1.6_64`) have keyboard/standard bindings that do not contain `13`, and gamepad's `13` is D-pad down,
+   so this change does not affect conversion output for real samples.
 
-## 决策
+## Decision
 
-### 1. 命名方案
+### 1. Naming scheme
 
-| 物理键 | HID usage | canonical 名 | 说明 |
+| Physical key | HID usage | canonical name | Notes |
 | --- | --- | --- | --- |
-| 主 Enter | `0x28` | `Enter` | 取代 `Return`，与 HID 语义一致 |
-| 小键盘 Enter | `0x58` | `KpEnter` | 沿用 Mver 转换词汇表已有的 `Kp` 前缀（`Kp0..Kp9`、`KpMultiply`、`KpPlus`、`KpMinus`、`KpDecimal`、`KpDivide`） |
+| Main Enter | `0x28` | `Enter` | Replaces `Return`, consistent with HID semantics |
+| Keypad Enter | `0x58` | `KpEnter` | Reuses the `Kp` prefix already present in the Mver conversion vocabulary (`Kp0..Kp9`, `KpMultiply`, `KpPlus`, `KpMinus`, `KpDecimal`, `KpDivide`) |
 
-两个名字分属不同 HID usage，候选列表互不重叠，不存在解析冲突。
+The two names belong to different HID usages and their candidate lists do not overlap, so there is no resolution conflict.
 
-### 2. 运行时：精确名优先，`Return` 是第二个旧名遗留
+### 2. Runtime: exact name first, `Return` is a second legacy-name leftover
 
-`key_name_candidates` 的候选顺序：
+`key_name_candidates` candidate order:
 
 ```text
-0x28 (主 Enter)   → Enter, Return
-0x58 (小键盘 Enter) → KpEnter, Enter
+0x28 (main Enter)    → Enter, Return
+0x58 (keypad Enter)  → KpEnter, Enter
 ```
 
-- `Enter` 排在 `Return` 之前：新导入与预置模型命中 canonical 名；未经归一化的已安装模型
-  落到 `Return.png`，主 Enter 照常画图（与 ADR-0038 保留 `AltGr` 的理由相同——本产品没有
-  就地迁移路径，旧安装只能靠运行时 alias 保持可用）。
-- `KpEnter` 排在 `Enter` 之前：模型画了专用图就用专用图；没画就回退主 Enter 的图。回退在
-  `key_name_candidates`（资源加载层）实现，不要求模型额外提供图片；模型补了 `KpEnter.png`
-  后自动优先。`Return` 不出现在 `0x58` 的候选里——它从来不是小键盘 Enter 的名字。
+- `Enter` comes before `Return`: newly imported and preset models hit the canonical name; an installed model that has not been normalized
+  falls back to `Return.png`, and main Enter still draws as before (the same reason ADR-0038 keeps `AltGr` — this product has no
+  in-place migration path, so old installations stay usable only through a runtime alias).
+- `KpEnter` comes before `Enter`: if the model drew dedicated artwork, use it; otherwise fall back to main Enter's artwork. The fallback is
+  implemented in `key_name_candidates` (resource loading layer) and does not require the model to provide extra images; once a model adds `KpEnter.png`,
+  it is preferred automatically. `Return` never appears in the `0x58` candidates — it was never keypad Enter's name.
 
-### 3. 预置模型重命名，冻结快照逐字段同步
+### 3. Preset models renamed, frozen snapshot synchronized field by field
 
-`resources/models/{standard,keyboard}/resources/left-keys/` 下 `Return.png → Enter.png`
-（`git mv`，字节不变）。`shared/fixtures/model-fixtures/preset-model3-index.json` 同步更新
-`id` 与 `file` 两处；条目按 id 字母序移到 `Delete` 与 `Escape` 之间。`spikes/model-package`
-解析器的 `preset_model_indices_match_frozen_snapshot` 重跑通过即逐字段相等（顺带清掉了
-工作树里未跟踪的 `resources/models/standard/resources/.DS_Store`，与 ADR-0038 记录的是
-同一个干扰项）。预置模型不新增 `KpEnter.png`：没有专属 artwork，回退到 `Enter.png` 就是
-期望行为。
+Under `resources/models/{standard,keyboard}/resources/left-keys/`, `Return.png → Enter.png`
+(`git mv`, bytes unchanged). `shared/fixtures/model-fixtures/preset-model3-index.json` updates both
+`id` and `file`; the entry moves alphabetically by id between `Delete` and `Escape`. The `spikes/model-package`
+parser's `preset_model_indices_match_frozen_snapshot` passes again, meaning field-by-field equality (this also cleaned up the
+untracked `resources/models/standard/resources/.DS_Store` in the working tree, the same distractor recorded in ADR-0038).
+Preset models do not add `KpEnter.png`: there is no dedicated artwork, and falling back to `Enter.png` is the
+expected behavior.
 
-### 4. 包导入归一化扩展到 `Return`
+### 4. Package import normalization extended to `Return`
 
-`key_names::LEGACY_KEY_IMAGE_NAMES` 增加第三项 `("Return", "Enter")`，沿用既有规则：只处理
-`resources/{left-,right-}keys` 一层常规文件，canonical 文件已存在时保留它、旧名原样留下，
-用户选中的源永远是只读输入。
+`key_names::LEGACY_KEY_IMAGE_NAMES` adds a third entry `("Return", "Enter")`, following existing rules: handle only
+regular files directly under `resources/{left-,right-}keys`, keep the canonical file when it already exists and leave the legacy name in place,
+and the source the user selects is always read-only input.
 
-### 5. Mver 转换：`VK_RETURN` 展开成两个名字
+### 5. Mver conversion: `VK_RETURN` expands to two names
 
-`legacy_key_names` 对键盘模式的 `0x0D` 返回 `["Enter", "KpEnter"]`（`legacy_key_name` 单值
-表从 `Return` 改为 `Enter`，供测试与文档固定词形）；同一张合成图装到两个名字下，运行时按
-实际按下的键各自解析。这与 `VK_MENU → AltLeft + AltRight` 的展开完全同类，gamepad 模式
-不受影响（`13` 仍是 `DPadDown`）。
+`legacy_key_names` returns `["Enter", "KpEnter"]` for keyboard-mode `0x0D` (`legacy_key_name` single-value
+table changes from `Return` to `Enter`, for tests and documentation to pin the spelling); the same converted image is installed under both names and resolved at runtime
+by the key actually pressed. This is exactly like the `VK_MENU → AltLeft + AltRight` expansion; gamepad mode is
+unaffected (`13` remains `DPadDown`).
 
-`0x10`（Shift）、`0x11`（Control）仍保持家族名不变——理由与 ADR-0038 决策 4 相同：改动会
-移动真实样本的转换产物证据，留给单独的改动。
+`0x10` (Shift) and `0x11` (Control) keep their family names unchanged — the same reason as ADR-0038 decision 4: changing them would
+move the conversion-output evidence for real samples, so leave that to a separate change.
 
-## 明确不做
+## Explicitly not doing
 
-- **不引入 `NumEnter` 之类第三套拼写**：`Num` 已被数字行占用。
-- **不就地升级已安装模型**：既有安装靠运行时的 `Return` alias 保持可用（同 ADR-0038）。
-- **不在本次把 `Kp0..Kp9`、`KpMultiply` 等接入运行时候选**：Mver 转换早已输出这些名字，但
-  `key_name_candidates` 至今不解析它们（按下的 `0x54..0x63` 无候选、不画图）。这是 ADR-0037
-  记录过的同类既有缺口（功能键 `F1..F12` 逐键图不可达同款），仓库内没有模型画过这些键，
-  改动无真实数据可验证，记录为后续项。本次只接入小键盘 Enter，因为它有明确的产品需求。
-- **不做模型加载期的动态旧名映射**：磁盘上的包应当是产品自己的词汇表（同 ADR-0038）。
+- **Do not introduce a third spelling such as `NumEnter`**: `Num` is already taken by the number row.
+- **Do not upgrade installed models in place**: existing installations stay usable through the runtime `Return` alias (same as ADR-0038).
+- **Do not wire `Kp0..Kp9`, `KpMultiply` etc. into runtime candidates in this change**: Mver conversion has long emitted these names, but
+  `key_name_candidates` still does not resolve them (pressed `0x54..0x63` have no candidates and draw nothing). This is the same class of existing gap recorded in ADR-0037
+  (the same as per-key artwork for function keys `F1..F12` being unreachable); no model in the repository has drawn these keys,
+  the change has no real data to verify, and it is recorded as a follow-up item. This change wires only keypad Enter because it has a clear product requirement.
+- **Do not do dynamic legacy-name mapping at model load time**: packages on disk should use the product's own vocabulary (same as ADR-0038).
 
-## 残余风险与待验证项（不得当作已确认）
+## Residual risks and items to verify (must not be treated as confirmed)
 
-1. **`Return` alias 只在单元测试里验证**：没有在真实用户数据根里已安装的 `Return.png` 模型上
-   跑过整条链路。
-2. **小键盘 Enter 的实机事件未验证**：`0x58` 在两个平台 adapter 上的映射是既有代码（Windows
-   `(0x1c, E0)`、macOS keycode `76`，各自有 contract 测试），本次未新增实机按键验证；Windows
-   侧同样受既有的交叉编译限制。
-3. **社区模型里如果存在名为 `Enter.png` 的图**（理论上不可能，旧词汇表从未用过这个名字），
-   归一化会保留它并留下 `Return.png`——运行时优先 `Enter`，行为仍然正确。
-4. **Mver 展开依赖真实样本不含 `13`**：一旦将来出现键盘模式绑定了 `13` 的真实 Mver 模型，
-   其转换产物会多出一张 `KpEnter.png`（与 `Enter.png` 同字节）。这是行为保持的设计结果，
-   不是缺陷，但会改变该样本的产物证据。
+1. **The `Return` alias was verified only in unit tests**: the whole chain was not run on a model with `Return.png` already installed in a real user data root.
+2. **Keypad Enter real-machine events were not verified**: the mapping of `0x58` on both platform adapters is existing code (Windows
+   `(0x1c, E0)`, macOS keycode `76`, each with contract tests), and this change adds no real-machine key verification; the Windows
+   side is also subject to the existing cross-compilation limitation.
+3. **If a community model has an image named `Enter.png`** (theoretically impossible; the old vocabulary never used that name),
+   normalization keeps it and leaves `Return.png` — the runtime prefers `Enter`, so behavior is still correct.
+4. **The Mver expansion depends on real samples not containing `13`**: once a real Mver model binds `13` in keyboard mode,
+   its conversion output will include an extra `KpEnter.png` (byte-identical to `Enter.png`). This is a behavior-preserving design result,
+   not a defect, but it changes that sample's output evidence.
 
-## 验证
+## Verification
 
-已完成（2026-09-17，本机 macOS / aarch64）：
+Done (2026-09-17, this machine macOS / aarch64):
 
-- `bongocat-live2d` 47 测试（新增 2）。`enter_keys_resolve_distinct_names_with_a_keypad_fallback`
-  固定两组候选（`0x28 → [Enter, Return]`、`0x58 → [KpEnter, Enter]`）与四种模型的命中结果
-  （canonical、双图专用、纯旧名 `Return`、空资源）；
-  `shipped_keyboard_models_draw_both_enter_keys_from_the_renamed_artwork` 用真实预置模型断言
-  `0x28` 与 `0x58` 都命中 `resources/left-keys/Enter.png` 且不再存在 `Return.png`。
-- `bongocat-model` 93 测试（新增 1，改写 2）：`key_names` 既有 3 个用例扩展到 `Return →
-  Enter`（两侧目录改名、同存时 canonical 优先）；`mver` 的
-  `alt_control_codes_never_collapse_left_and_right` 扩展到 `0x0D → [Enter, KpEnter]`（gamepad
-  的 `13` 仍是 `DPadDown`）、新增
-  `one_shared_enter_binding_installs_the_same_overlay_for_both_keys`（一次 `13` 绑定产出
-  `Enter.png` + `KpEnter.png` 且字节相同）。
-- `spikes/model-package` 15 测试全绿：冻结快照与重解析产物逐字段相等。
-- **真实社区模型验证**（`BONGOCAT_PACKAGE_SAMPLE` 门禁用例，目录与 `.zip` 各跑一遍）：
+- `bongocat-live2d` 47 tests (2 added). `enter_keys_resolve_distinct_names_with_a_keypad_fallback`
+  pins the two candidate lists (`0x28 → [Enter, Return]`, `0x58 → [KpEnter, Enter]`) and the hit results for four models
+  (canonical, dedicated two-image, legacy-name-only `Return`, empty resources);
+  `shipped_keyboard_models_draw_both_enter_keys_from_the_renamed_artwork` asserts with real preset models that
+  both `0x28` and `0x58` hit `resources/left-keys/Enter.png` and that `Return.png` no longer exists.
+- `bongocat-model` 93 tests (1 added, 2 rewritten): the 3 existing `key_names` cases are extended to `Return →
+  Enter` (renaming in both side directories, canonical preferred when both exist); `mver`'s
+  `alt_control_codes_never_collapse_left_and_right` is extended to `0x0D → [Enter, KpEnter]` (gamepad's
+  `13` remains `DPadDown`), and a new
+  `one_shared_enter_binding_installs_the_same_overlay_for_both_keys` (one `13` binding produces
+  `Enter.png` + `KpEnter.png` with identical bytes).
+- `spikes/model-package` 15 tests all green: the frozen snapshot and re-parsed output match field by field.
+- **Real community model verification** (`BONGOCAT_PACKAGE_SAMPLE` gate cases, run once for directory and once for `.zip`):
 
-  | 样本 | 旧名 | 结果 |
+  | Sample | Legacy names | Result |
   | --- | ---: | --- |
-  | `送葬人 · 标准模式`（目录 / zip） | 3 | `Alt.png`、`AltGr.png`、`Return.png` 改名，字节相同，源不被改写 |
-  | `Bongo Cat v0.16/BongoCat - 标准模式` | 3 | 同上 |
-  | `经典小键盘 · 标准模式.zip` | 0 | 无改名，15 张图逐字节相同 |
+  | Character model · standard mode (directory / zip) | 3 | `Alt.png`, `AltGr.png`, `Return.png` renamed, bytes identical, source not rewritten |
+  | `Bongo Cat v0.16/BongoCat - standard mode` | 3 | Same as above |
+  | Keypad model · standard mode.zip | 0 | No renaming, 15 images byte-identical |
 
-- **真实 Mver 样本回归**：`cargo run -p bongocat-model-store --example model_conversion_smoke --
-  --source /Users/ayang/Downloads/bongo_cat_mver_0.1.6_64` 逐模式输出与 ADR-0037 记录完全一致
-  （standard 31 文件 / 1 081 672 字节、keyboard 23 文件 / 1 015 987 字节、gamepad 28 文件 /
-  1 082 753 字节），确认 `0x0D` 展开与 `Return → Enter` 没有改变真实样本的产物。
+- **Real Mver sample regression**: `cargo run -p bongocat-model-store --example model_conversion_smoke --
+  --source /Users/ayang/Downloads/bongo_cat_mver_0.1.6_64` output per mode matches ADR-0037's record exactly
+  (standard 31 files / 1 081 672 bytes, keyboard 23 files / 1 015 987 bytes, gamepad 28 files /
+  1 082 753 bytes), confirming that the `0x0D` expansion and `Return → Enter` did not change real sample output.
 
-**未运行**：Windows 构建与实机按键、真实旧版安装数据根上已安装模型的 `Return` 兼容路径、
-任何 UI 实机点击（详见残余风险）。
+**Not run**: Windows build and real-machine keys, the `Return` compatibility path for models installed in a real legacy install data root,
+any real UI click (see residual risks).

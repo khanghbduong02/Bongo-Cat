@@ -1,0 +1,8 @@
+{
+  "Version": 3,
+  "Parameters": [
+    { "Id": "ParamAngleX", "GroupId": "", "Name": "Angle X" },
+    { "Id": "ParamAngleY", "GroupId": "", "Name": "Angle Y" }
+  ],
+  "CombinedParameters": [["ParamAngleX", "ParamAngleY"]]
+}

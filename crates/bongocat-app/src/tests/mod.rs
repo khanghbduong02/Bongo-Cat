@@ -251,7 +251,8 @@ fn behavior_shortcut_primary_modifiers() -> bongocat_config::ShortcutModifiers {
 /// catalog must still keep both identities.
 fn seed_installed_model(models_root: &Path, id: &str) {
     let destination = models_root.join(id);
-    let fixture = repository_root().join("shared/fixtures/model-fixtures/cases/非 ASCII 模型");
+    let fixture =
+        repository_root().join("shared/fixtures/model-fixtures/cases/Mô hình không ASCII");
     copy_fixture_tree(&fixture, &destination);
 }
 

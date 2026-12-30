@@ -11,6 +11,7 @@
 ### 🔧 Maintenance
 
 - Changed the source code, feedback, update, plugin catalog and release links to point at this repository instead of the original project, and removed the Homebrew tap and model gallery links from generated release notes.
+- The project documentation, issue forms, plugin release metadata and plugin interface text are now in English and Vietnamese.
 
 ## 2.4.1 - 2026-10-28
 

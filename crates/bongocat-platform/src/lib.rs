@@ -104,7 +104,7 @@ pub use windows::{
 /// both supported platforms answer it with their own folder panel. A model
 /// archive is not selectable here and nothing downstream reads one: the store's
 /// archive source was removed together with its reader and its diagnostics
-/// (ADR-0036 已撤回), so a dialog that returned any file would promise a source
+/// (ADR-0036, withdrawn), so a dialog that returned any file would promise a source
 /// the rest of this path cannot accept.
 pub fn pick_model_folder(
     on_complete: impl FnOnce(Result<ModelSourcePickerOutcome, ModelSourcePickerError>) + Send + 'static,

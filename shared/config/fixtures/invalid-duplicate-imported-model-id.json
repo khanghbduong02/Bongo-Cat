@@ -40,12 +40,12 @@
     "imported_models": [
       {
         "id": "cat",
-        "title": "第一只",
+        "title": "Mô hình đầu tiên",
         "input_mode": "standard"
       },
       {
         "id": "cat",
-        "title": "重复 ID",
+        "title": "ID trùng lặp",
         "input_mode": "keyboard"
       }
     ],

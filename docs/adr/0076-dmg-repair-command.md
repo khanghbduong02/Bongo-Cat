@@ -1,185 +1,127 @@
-# ADR-0076: 磁盘映像里的修复命令
+# ADR-0076: Repair command inside the disk image
 
-状态：已接受（2026-09-29）
-补充：ADR-0075（磁盘映像的 Finder 窗口布局）、ADR-0033 第 4 条
+Status: Accepted (2026-09-29)
+Related: ADR-0075 (Finder window layout of the disk image), ADR-0033 item 4
 
-## 背景
+## Background
 
-BongoCat 以拖拽安装的磁盘映像分发，且没有 Developer ID 签名与公证（ADR-0011）。
-从下载来的映像里拖出应用包时，应用包会带上 Gatekeeper 打在下载物上的
-`com.apple.quarantine`，于是 macOS 拒绝打开它——提示「已损坏，无法打开」或「无法验证
-开发者」。读起来像是安装坏了，实际是缺公证。
+BongoCat is distributed as a drag-to-install disk image, without Developer ID signing and notarization (ADR-0011).
+When the app bundle is dragged out of the downloaded image, the bundle carries the
+`com.apple.quarantine` attribute that Gatekeeper places on downloaded items, so macOS refuses to open it — showing "is damaged and can't be opened" or "cannot verify the
+developer". It reads like a broken installation, but the actual cause is the missing notarization.
 
-这个故障的修法只有一条：移除该属性，而 `/Applications` 需要管理员权限，所以这一步
-必须由用户在终端里输入自己的密码。目前发布说明里没有这条命令，遇到的人要么搜索、
-要么直接重装。
+There is only one fix for this failure: remove the attribute. `/Applications` needs administrator rights, so this step
+must be done by the user typing their own password in Terminal. The release notes currently do not include this command, so people who hit it either search
+or simply reinstall.
 
-参考实现是第三方为同类软件随包附带的 `已损坏修复` 脚本：中文输出、彩色提示、先判断
-是否安装、然后依次执行
+The reference implementation is a third-party "repair damaged" script bundled by similar software: Chinese output, colored prompts, first checking whether the app is installed, then running in order
 
 ```bash
 sudo xattr -r -d com.apple.quarantine /Applications/BongoCat.app
 sudo xattr -d com.apple.quarantine /Applications/BongoCat.app
 ```
 
-第一条在 macOS 15 及以上会被拒绝，第二条是替代形式。它还额外执行了
-`spctl --master-disable`、`xattr -rc` 与 `codesign --force --deep --sign -`，并在最后
-打开厂商网站。
+The first command is rejected on macOS 15 and later; the second is the alternative form. It also runs
+`spctl --master-disable`, `xattr -rc` and `codesign --force --deep --sign -`, and finally opens the vendor's website.
 
-## 决策
+## Decision
 
-### 1. 随磁盘映像附带一个命令脚本，双击在终端里跑
+### 1. Ship a command script inside the disk image that runs in Terminal when double-clicked
 
-安装器窗口第三项是 `Fix Damaged App`（ADR-0075 的倒三角排布）。它是一个带 shebang
-且可执行的命令脚本，没有扩展名：
+The third item in the installer window is `Fix Damaged App` (the inverted-triangle layout of ADR-0075). It is an executable command script with a shebang and no extension:
 
-- **名字说的是症状，不是产品。** 遇到这个故障的人，弹窗里读到的是「已损坏」，他
-  要找的就是"哪个东西能解决我看到的这句话"。`Fix Damaged App` 16 个字符，在 660 pt
-  宽的窗口里与 `Applications` 并排也不换行；`App` 这个名词把它和"磁盘损坏"分开，
-  而它正躺在一个磁盘映像上。`Repair BongoCat` 也不错，但更像"维修产品"而不是故障
-  出口。脚本在终端里打印的第一行用同样的措辞，让人确认双击的正是窗口里那个条目。
+- **The name states the symptom, not the product.** A person who hits this failure reads "is damaged" in the dialog, and what they look for is "something that fixes the message I see". `Fix Damaged App` is 16 characters and fits beside `Applications` in the 660 pt window without wrapping; the noun `App` separates it from "disk damage", while the item sits on a disk image. `Repair BongoCat` is also good, but it sounds more like "repair the product" than an exit for this failure. The first line the script prints in Terminal uses the same wording, so people can confirm the item they double-clicked is the one in the window.
 
-- **在终端里跑**是刻意的。`sudo` 的密码提示读的是终端的 tty，双击打开 Terminal 是
-  macOS 自带的机制，不需要任何授权弹窗，也不需要产品能启动——而产品的安装损坏正是
-  这个工具要处理的前提。
-- **没有扩展名**。macOS 依据 shebang 与可执行位在 Terminal 里运行它；扩展名只会
-  在窗口标签里多占一行。Finder 的「隐藏扩展名」是按文件的属性位，而 icon 视图不认它
-  （实测：位设上了，标签仍显示扩展名）。
-- **打开应用**作为修好的信号，与参考脚本一致。失败时只打印手动命令，不去启动一个
-  必然报错的程序。
-- **回车即收尾**，脚本随后关掉自己所在的窗口（见第 3 节）。终端窗口是这个工具唯一的
-  界面，一个关不掉的窗口会让它看起来像坏了。
+- **Running in Terminal is deliberate.** The `sudo` password prompt reads the terminal tty. Double-clicking to open Terminal is built into macOS, needs no authorization dialog, and does not require the product to start — while a broken product installation is exactly the premise of this tool.
+- **No extension.** macOS runs it in Terminal based on the shebang and the executable bit; an extension would only take an extra line in the window's label. Finder's "hide extension" is a per-file attribute bit, and icon view ignores it (tested: the bit was set, but the label still showed the extension).
+- **Open the app** as the signal that the repair worked, matching the reference script. On failure it only prints the manual commands and does not try to launch a program that will necessarily report an error.
+- **Enter finishes the job**, and the script then closes its own window (see section 3). The Terminal window is this tool's only interface, and a window that cannot be closed makes it look broken.
 
-### 2. 只移除隔离属性，不做别的
+### 2. Remove only the quarantine attribute, and do nothing else
 
-脚本按顺序做三件事，每一件都有理由：
+The script does three things in order, each with a reason:
 
-1. 未安装到 `/Applications` 就说明先安装，退出。
-2. **先读属性再决定要不要问密码**：`xattr -p com.apple.quarantine` 是用户本来就有的
-   读权限。没有隔离属性时直接告知，退出，不弹密码框。
-3. 依次尝试递归形式与普通形式，成功后打开应用。
+1. If the app is not installed in `/Applications`, say to install it first and exit.
+2. **Read the attribute before deciding whether to ask for a password**: `xattr -p com.apple.quarantine` uses a read permission the user already has. When there is no quarantine attribute, say so and exit without showing a password prompt.
+3. Try the recursive form and then the plain form; on success open the app.
 
-第 2 条的文案来自实测出的第一版问题：原来只有一句「没有隔离属性，无需修复」。当
-`/Applications` 里留着一份旧的、未被隔离的安装时（遇到的正是这种情况：一份几个月前装的
-旧版本），双击修复命令的人看到的却是「无需修复」，而他真正没做的事是**从这个映像安装**。
-所以现在这一条同时说清两种可能并给出下一步：
+The copy in item 2 comes from the first version tested in practice: it originally only said "no quarantine attribute, no repair needed". When an old, non-quarantined installation remained in `/Applications` (the exact case encountered: an old version installed months earlier), someone double-clicking the repair command saw "no repair needed", while what they actually had not done was **install from this image**.
+So this branch now states both possibilities and gives the next step:
 
-- 未安装：`BongoCat.app is not in /Applications yet.` ＋「先把这个映像里的
-  `BongoCat.app` 拖进 Applications」。
-- 已安装但没有隔离属性：说明「要么这份已经修好了，要么它不是这个映像里的那份」，并让
-  人先把映像里的 `BongoCat.app` 拖到 Applications 上覆盖掉现在这份再重跑。
+- Not installed: `BongoCat.app is not in /Applications yet.` plus "first drag `BongoCat.app` from this image into Applications".
+- Installed but without the quarantine attribute: explain that "either this copy is already repaired, or it is not the copy from this image", and tell the user to drag `BongoCat.app` from the image onto Applications to replace the current copy, then run it again.
 
-脚本无法分辨这两种情况——`/Applications` 里那份是不是从当前映像来的，它没有依据判断，
-而把一种说成另一种比把两种都说清更糟。
+The script cannot tell these two cases apart — it has no basis to decide whether the copy in `/Applications` came from the current image, and describing one case as the other is worse than stating both.
 
-明确**不做**的两件事：
+Two things it explicitly does **not** do:
 
-- **不关闭 Gatekeeper**。`spctl --master-disable` 是把系统级安全检查对所有应用关闭，
-  而这里的故障原因只有隔离属性一个，不需要动系统设置。
-- **不重新签名**。`codesign --force --deep --sign -` 修的是另一种故障（安装被中断、
-  签名与内容不再一致）。签名校验失败时脚本把它作为**手动命令**打印出来，而不是悄悄
-  改写已安装的文件——工具改变的东西越少，它给出的结论就越可信。
+- **It does not disable Gatekeeper.** `spctl --master-disable` turns off a system-level security check for all apps, while the failure here has only one cause: the quarantine attribute. There is no need to touch system settings.
+- **It does not re-sign.** `codesign --force --deep --sign -` fixes a different failure (an interrupted installation, where the signature and content no longer match). When signature verification fails, the script prints it as a **manual command** instead of silently rewriting the installed files — the less a tool changes, the more trustworthy its conclusion is.
 
-### 3. 脚本自己关掉它所在的窗口
+### 3. The script closes its own window
 
-窗口是这里唯一的界面，所以提示里写了「Press Enter to close this window」，就得真能关。
-Terminal 的默认行为是命令结束后**保留**窗口（显示 `[进程已结束]`），而「shell 退出时
-关闭窗口」是 Terminal 配置文件里的一个选项、默认关闭，脚本不能改读者的配置，于是自己关：
+The window is the only interface here, so when the prompt says "Press Enter to close this window", it must really close. Terminal's default behavior is to **keep** the window after the command ends (showing `[Process completed]`), while "close the window when the shell exits" is an option in the Terminal profile that is off by default. The script cannot change the reader's settings, so it closes the window itself:
 
-- 只在 `TERM_PROGRAM` 是 `Apple_Terminal` 时尝试，也就是双击打开的那个 Terminal。从
-  iTerm 等终端里运行时既不关窗口，提示语也换成 `Press Enter when you are done...`，
-  不会去启动一个 Terminal 再关掉别人的窗口。
-- 窗口按 **tty ＋ 标题**双重匹配：tty 是这个 shell 的，标题里含这个文件名。双击时
-  Terminal 专开一个窗口跑本文件，脚本退出后标题仍保留文件名前缀；手动在自己的窗口里
-  跑时标题会变回 `-zsh`，因此不会误关读者正在用的 shell 窗口。
-- 关闭动作**延迟一秒**再发出：Terminal 在关闭一个仍有进程运行的窗口前会弹确认框，而
-  那一刻本脚本自己就是那个进程。实测立即关闭会弹「是否终止正在运行的进程？」，延迟
-  关闭则窗口直接消失、无弹窗。
+- It only tries when `TERM_PROGRAM` is `Apple_Terminal`, the Terminal opened by double-clicking. When run from iTerm or another terminal, it neither closes the window nor keeps the closing promise: the prompt changes to `Press Enter when you are done...`, and it never launches Terminal to close someone else's window.
+- The window is matched by **tty plus title**: the tty belongs to this shell, and the title contains this file name. When double-clicked, Terminal opens a dedicated window for this file, and the title keeps the file name prefix after the script exits; when run manually in the reader's own window, the title returns to `-zsh`, so the reader's shell window is not closed by mistake.
+- The close action is sent **after a one-second delay**: Terminal shows a confirmation dialog before closing a window that still has a running process, and at that moment this script is that process. Testing showed that closing immediately raises "terminate the running process?", while a delayed close makes the window disappear with no dialog.
 
-### 4. 脚本是 shell 逻辑，这是本决策里唯一的一处例外
+### 4. The script is shell logic, the only exception in this decision
 
-仓库对自有代码的要求是 Rust。修复逻辑没有做成产品的一个 run mode，而是留在脚本里，
-原因是具体的：
+The repository's requirement for its own code is Rust. The repair logic is not a product run mode but stays in the script, for specific reasons:
 
-- 它要修的正是**产品装不起来**的情况。让一个可能已经跑不起来的二进制去执行修复，
-  逻辑上就自相矛盾。
-- 它只用到 macOS 自带的 `sudo`、`xattr`、`open` 与 shell，没有产品代码可以复用的东西。
-- 它是随安装包分发的**用户操作脚本**，不是构建逻辑：`AGENTS.md` §9.2 禁止的是把平台
-  判断、目录复制、bundle 组装重新实现到 `Justfile`／CI／自维护脚本里，而这里没有任何
-  东西进入构建流程。
+- It repairs the case where **the product cannot be installed**. Making a binary that may itself fail to start perform the repair is logically self-contradictory.
+- It uses only the macOS built-in `sudo`, `xattr`, `open` and shell; there is no product code to reuse.
+- It is a **user operation script** distributed with the installer, not build logic: `AGENTS.md` §9.2 forbids reimplementing platform detection, directory copying or bundle assembly in `Justfile`/CI/self-maintained scripts, and nothing here enters the build pipeline.
 
-代价是这部分行为不在 `just check` 的覆盖内，因此它的每一条分支都用真实 `xattr` 加
-PATH 上的 `sudo`／`xattr`／`open` 替身逐条验证（见「验证」）。
+The cost is that this behavior is not covered by `just check`, so each branch is verified individually with real `xattr` and stand-ins for `sudo`/`xattr`/`open` on PATH (see "Verification").
 
-### 4. 文案是英文
+### 4. The copy is English
 
-安装器窗口里另外两项也是英文名（`BongoCat.app`、`Applications`），第三个条目跟随它们，
-脚本内的提示同样是英文。`LANG` 不参与判断：这个脚本没有用户可见的本地化面需要跟随
-系统语言，只有 Terminal 里的几行提示。
+The other two items in the installer window also have English names (`BongoCat.app`, `Applications`), and the third item follows them; the prompts inside the script are English as well. `LANG` plays no part: this script has no user-visible localized surface that must follow the system language, only a few lines of prompt in Terminal.
 
-## 备选方案
+## Alternatives
 
-- **做成产品的一个 run mode**（`--repair-install`）：逻辑可以进 `just check`，但产品
-  本身坏了的时候它跑不起来，且需要给产品二进制加一个与产品无关的 flag。已放弃。
-- **做一个带界面的修复 `.app`**：图标可以随便做，但 `sudo` 需要 tty，图形程序没有
-  tty，除非引入授权提权 API 或驱动 Terminal 的 AppleScript（会多一次自动化授权）。
-- **沿用参考脚本的 `spctl --master-disable`**：确实能"修好"，但它降低的是整台机器的
-  安全水位，与故障原因无关。
-- **只把命令写进发布说明**：不增加安装包内容，但读者仍然要自己判断该不该运行一条
-  `sudo` 命令。
+- **Make it a product run mode** (`--repair-install`): the logic could be covered by `just check`, but it cannot run when the product itself is broken, and it adds a flag unrelated to the product to the product binary. Rejected.
+- **Build a repair `.app` with a UI**: the icon can be drawn easily, but `sudo` needs a tty and a GUI app has none, unless it brings in an authorization elevation API or drives Terminal through AppleScript (which adds another automation authorization prompt).
+- **Keep the reference script's `spctl --master-disable`**: it does "fix" things, but it lowers the security level of the whole machine and has nothing to do with the cause of the failure.
+- **Only write the command in the release notes**: adds nothing to the installer, but readers still have to decide for themselves whether to run a `sudo` command.
 
-## 影响
+## Consequences
 
-- macOS 磁盘映像卷根从两个可见条目变成三个：`BongoCat.app`、`Applications`、
-  `Fix Damaged App`（可执行命令文件，约 3.1 KB）。`ULMO` 压缩后的镜像体积变化在测量
-  噪声内。
-- 用户可见的新能力：安装后打不开时，双击第三个条目、输入密码、修好，应用自动打开，
-  窗口随后自己关闭。
-- 修复命令目前使用系统自带的 shell 脚本图标；自定义图标是后续项（见「后续」）。
-- Windows 不受影响：磁盘映像是 macOS 专属产物，NSIS 安装器里没有对应条目。
+- The root of the macOS disk image volume goes from two visible items to three: `BongoCat.app`, `Applications`, `Fix Damaged App` (an executable command file, about 3.1 KB). The compressed `ULMO` image size change is within measurement noise.
+- New user-visible capability: when the app will not open after installation, double-click the third item, enter the password, and the app is repaired and opens automatically; the window then closes itself.
+- The repair command currently uses the system shell-script icon; a custom icon is a follow-up item (see "Follow-ups").
+- Windows is unaffected: the disk image is a macOS-only artifact, and the NSIS installer has no corresponding item.
 
-## 已接受的残余风险
+## Accepted residual risks
 
-1. **脚本不经 `just check` 覆盖行为**。`just check` 现在会跑 `bash -n`（`format!` 里的
-   引号错误会被它挡住），但除解析之外的行为只能靠实跑验证（见「验证」）。
-2. **它只对 macOS 的隔离属性有效**。签名损坏、文件缺失、用户数据损坏都不在范围内，
-   脚本会把「签名校验失败」和对应的手动命令打印出来，仅此而已。
-3. **图标未定**。当前显示为系统的 shell 脚本图标。
-4. **`sudo` 一次可能提示两次**：第一条命令被拒后第二条会再要一次密码，而 `sudo` 的
-   凭据缓存通常让第二次不再提示。无法在无人值守环境里验证这一条。
-5. **关窗口这一步依赖 Terminal 的 AppleScript**：只影响提示里承诺的收尾动作，失败时
-   窗口留在原地（内容完整，读者可以自行关掉）。非 Apple_Terminal 的终端不尝试，
-   提示语也随之换成不承诺关闭的版本。
+1. **The script's behavior is not covered by `just check`**. `just check` now runs `bash -n` (which catches quoting errors in `format!`), but behavior beyond parsing can only be verified by real runs (see "Verification").
+2. **It only works for the macOS quarantine attribute**. Broken signatures, missing files and damaged user data are out of scope; the script prints "signature verification failed" and the matching manual command, and nothing more.
+3. **The icon is undecided**. It currently shows the system shell-script icon.
+4. **`sudo` may prompt twice**: after the first command is rejected, the second asks for the password again, although `sudo`'s credential cache usually prevents a second prompt. This cannot be verified in an unattended environment.
+5. **Closing the window depends on Terminal's AppleScript**: it only affects the closing action promised by the prompt. On failure the window stays where it is (the content is intact, and the reader can close it). Terminals other than Apple_Terminal are not attempted, and the prompt switches to the version that does not promise closing.
 
-## 验证
+## Verification
 
-- `just check` 全绿；`python3 -m unittest discover -s tools/tests` 97 passed。
-- `tools/tests/test_packaging_contract.py` 断言第三个条目存在、两条 `xattr` 命令都在、
-  没有任何 `spctl`、`codesign` 只作为提示里的手动命令出现、两种「没有可修」的文案各自
-  说了什么、密码只在需要它的分支上问，以及关窗口的条件（`TERM_PROGRAM`、tty、标题、
-  延迟）与 `tty` 必须在放进后台之前读取。
-- `bongocat-packaging` 的单元测试对渲染出来的脚本跑 `bash -n`。
-- 挂载产出的镜像后，三个条目的坐标由 AppleScript 读回为 `175, 110`、`485, 110`、
-  `330, 255`，窗口 660×420，Finder 采用的图标尺寸与标签尺寸为 96 px 与 13 pt。
-- 脚本分支逐条实跑（用真实 `xattr` 与 PATH 上的 `sudo`／`xattr`／`open`／`osascript`
-  替身）：
+- `just check` is fully green; `python3 -m unittest discover -s tools/tests` reports 97 passed.
+- `tools/tests/test_packaging_contract.py` asserts that the third item exists, both `xattr` commands are present, there is no `spctl`, `codesign` appears only as a manual command in a prompt, the two "nothing to repair" messages each say what they should, the password is asked only on the branch that needs it, and that the window-closing conditions (`TERM_PROGRAM`, tty, title, delay) hold and `tty` is read before backgrounding.
+- The `bongocat-packaging` unit tests run `bash -n` on the rendered script.
+- After mounting the built image, AppleScript reads back the coordinates of the three items as `175, 110`, `485, 110` and `330, 255`; the window is 660×420, and the icon size and label size used by Finder are 96 px and 13 pt.
+- Every script branch was exercised for real (with real `xattr` and stand-ins for `sudo`/`xattr`/`open`/`osascript` on PATH):
 
-  | 场景 | 结果 |
+  | Scenario | Result |
   | --- | --- |
-  | 未安装到 `/Applications` | 提示先安装，**一次工具都不调用**，退出码 1 |
-  | 应用已安装且无隔离属性 | 说明两种可能并给出「先拖一份新的覆盖再重跑」，**不弹密码框**，退出码 0 |
-  | 有隔离属性，递归形式成功 | 移除后打开应用，属性确认已消失 |
-  | 有隔离属性，`-r` 被拒（macOS 15+） | 自动改用普通形式成功，属性确认已消失 |
-  | 两条形式都失败 | 打印手动 `codesign` 命令，**不打开应用**，退出码 1 |
-  | 从 Apple_Terminal 以外的终端运行 | 不尝试关窗口，提示语相应改变 |
+  | Not installed in `/Applications` | Prompts to install first, **calls no tool at all**, exit code 1 |
+  | Installed and no quarantine attribute | States both possibilities and says "drag a new copy over it first and run again", **no password prompt**, exit code 0 |
+  | Quarantine attribute present, recursive form succeeds | Removes it and opens the app; the attribute is confirmed gone |
+  | Quarantine attribute present, `-r` rejected (macOS 15+) | Falls back to the plain form and succeeds; the attribute is confirmed gone |
+  | Both forms fail | Prints the manual `codesign` command, **does not open the app**, exit code 1 |
+  | Run from a terminal other than Apple_Terminal | Does not try to close the window; the prompt changes accordingly |
 
-- 关窗口整条路径在真实双击下实跑（`just build` 出的镜像，双击 `Fix Damaged App`，回车）：
-  窗口在 2 秒内自己消失，**无确认弹窗**，同名的其他窗口与读者的 `-zsh` 窗口都不受影响。
-  第一版把 `tty` 放在后台子 shell 里读，替身跑不出来，只有真实双击才暴露：bash 给后台
-  作业的 stdin 是 `/dev/null`，`tty` 于是回答 `not a tty`，窗口永远不关。
+- The full window-closing path was exercised with a real double-click (image produced by `just build`, double-click `Fix Damaged App`, press Enter): the window disappears by itself within 2 seconds, **with no confirmation dialog**, and other windows with the same name and the reader's `-zsh` window are unaffected. The first version read `tty` inside a background subshell; the stand-ins could not reproduce it, and only a real double-click exposed it: bash gives background jobs `/dev/null` as stdin, so `tty` answers `not a tty` and the window never closes.
 
-## 后续
+## Follow-ups
 
-1. 为 `Fix Damaged App` 提供自定义图标（`Icon\r` 或 bundle 图标；实测 APFS 上的普通
-   文件不认 resource fork 图标，HFS+ 卷可以——见 ADR-0075 的文件系统讨论）。
-2. 如果未来分发策略改为 Developer ID 签名与公证，再评估这个条目是否还有存在的必要。
+1. Provide a custom icon for `Fix Damaged App` (`Icon\r` or a bundle icon; testing showed that on APFS a regular file does not honor a resource-fork icon, while an HFS+ volume does — see the filesystem discussion in ADR-0075).
+2. If the distribution strategy later changes to Developer ID signing and notarization, reassess whether this item still needs to exist.

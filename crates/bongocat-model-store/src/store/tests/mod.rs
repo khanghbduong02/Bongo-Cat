@@ -36,7 +36,7 @@ fn model_store(base: &Path) -> ModelStore {
 }
 
 // A model source is the folder a user picked. The archive cases this module
-// used to carry were removed with the archive source itself (ADR-0036 已撤回);
+// used to carry were removed with the archive source itself (ADR-0036, withdrawn);
 // what is left exercises the folder path end to end.
 
 const SAMPLE_MODEL_JSON: &[u8] = br#"{

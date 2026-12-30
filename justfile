@@ -96,7 +96,7 @@ manifest directory *fragments:
 release-manifest directory notes *fragments:
     cargo run --locked -p bongocat-packaging -- --merge-manifests {{directory}} --release-notes {{notes}} {{fragments}}
 
-# Compose this version's release notes from CHANGELOG.md and CHANGELOG.zh-CN.md into
+# Compose this version's release notes from CHANGELOG.md and CHANGELOG.vi-VN.md into
 # <file>, followed by the download links, model gallery and sponsors this tool knows.
 # The release pipeline feeds that one file to both `release-manifest` and the
 # GitHub release body, so the release page and the update window cannot disagree:

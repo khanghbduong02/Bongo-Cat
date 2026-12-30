@@ -1338,15 +1338,15 @@ mod tests {
         );
     }
 
-    /// Plugin cards support only Chinese and English, even when the manifest
+    /// Plugin cards support only Vietnamese and English, even when the manifest
     /// offers additional translations.
     #[test]
     fn a_card_speaks_the_language_the_window_shows() {
         let card = sample_card();
         assert_eq!(card.copy("en-US").0, "A plugin with a longer title");
-        assert_eq!(card.copy("zh-CN").0, "一个插件");
-        assert_eq!(card.copy("zh-CN").1, "由插件自己书写的描述");
-        assert_eq!(card.copy("zh-TW").0, "A plugin with a longer title");
+        assert_eq!(card.copy("vi-VN").0, "Một plugin");
+        assert_eq!(card.copy("vi-VN").1, "Mô tả do chính plugin viết");
+        assert_eq!(card.copy("zh-CN").0, "A plugin with a longer title");
         assert_eq!(card.copy("fr-FR").0, "A plugin with a longer title");
     }
 
@@ -1561,7 +1561,7 @@ mod tests {
     }
 
     /// The installed plugin's card carries the copy its manifest declares, so the
-    /// center reads a Chinese name from the plugin rather than from the host.
+    /// center reads a Vietnamese name from the plugin rather than from the host.
     #[test]
     fn an_installed_card_carries_the_plugins_own_localizations() {
         let Some((service, _store)) = store_with_pomodoro() else {
@@ -1572,7 +1572,7 @@ mod tests {
         let state = host.snapshot();
         let card = &state.cards[0];
         assert_eq!(card.copy("en-US").0, "Pomodoro");
-        assert_eq!(card.copy("zh-CN").0, "番茄时钟");
+        assert_eq!(card.copy("vi-VN").0, "Đồng hồ Pomodoro");
         assert_eq!(card.copy("zh-TW").0, "Pomodoro");
         service.shutdown().unwrap();
     }
@@ -1580,13 +1580,13 @@ mod tests {
     /// A started plugin is told the tag the host is showing when its process
     /// starts, which is what makes its own labels carry the language on screen.
     #[test]
-    fn a_plugin_started_while_the_host_shows_chinese_publishes_chinese_labels() {
+    fn a_plugin_started_while_the_host_shows_vietnamese_publishes_vietnamese_labels() {
         let Some((service, _store)) = store_with_pomodoro() else {
             return;
         };
         let host = PluginHost::new(service.client());
         host.refresh();
-        service.client().set_locale_blocking("zh-CN").unwrap();
+        service.client().set_locale_blocking("vi-VN").unwrap();
         host.set_enabled(PLUGIN_ID, true);
         host.refresh();
         let state = host.snapshot();
@@ -1599,17 +1599,17 @@ mod tests {
             })
             .collect::<Vec<_>>();
         assert!(
-            labels.contains(&"开始") && labels.contains(&"重新计时"),
-            "the plugin's own control reads Simplified Chinese: {labels:?}"
+            labels.contains(&"Bắt đầu") && labels.contains(&"Đặt lại"),
+            "the plugin's own control reads Vietnamese: {labels:?}"
         );
-        // Only Simplified Chinese and English are served; the plugin follows the
+        // Only Vietnamese and English are served; the plugin follows the
         // application's resolved language like the rest of the product.
-        for locale in ["zh-TW", "fr-FR"] {
+        for locale in ["zh-CN", "fr-FR"] {
             service.client().set_locale_blocking(locale).unwrap();
             host.refresh();
             let state = host.snapshot();
             let card = &state.cards[0];
-            assert_eq!(card.copy("zh-CN").0, "番茄时钟");
+            assert_eq!(card.copy("vi-VN").0, "Đồng hồ Pomodoro");
             assert_eq!(card.copy("en-US").0, "Pomodoro");
             let labels = card
                 .actions
@@ -1700,10 +1700,10 @@ mod tests {
             description: "A description that wraps at narrow widths without covering the controls."
                 .into(),
             localizations: BTreeMap::from([(
-                "zh-CN".to_owned(),
+                "vi-VN".to_owned(),
                 PluginCopy {
-                    name: "一个插件".into(),
-                    description: "由插件自己书写的描述".into(),
+                    name: "Một plugin".into(),
+                    description: "Mô tả do chính plugin viết".into(),
                 },
             )]),
             icon_url: None,

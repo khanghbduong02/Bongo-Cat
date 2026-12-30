@@ -1,33 +1,33 @@
 # Input Semantics
 
-状态：已接受
-版本：1
+Status: Accepted
+Version: 1
 
-## 时间
+## Time
 
-所有输入事件在进入 runtime 时使用单调时间。Fixture 使用从序列开始计算的整数毫秒 `atMs`；相同时间的事件按数组顺序处理。
+All input events use monotonic time when they enter the runtime. Fixtures use integer milliseconds `atMs` counted from the start of the sequence; events with the same time are processed in array order.
 
-## 边沿与状态
+## Edges and states
 
-- `key_down`/`key_up` 和 `mouse_down`/`mouse_up` 是可靠边沿。
-- 重复 `key_down` 不能增加 pressed 计数，也不能重复触发只接受首次边沿的动作。
-- `key_up` 可以来自正常采集或系统状态校正，两者对业务状态等价。
-- `reset` 清空所有 pressed key/button 和瞬时输入状态。
-- 每个 pressed key 最终必须由 `key_up` 或 `reset` 清除。
+- `key_down`/`key_up` and `mouse_down`/`mouse_up` are reliable edges.
+- A repeated `key_down` must not increase the pressed count, and must not retrigger an action that accepts only the first edge.
+- `key_up` may come from normal capture or from system state correction; both are equivalent for business state.
+- `reset` clears all pressed keys/buttons and transient input state.
+- Every pressed key must eventually be cleared by `key_up` or `reset`.
 
-## 可靠事件序列
+## Reliable event sequence
 
-平台采集器为 key/button edge 和设备生命周期事件分配进程内单调 `sequence`。状态层必须检测重复、乱序和跳号：重复或乱序事件计数后忽略；跳号表示未知边沿可能丢失，先执行安全 `reset`，再应用当前事件。序列诊断只记录异常类别与数量，不记录具体键值；鼠标移动和手柄 axis 的 latest-value 更新不要求进入该序列。
+The platform collector assigns an in-process monotonic `sequence` to key/button edges and device lifecycle events. The state layer must detect duplicates, out-of-order events and sequence gaps: duplicate or out-of-order events are counted and ignored; a gap means an unknown edge may have been lost, so run a safe `reset` first, then apply the current event. Sequence diagnostics record only the anomaly category and count, not specific key values; latest-value updates for mouse movement and gamepad axes are not required to enter this sequence.
 
-## 高频值
+## High-frequency values
 
-`cursor_moved` 和 `gamepad_axis` 可以在进入 runtime 前合并为最新值。合并不能改变 key/button edge 的顺序，也不能延迟释放事件。
+`cursor_moved` and `gamepad_axis` may be coalesced to the latest value before entering the runtime. Coalescing must not change the order of key/button edges or delay release events.
 
-可靠 edge、设备生命周期事件和 command 使用固定容量 FIFO；满载必须返回原事件并触发安全恢复，不能静默丢弃。高频 cursor/axis 使用独立 latest-value 槽位，不得占用可靠 edge 容量。
+Reliable edges, device lifecycle events and commands use a fixed-capacity FIFO; a full queue must return the original event and trigger safe recovery, not silently drop it. High-frequency cursor/axis use a separate latest-value slot and must not occupy reliable-edge capacity.
 
-Cursor sample 使用全局逻辑坐标、光标当前所在显示器的逻辑 viewport 和进程内单调时间。输入服务启动时必须主动查询并发布当前光标位置，不能等待首次移动事件；跨显示器时使用新位置所在显示器的 viewport，不使用主显示器或 overlay 所在显示器代替。
+Cursor samples use global logical coordinates, the logical viewport of the display where the cursor currently sits, and in-process monotonic time. When the input service starts, it must actively query and publish the current cursor position; it must not wait for the first movement event. Across displays, use the viewport of the display containing the new position, not the primary display or the display containing the overlay.
 
-Runtime 将光标按当前显示器归一化到模型坐标：
+The runtime normalizes the cursor to model coordinates using the current display:
 
 ```text
 x_ratio = (position.x - viewport.origin.x) / viewport.width
@@ -37,141 +37,101 @@ pointer_y = clamp(1 - 2 * y_ratio, -1, 1)
 pointer_z = clamp(-pointer_x * pointer_y, -1, 1)
 ```
 
-该方向与现有模型语义一致：显示器左上角为 `(1, 1)`，右下角为 `(-1, -1)`。viewport 必须有限且宽高为正；无效几何和单调时间回退必须拒绝并计数，不得向模型传播 `NaN` 或无穷值。
+This direction matches existing model semantics: the display's top-left corner is `(1, 1)` and the bottom-right corner is `(-1, -1)`. The viewport must be finite with a positive width and height; invalid geometry and monotonic time regressions must be rejected and counted, and `NaN` or infinite values must never propagate to the model.
 
-Runtime 以可注入单调时钟在逻辑坐标中平滑最新目标。平滑沿用旧版在 60 FPS 下每帧保留
-`0.75` 剩余距离的语义，并按实际时间步长换算：
+The runtime smooths the latest target in logical coordinates with an injectable monotonic clock. Smoothing follows the old version's semantics of retaining `0.75` of the remaining distance per frame at 60 FPS, scaled by the actual time step:
 
 ```text
 alpha = 1 - 0.75 ^ (elapsed_seconds * 60)
 current = current + (target - current) * alpha
 ```
 
-插值后与目标的逻辑距离小于 `0.5` 时直接收敛。首个有效样本不从屏幕中心插值；viewport
-变化时直接对齐新目标，避免把旧显示器坐标系带入新显示器。没有新 cursor sample 时 runtime
-仍在周期 tick 推进现有目标，renderer 和模型参数只消费平滑位置；原始最新 sample 继续用于
-transport accounting 和诊断。
+When the logical distance to the target after interpolation is less than `0.5`, snap directly. The first valid sample is not interpolated from the screen center; when the viewport changes, align directly to the new target to avoid carrying the old display's coordinate system into the new display. With no new cursor sample, the runtime still advances the existing target on each periodic tick, and the renderer and model parameters consume only the smoothed position; the raw latest sample remains for transport accounting and diagnostics.
 
-单槽 cursor transport 的每个 accepted sample 最终必须满足以下守恒关系：
+Every accepted sample of the single-slot cursor transport must eventually satisfy this conservation relation:
 
 ```text
 published = coalesced + consumed + pending
 ```
 
-`pending` 只能是 `0` 或 `1`。停止 runtime 后的新 sample 必须返回原值并计入 `rejected_after_stop`；shutdown 必须消费已接受的 pending sample，使最终 `pending = 0`。
+`pending` can only be `0` or `1`. A new sample after the runtime stops must return its original value and increment `rejected_after_stop`; shutdown must consume the accepted pending sample so the final `pending = 0`.
 
-手柄 axis 槽位以 `{device_id, connection_generation, axis}` 为 key，并限制活动 key 总数。可靠的 `device_connected` 为该连接分配单调 generation；`device_disconnected` 清空该 generation 的 runtime axis/pressed state 和尚未消费的 axis sample。重连即使复用平台 device id 也必须获得新 generation，旧 callback 的迟到 sample 只能被计数并忽略。每个 accepted sample 最终由 coalesced、consumed、disconnect discard 或 pending 之一解释；新增 key 超容量必须显式报错，不能扩成无界 map。
+Gamepad axis slots use `{device_id, connection_generation, axis}` as the key and bound the total number of active keys. A reliable `device_connected` assigns a monotonic generation to that connection; `device_disconnected` clears that generation's runtime axis/pressed state and any unconsumed axis samples. A reconnect must get a new generation even when the platform device id is reused, and late samples from old callbacks can only be counted and ignored. Every accepted sample is eventually explained by one of coalesced, consumed, disconnect discard, or pending; adding a key beyond capacity must fail explicitly and must not grow into an unbounded map.
 
-Axis sample 只有在对应 connection 已被 runtime 接受后才可进入模型输入；连接事件之前到达
-latest-value 槽位的 sample 直接丢弃，不能在后续连接时回放。投影阶段仍需再次过滤 active
-connection，防止 worker 在连接/断开边界观察到陈旧 generation。
+An axis sample may enter model input only after its connection has been accepted by the runtime; samples that reach the latest-value slot before the connection event are discarded and must not be replayed on a later connection. The projection stage must still filter by active connection again, so a worker observing a stale generation at a connect/disconnect boundary cannot leak it.
 
-## 物理键
+## Physical keys
 
-Runtime 使用布局无关的稳定物理键名。左右修饰键必须区分，例如 `ControlLeft` 和 `ControlRight`。字符和 UI 显示名称由单独映射层产生。
+The runtime uses layout-independent stable physical key names. Left and right modifier keys must be distinguished, for example `ControlLeft` and `ControlRight`. Characters and UI display names come from a separate mapping layer.
 
 ### Canonical names
 
-平台 adapter 必须把系统原始码映射到以下协议名称；名称不会随键盘布局、本地化或设备厂商变化：
+Platform adapters must map raw system codes to the following protocol names; names do not change with keyboard layout, localization, or device vendor:
 
-- `PhysicalKey`：是布局无关的稳定物理键 identity（承载 `u16` HID usage）。**同一个物理键有两套互不通用的名字**，改任何一处之前先确认改的是哪一套：
+- `PhysicalKey`: a layout-independent stable physical-key identity (carrying a `u16` HID usage). **The same physical key has two non-interchangeable sets of names**; before changing either, confirm which set you are changing:
 
-  - **键位图名**：模型美术的文件主干，事实来源是 `bongocat-live2d::key_name_candidates`。模型作者按这套名字把图片放进 `resources/<side>-keys/<名>.png`。例：`KeyA`、`Num1`、`Enter`、`Escape`、`Space`、`Tab`、`Backspace`、`ShiftLeft`/`ShiftRight`、`ControlLeft`/`ControlRight`、`AltLeft`/`AltRight`、`MetaLeft`/`MetaRight`、`UpArrow`/`DownArrow`/`LeftArrow`/`RightArrow`、`LeftBracket`、`RightBracket`、`BackQuote`、`SemiColon`、`BackSlash`、`Dot`、`PrintScreen`、`Pause`。Apple 地球键的键位图名是 `Globe`（见下一条）。
-  - **快捷键名**：设置页热键文本，事实来源是 `bongocat-config::NAMED_SHORTCUT_KEYS`，沿用 DOM `KeyboardEvent.code` 风格。例：`ArrowUp`/`ArrowDown`/`ArrowLeft`/`ArrowRight`、`BracketLeft`、`BracketRight`、`Backquote`、`Semicolon`、`Backslash`、`Period`；数字的 canonical 形式是 `1`，`Digit1` 只是被接受的别名。
+  - **Key image names**: the stem of the model artwork file name; the source of truth is `bongocat-live2d::key_name_candidates`. Model authors place images at `resources/<side>-keys/<name>.png` using these names. Examples: `KeyA`, `Num1`, `Enter`, `Escape`, `Space`, `Tab`, `Backspace`, `ShiftLeft`/`ShiftRight`, `ControlLeft`/`ControlRight`, `AltLeft`/`AltRight`, `MetaLeft`/`MetaRight`, `UpArrow`/`DownArrow`/`LeftArrow`/`RightArrow`, `LeftBracket`, `RightBracket`, `BackQuote`, `SemiColon`, `BackSlash`, `Dot`, `PrintScreen`, `Pause`. The key image name of the Apple Globe key is `Globe` (see the next bullet).
+  - **Shortcut names**: hotkey text in the settings page; the source of truth is `bongocat-config::NAMED_SHORTCUT_KEYS`, following the DOM `KeyboardEvent.code` style. Examples: `ArrowUp`/`ArrowDown`/`ArrowLeft`/`ArrowRight`, `BracketLeft`, `BracketRight`, `Backquote`, `Semicolon`, `Backslash`, `Period`; the canonical form of digits is `1`, and `Digit1` is only an accepted alias.
 
-  ⚠️ **只有键位图名能解析到图片**。照快捷键名做出 `Digit1.png` 或 `ArrowUp.png` 不会被任何键画出来：同一物理键在两套名字下的拼写可能只差大小写（`BackQuote` vs `Backquote`）或词序（`UpArrow` vs `ArrowUp`）。无法识别的平台码保留 `Unknown(<platform-code>)` 诊断值，不得映射成字符。
-- 唯一不在 HID Keyboard/Keypad 页（`0x07`）的物理键是 Apple 地球键（Fn 键）：它是厂商页 `0xFF` 的 usage `0x03`（`KeyboardFn`）折叠成 `0xff00 | usage` = `0xff03`，协议名 `Globe`。**键位图名是 `Globe`，不是 `Fn`**：`Fn` 是模型可为 F1–F24 提供的共享回退图名，一个图片名只能有一个语义（ADR-0049）。该键的旧名 `Function` 只作为末位候选别名，用于兼容未经导入归一化的包。Windows 的 Fn 键由键盘固件处理、Raw Input 从不报告它，因此没有 Windows 映射。
-- `MouseButton`：`left`、`right`、`middle`、`back`、`forward`。
-- `GamepadButton`：只产生标准位置名 `south`、`east`、`west`、`north`、`left_shoulder`、`right_shoulder`、`left_trigger`、`right_trigger`、`select`、`start`、`left_stick`、`right_stick`、`dpad_up`、`dpad_down`、`dpad_left`、`dpad_right`；backend 的额外/未知位置不伪造 identity，只进入匿名诊断。
-- `GamepadAxis`：使用 `left_stick_x`、`left_stick_y`、`right_stick_x`、`right_stick_y`、`left_trigger`、`right_trigger`；stick 数值归一化到 `[-1, 1]`，trigger 数值归一化到 `[0, 1]`，非有限或越界值拒绝并计数。
+  ⚠️ **Only key image names resolve to images**. A `Digit1.png` or `ArrowUp.png` made from shortcut names will not be drawn for any key: the spelling of the same physical key under the two name sets may differ only by case (`BackQuote` vs `Backquote`) or word order (`UpArrow` vs `ArrowUp`). Unrecognized platform codes keep the diagnostic value `Unknown(<platform-code>)` and must not map to characters.
+- The only physical key not on the HID Keyboard/Keypad page (`0x07`) is the Apple Globe key (Fn key): it is vendor page `0xFF` usage `0x03` (`KeyboardFn`) folded into `0xff00 | usage` = `0xff03`, with protocol name `Globe`. **Its key image name is `Globe`, not `Fn`**: `Fn` is a shared fallback image name that a model may provide for F1–F24, and one image name can have only one meaning (ADR-0049). The key's old name `Function` remains only as a last candidate alias, for packages that were not normalized on import. On Windows the Fn key is handled by keyboard firmware and Raw Input never reports it, so there is no Windows mapping.
+- `MouseButton`: `left`, `right`, `middle`, `back`, `forward`.
+- `GamepadButton`: only standard position names are produced: `south`, `east`, `west`, `north`, `left_shoulder`, `right_shoulder`, `left_trigger`, `right_trigger`, `select`, `start`, `left_stick`, `right_stick`, `dpad_up`, `dpad_down`, `dpad_left`, `dpad_right`; extra or unknown backend positions do not fabricate an identity and only go to anonymous diagnostics.
+- `GamepadAxis`: uses `left_stick_x`, `left_stick_y`, `right_stick_x`, `right_stick_y`, `left_trigger`, `right_trigger`; stick values are normalized to `[-1, 1]` and trigger values to `[0, 1]`; non-finite or out-of-range values are rejected and counted.
 
-数字手柄按钮以 `value >= 0.5` 产生 pressed，低于阈值产生 released；重复 edge 不增加 pressed 计数。axis 和 cursor 只保留最新值，不能阻塞可靠边沿。死区由产品配置决定，adapter 不得把设备默认死区静默写入共享协议。
+Numeric gamepad buttons report pressed at `value >= 0.5` and released below the threshold; repeated edges do not increase the pressed count. Axes and cursor keep only the latest value and must not block reliable edges. Dead zones are determined by product configuration; the adapter must not silently write a device's default dead zone into the shared protocol.
 
-双平台手柄 adapter 固定使用 `ayangweb/gilrs`：Windows 为 WGI，macOS 为 IOHID。adapter 关闭 gilrs 默认 jitter/dead-zone filter、force feedback 和环境 mapping，保留 fork 内置 SDL mapping，并使用 gilrs 自带 D-pad axis-to-button 转换。gilrs 的 `LeftTrigger`/`RightTrigger` 位置映射为项目 shoulder，`LeftTrigger2`/`RightTrigger2` 的连续值同时产生项目 trigger button edge 与 trigger axis；后者按产品 `>= 0.5` 判定，不使用 gilrs 默认阈值代替。非有限或越界 trigger 值在改变 pressed state 前拒绝并计数。backend device id 不进入项目协议；adapter 分配最多四个 `device_id`，每次连接/重连通过 axis producer 获得新 generation。全局 Reset 成功后以同一 generation 重播 connection、gilrs 已缓存的当前 held button 和六轴，不重新分配连接；进程启动/重连时的 authoritative initial state 仍需 gilrs backend 提供。
+Gamepad adapters on both platforms use `ayangweb/gilrs`: WGI on Windows and IOHID on macOS. The adapter disables gilrs's default jitter/dead-zone filter, force feedback and environment mapping, keeps the fork's built-in SDL mapping, and uses gilrs's own D-pad axis-to-button conversion. gilrs's `LeftTrigger`/`RightTrigger` positions map to the project's shoulder buttons; continuous values from `LeftTrigger2`/`RightTrigger2` produce both the project's trigger button edge and trigger axis; the latter uses the product rule `>= 0.5`, not gilrs's default threshold. Non-finite or out-of-range trigger values are rejected and counted before changing pressed state. Backend device ids do not enter the project protocol; the adapter allocates up to four `device_id`s, and each connect/reconnect obtains a new generation through the axis producer. After a successful global Reset, the adapter replays the connection, the currently held buttons cached by gilrs and the six axes with the same generation, without reallocating the connection; authoritative initial state on process start/reconnect must still be provided by the gilrs backend.
 
-六个轴按 `{device_id, connection_generation, axis}` 分别取**最新的样本**，不先挑一个
-connection 再只投影它的六个值。多个手柄同时连接时，后动的那只在它动过的轴上立即生效，
-同一轴上最后一次移动的手柄获胜，与重构前把全部手柄合并进一份同名状态一致（ADR-0082）。
-摇杆回到中心读到 `0`，不是停在上一个非零值。
+The six axes each take the **latest sample** per `{device_id, connection_generation, axis}`, rather than first picking one connection and projecting only its six values. When multiple gamepads are connected, the one that most recently moved takes effect immediately on the axes it moved, and the gamepad that moved last on a given axis wins, matching pre-refactor behavior that merged all gamepads into one state with the same names (ADR-0082). A stick returning to center reads `0`, not the previous non-zero value.
 
-## 按键图片词表
+## Key image vocabulary
 
-键盘键与手柄按钮共用同一个按键层：写入 render snapshot 的 `KeyPress` 携带带标签的身份
-（`Keyboard(hid_usage)` 或 `Gamepad(GamepadButton)`），不是裸 usage。手柄按钮没有 HID usage，两族
-不折叠进一个数字空间。
+Keyboard keys and gamepad buttons share the same key layer: the `KeyPress` written into the render snapshot carries a tagged identity (`Keyboard(hid_usage)` or `Gamepad(GamepadButton)`), not a bare usage. Gamepad buttons have no HID usage; the two families are not folded into one numeric space.
 
-- 键盘键的图片名由 HID usage 解析（`bongocat-live2d-render::key_name_candidates`），键盘旧名
-  （`AltGr`、`Return`、`Function`、`Backslash`）作为末位候选。
-- 手柄按钮的图片名等于 `GamepadButton` 变体名本身（`GamepadButton::key_image_name`）：`South`、
-  `East`、`West`、`North`、`LeftShoulder`、`RightShoulder`、`LeftTrigger`、`RightTrigger`、
-  `Select`、`Start`、`LeftStick`、`RightStick`、`DpadUp`、`DpadDown`、`DpadLeft`、`DpadRight`，
-  16 个名字两两不同。**手柄词表没有旧名候选**：旧 backend 词表里 `LeftTrigger` 已经是肩键的
-  名字（`LeftTrigger2` 才是模拟扳机），任何别名表都会把其中一个按钮解析成另一个按钮的图；旧名
-  由导入归一化改写。
-- 按钮的左右手由模型自身提供图片的目录决定：`left-keys` 是左爪，`right-keys` 是右爪。模型没有
-  该按钮的图片时按钮保持惰性，不产生爪子动作也不产生按键层。
-- `left_stick`/`right_stick` 额外驱动摇杆参数，与按键图层的归属互相独立：
-  `CatParamStickLeftDown`/`CatParamStickRightDown` 只表示摇杆键被按下，
-  `CatParamStickLX/LY/RX/RY` 只表示位置。
-- 摇杆可见性由模型自己的参数决定：`CatParamStickShowLeftHand`/`CatParamStickShowRightHand`
-  在该侧摇杆**偏离中心或摇杆键按下**时为 1，其余为 0，条件取死区之后的轴值，因此静止的
-  摇杆不会因硬件噪声闪现。同一个条件也决定该侧爪子：`CatParamLeftHandDown` /
-  `CatParamRightHandDown` 在该侧摇杆使用时落下，但**只在模型声明了对应的
-  `CatParamStickShow*` 时**——没有摇杆美术的模型不会为一件永远不出现的东西落爪
-  （ADR-0082，ADR-0042 的同一规则）。
-- `model.ignore_gamepad` 打开时，六个轴投影为零、摇杆键不贡献 `*Stick*Down`、摇杆不贡献
-  可见性与爪子。
+- Keyboard key image names are resolved from HID usage (`bongocat-live2d-render::key_name_candidates`); old keyboard names (`AltGr`, `Return`, `Function`, `Backslash`) are last candidate aliases.
+- A gamepad button's image name is the `GamepadButton` variant name itself (`GamepadButton::key_image_name`): `South`, `East`, `West`, `North`, `LeftShoulder`, `RightShoulder`, `LeftTrigger`, `RightTrigger`, `Select`, `Start`, `LeftStick`, `RightStick`, `DpadUp`, `DpadDown`, `DpadLeft`, `DpadRight` — 16 names, all distinct. **The gamepad vocabulary has no old-name candidates**: in the old backend vocabulary `LeftTrigger` was already the shoulder button's name (`LeftTrigger2` was the analog trigger), so any alias table would resolve one button to another button's image; old names are rewritten by import normalization.
+- Which side (left or right hand) owns a button is determined by the directory where the model itself supplies the image: `left-keys` is the left paw and `right-keys` is the right paw. When the model has no image for a button, the button stays inert: it produces no paw motion and no key layer.
+- `left_stick`/`right_stick` additionally drive stick parameters, independent of key-layer ownership: `CatParamStickLeftDown`/`CatParamStickRightDown` mean only that the stick button is pressed, while `CatParamStickLX/LY/RX/RY` mean only position.
+- Stick visibility is determined by the model's own parameters: `CatParamStickShowLeftHand`/`CatParamStickShowRightHand` are 1 when that side's stick is **off-center or its stick button is pressed**, and 0 otherwise; the condition uses axis values after the dead zone, so a resting stick does not flicker from hardware noise. The same condition also drives that side's paw: `CatParamLeftHandDown` / `CatParamRightHandDown` go down when that side's stick is in use, but **only when the model declares the matching `CatParamStickShow*`** — a model without stick artwork does not drop its paw for something that never appears (ADR-0082, the same rule as ADR-0042).
+- When `model.ignore_gamepad` is on, the six axes project to zero, stick buttons do not contribute `*Stick*Down`, and sticks do not contribute visibility or paws.
 
 
-macOS listen-only tap 必须创建在 HID 层 head 位置（`kCGHIDEventTap` + `kCGHeadInsertEventTap`，与 rdev 的 listen 一致）；实测 macOS 26 的 session tail 位置收不到右 Shift 的释放 `FlagsChanged`，HID head 位置能收到全部修饰键的完整事件对。
+The macOS listen-only tap must be created at the HID-level head position (`kCGHIDEventTap` + `kCGHeadInsertEventTap`, matching rdev's listen); measurements on macOS 26 show the session tail position does not receive the right Shift release `FlagsChanged`, while the HID head position receives complete event pairs for all modifier keys.
 
-macOS `FlagsChanged` 必须在 event-tap callback 中固定 down/up 方向，按优先级依次判定：
+macOS `FlagsChanged` must fix down/up direction in the event-tap callback, decided in priority order:
 
-1. 事件 flags 相对上一个 `FlagsChanged` 事件的设备位（flags 低 8 位，每个物理修饰键一个独立 bit）发生跳变时，以设备位方向为准；设备位是物理键私有状态，左右修饰键天然区分，同侧兄弟键按住导致家族 flag 不清零时仍能识别单边沿。
-2. 否则使用家族 flag 位跳变方向。
-3. 否则按 callback 记录的该 key 前一边沿交替。HID head tap 下右 Shift 的按下/释放事件对完整、设备位跳变正常；CapsLock 的 `AlphaShift` 位反映锁存状态而非物理边沿，必须依赖交替回退（该回退同时兜底 session tail 等异常环境下观察到的事件缺失序列）。
+1. When the event flags change in the device bits relative to the previous `FlagsChanged` event (the low 8 bits of flags, one independent bit per physical modifier key), use the device-bit direction. Device bits are private state of the physical key, naturally distinguish left/right modifiers, and can still identify a single edge when a sibling key on the same side is held so the family flag does not clear.
+2. Otherwise, use the direction of the change in the family flag bit.
+3. Otherwise, alternate from the callback-recorded previous edge for that key. Under the HID head tap, right Shift press/release event pairs are complete and device bits transition normally; CapsLock's `AlphaShift` bit reflects latch state rather than a physical edge, so it must rely on the alternation fallback (which also covers missing-event sequences observed in abnormal environments such as the session tail).
 
-decoder 状态只解决平台 packet 歧义，不是 runtime pressed state，并随任何 `reset` 清空；周期校正强制释放候选 key 时必须同步清除 decoder 中对应 key 的记录，使交替回退重新对齐。consumer 不得在稍后 drain 时查询当前全局状态来反推旧边沿，因为同一批次可能已经包含后续 release。无法识别方向的 modifier event 触发带计数的安全 `reset`；`CGEventSourceKeyState` 只用于候选 pressed set 的周期校正，且对右侧修饰键键码（54/60/61/62，实测按住时也返回 false）必须同时查询家族主键码（55/56/58/59）。
+Decoder state only resolves platform packet ambiguity; it is not runtime pressed state, and it is cleared on any `reset`. When periodic correction force-releases a candidate key, it must also clear that key's record in the decoder so the alternation fallback realigns. Consumers must not query current global state during a later drain to infer an old edge, because the same batch may already contain a later release. A modifier event whose direction cannot be determined triggers a counted safe `reset`; `CGEventSourceKeyState` is used only for periodic correction of the candidate pressed set, and for right modifier key codes (54/60/61/62, which return false even while held in measurements) it must also query the family primary key code (55/56/58/59).
 
-## 模型输入门禁
+## Model input gating
 
-`model.ignore_keyboard` 和 `model.ignore_gamepad` 是模型输入投影的来源门禁，不是平台采集开关。
-`InputState` 仍完整拥有并校正所有 pressed key/button，设备断开、Reset、释放兜底和诊断也照常运行。
-只有生成 `ModelInputSnapshot` 时才应用门禁：
+`model.ignore_keyboard` and `model.ignore_gamepad` are source gates for model input projection, not platform capture switches. `InputState` still fully owns and reconciles all pressed keys/buttons, and device disconnect, Reset, release fallback and diagnostics continue to run. The gates are applied only when generating `ModelInputSnapshot`:
 
-- 忽略键盘时，不把键盘按键加入 `key_presses`，也不让键盘绑定贡献 `left_hand_down` 或 `right_hand_down`。
-- 忽略手柄时，不把手柄按钮加入 `key_presses`，不让手柄按钮贡献手部或摇杆按下状态，把六个摇杆/扳机轴投影为零，并且不让摇杆贡献 `CatParamStickShow*` 或爪子——轴为零因此摇杆本来就不在用，两个来源的手部合并也拿不到它。
-- 手部状态按来源分别计算后再合并：`allowed_keyboard_hand || allowed_gamepad_hand`。因此忽略键盘不会误清除同时按下的手柄贡献，反之亦然。
-- 解除门禁只重新读取既有 pressed state，不重新制造边沿；后续正常释放仍由可靠输入队列处理。
+- When keyboard is ignored, keyboard keys are not added to `key_presses`, and keyboard bindings do not contribute `left_hand_down` or `right_hand_down`.
+- When gamepad is ignored, gamepad buttons are not added to `key_presses`, gamepad buttons do not contribute hand or stick pressed state, the six stick/trigger axes project to zero, and sticks do not contribute `CatParamStickShow*` or paws — axes are zero so sticks are already inactive, and the merged hand state from both sources cannot see them either.
+- Hand state is computed separately per source and then merged: `allowed_keyboard_hand || allowed_gamepad_hand`. So ignoring the keyboard does not erroneously clear a simultaneous gamepad contribution, and vice versa.
+- Lifting a gate only re-reads existing pressed state and does not manufacture edges; subsequent normal releases are still handled by the reliable input queue.
 
-全局快捷键和行为快捷键是独立的 OS 注册与 typed command 链路，不经过这两个模型门禁。
+Global shortcuts and behavior shortcuts are an independent OS registration and typed command path; they do not pass through these two model gates.
 
-## 手部状态
+## Hand state
 
-模型资源可以把多个键映射到同一只手。任意映射到该手的 pressed key 都令对应 hand-down 参数为 true；
-这一条不随按键层的显示模式变化。手柄摇杆是该规则在模型参数上的对应物：模型声明了
-`CatParamStickShowLeftHand`/`CatParamStickShowRightHand` 时，该侧摇杆偏离中心或摇杆键按下
-也令同一侧的 hand-down 参数为 true（ADR-0082）。
+Model resources can map multiple keys to the same hand. Any pressed key mapped to that hand makes the corresponding hand-down parameter true; this does not vary with the key layer's display mode. A gamepad stick is the model-parameter counterpart of this rule: when the model declares `CatParamStickShowLeftHand`/`CatParamStickShowRightHand`, that side's stick being off-center or its stick button pressed also makes the same side's hand-down parameter true (ADR-0082).
 
-按键层画几张图由 `model.show_all_pressed_keys` 决定，两种模式共用同一份 pressed state 和同一套
-hand 归属：
+How many images the key layer draws is determined by `model.show_all_pressed_keys`; both modes share the same pressed state and the same hand ownership:
 
-- 兼容模式（默认，`show_all_pressed_keys: false`）：同一只手只显示最后按下且仍有效的键资源。
-  "最后按下"由 `pressed_at` 与可靠输入队列的 `sequence` 共同决定——单调时钟是毫秒精度，同一毫秒内
-  的两次按下只能由 sequence 分开。缺少 hand 归属或没有键位图的按键仍然既不画图也不产生爪子动作
-  （ADR-0042），因此"画出来的"永远是"能画出来的那几个里最后按下的那个"。
-- 叠放模式（`show_all_pressed_keys: true`）：每一个仍按住且有键位图的键都保留自己的图片，按
-  `pressed_at` + `sequence` 从旧到新排列。渲染器按 `RenderSnapshot::active_keys` 的顺序绘制且没有
-  深度缓冲，因此**最后按下的键显示在最上层**。释放某个键只移除它自己那一张图，不会替换成别的图，
-  也不会影响同一只手仍在按住的其它图。
+- Compatibility mode (default, `show_all_pressed_keys: false`): each hand shows only the most recently pressed key resource that is still valid. "Most recently pressed" is decided by `pressed_at` together with the reliable input queue's `sequence` — the monotonic clock has millisecond precision, so two presses in the same millisecond can only be separated by sequence. A key with no hand ownership or no key image still draws nothing and produces no paw motion (ADR-0042), so "what is drawn" is always "the most recently pressed one among those that can be drawn".
+- Stacked mode (`show_all_pressed_keys: true`): every still-held key with a key image keeps its own picture, ordered from oldest to newest by `pressed_at` + `sequence`. The renderer draws in `RenderSnapshot::active_keys` order with no depth buffer, so **the last pressed key appears on top**. Releasing a key removes only its own image; it does not replace it with another image and does not affect other images of the same hand still held.
 
-两种模式下手部参数完全一致，所以叠放模式只是让一次快速连击可辨认，并不改变爪子对单个按键的反应。
-按键层容量固定为 `bongocat_render::KeyPressSet::CAPACITY`；设备报告的按键数超过它时丢最早按下的
-那几个（堆叠底部是历史），释放路径不变。完整通路见 ADR-0079。
+Hand parameters are identical in both modes, so stacked mode only makes rapid consecutive presses distinguishable; it does not change the paw's response to a single key. Key layer capacity is fixed at `bongocat_render::KeyPressSet::CAPACITY`; when devices report more keys than that, the earliest pressed ones are dropped (the bottom of the stack is history), and the release path is unchanged. The full path is in ADR-0079.
 
-## Reset 原因
+## Reset reasons
 
-支持的原因至少包括：
+Supported reasons include at least:
 
 - `session_lock`
 - `sleep`
@@ -181,4 +141,4 @@ hand 归属：
 - `permission_changed`
 - `test`
 
-Reset 必须记录诊断计数和原因，但不能记录用户按键内容。
+Reset must record a diagnostic count and reason, but must not record user key contents.

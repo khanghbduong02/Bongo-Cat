@@ -214,8 +214,6 @@ class PackagingTargetTests(unittest.TestCase):
         for rejected in (
             'windows_label: "Windows 10 1903+"',
             'apple_silicon_label: "Apple silicon"',
-            'apple_silicon_label: "Apple 芯片"',
-            'intel_label: "Intel 芯片"',
         ):
             with self.subTest(rejected=rejected):
                 self.assertNotIn(rejected, packager)
@@ -315,13 +313,12 @@ class PackagingTargetTests(unittest.TestCase):
         # The changelog entry is fed verbatim into the release body and into the
         # in-app update window, so a chip spelled one way there and another in the
         # generated download block puts two names for one machine in one document.
-        # The 2.0.0 entry said "Intel/Apple silicon" in English and
-        # "Intel/Apple 芯片" in Chinese, next to an appendix that says
-        # "Apple Silicon".
-        for name in ("CHANGELOG.md", "CHANGELOG.zh-CN.md"):
+        # The 2.0.0 entry said "Intel/Apple silicon" in English, next to an
+        # appendix that says "Apple Silicon".
+        for name in ("CHANGELOG.md", "CHANGELOG.vi-VN.md"):
             with self.subTest(changelog=name):
                 changelog = read(ROOT / name)
-                for rejected in ("Apple silicon", "Apple 芯片", "Intel 芯片"):
+                for rejected in ("Apple silicon",):
                     self.assertNotIn(rejected, changelog)
                 self.assertIn("Apple Silicon", changelog)
 

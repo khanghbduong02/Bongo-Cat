@@ -26,7 +26,7 @@ fn importing_an_annotated_legacy_source_installs_one_model_per_mode() {
         &source,
         "config.json",
         r#"{
-	//键鼠模式下的表情快捷键
+	// Expression shortcuts in keyboard/mouse mode
 	"standard" : {
 		"hand" : [ [ 65 ], /* A */ [ 66 ] ],
 		"keyboard" : [ [ 17 ], [ 16 ] ]
@@ -61,7 +61,7 @@ fn importing_an_annotated_legacy_source_installs_one_model_per_mode() {
     );
 
     let installed = application
-        .import_models("菲比", &source)
+        .import_models("Mô hình mẫu", &source)
         .expect("import annotated legacy source");
     assert_eq!(installed.len(), 3, "one model per configured mode");
     application.shutdown().expect("clean shutdown");
@@ -77,14 +77,14 @@ fn importing_a_legacy_source_installs_one_titled_model_per_mode() {
     let mut application =
         Application::start_with_layout(layout.clone()).expect("start application");
     application
-        .set_language(Language::ChineseSimplified)
+        .set_language(Language::Vietnamese)
         .expect("set language");
     let source = base.path().join("Bongo Cat Mver");
     fs::create_dir(&source).expect("legacy source");
     legacy_source_fixture(&source);
 
     let installed = application
-        .import_models("我的猫", &source)
+        .import_models("Mèo của tôi", &source)
         .expect("import legacy source");
     assert_eq!(installed.len(), 3, "one model per configured mode");
     assert_eq!(
@@ -96,9 +96,9 @@ fn importing_a_legacy_source_installs_one_titled_model_per_mode() {
             .map(|metadata| metadata.title.as_str())
             .collect::<Vec<_>>(),
         vec![
-            "我的猫 · 标准模式",
-            "我的猫 · 键盘模式",
-            "我的猫 · 手柄模式"
+            "Mèo của tôi · Chế độ tiêu chuẩn",
+            "Mèo của tôi · Chế độ bàn phím",
+            "Mèo của tôi · Chế độ tay cầm"
         ]
     );
     assert_eq!(
@@ -118,7 +118,11 @@ fn importing_a_legacy_source_installs_one_titled_model_per_mode() {
     );
     let gamepad_id = installed[2].id().as_str().to_owned();
     application
-        .set_model_title(ModelOrigin::Installed, gamepad_id.clone(), "我的手柄")
+        .set_model_title(
+            ModelOrigin::Installed,
+            gamepad_id.clone(),
+            "Tay cầm của tôi",
+        )
         .expect("rename converted gamepad model");
     assert_eq!(
         application
@@ -283,7 +287,7 @@ fn importing_a_legacy_source_installs_only_the_selected_modes() {
     let layout = StorageLayout::under(base.path(), BUILD_ENVIRONMENT);
     let mut application = Application::start_with_layout(layout).expect("start application");
     application
-        .set_language(Language::ChineseSimplified)
+        .set_language(Language::Vietnamese)
         .expect("set language");
     let source = base.path().join("Bongo Cat Mver");
     fs::create_dir(&source).expect("legacy source");
@@ -291,7 +295,7 @@ fn importing_a_legacy_source_installs_only_the_selected_modes() {
 
     let installed = application
         .import_models_with_selected_modes_with_observer(
-            "仅选模式",
+            "Chỉ chọn chế độ",
             &source,
             vec![MverInputMode::Gamepad, MverInputMode::Keyboard],
             |_| {},
@@ -310,7 +314,10 @@ fn importing_a_legacy_source_installs_only_the_selected_modes() {
             .iter()
             .map(|metadata| metadata.title.as_str())
             .collect::<Vec<_>>(),
-        vec!["仅选模式 · 键盘模式", "仅选模式 · 手柄模式"]
+        vec![
+            "Chỉ chọn chế độ · Chế độ bàn phím",
+            "Chỉ chọn chế độ · Chế độ tay cầm"
+        ]
     );
     assert_eq!(
         application
@@ -405,18 +412,23 @@ fn legacy_import_progress_stays_monotone_across_models() {
 
 #[test]
 fn legacy_model_titles_stay_within_the_configuration_limit() {
-    let hint = "猫".repeat(bongocat_config::MODEL_METADATA_MAXIMUM_TITLE_CHARS);
-    let title = legacy_model_title(&hint, Path::new("/source"), "fallback", "标准模式");
+    let hint = "mèo".repeat(bongocat_config::MODEL_METADATA_MAXIMUM_TITLE_CHARS);
+    let title = legacy_model_title(&hint, Path::new("/source"), "fallback", "Chế độ tiêu chuẩn");
     assert!(
         title.chars().count() <= bongocat_config::MODEL_METADATA_MAXIMUM_TITLE_CHARS,
         "{} characters",
         title.chars().count()
     );
-    assert!(title.ends_with("标准模式"));
+    assert!(title.ends_with("Chế độ tiêu chuẩn"));
     // A blank hint still produces a distinguishable title per mode.
     assert_eq!(
-        legacy_model_title("", Path::new("/source/我的猫"), "fallback", "手柄模式"),
-        "我的猫 · 手柄模式"
+        legacy_model_title(
+            "",
+            Path::new("/source/Mèo của tôi"),
+            "fallback",
+            "Chế độ tay cầm"
+        ),
+        "Mèo của tôi · Chế độ tay cầm"
     );
 }
 
@@ -458,7 +470,7 @@ fn application_imports_into_its_environment_model_store() {
     let layout = StorageLayout::under(base.path(), BUILD_ENVIRONMENT);
     let models_root = layout.models.clone();
     let mut application = Application::start_with_layout(layout).expect("start application");
-    let source = repository_root().join("shared/fixtures/model-fixtures/cases/非 ASCII 模型");
+    let source = repository_root().join("shared/fixtures/model-fixtures/cases/Mô hình không ASCII");
 
     let imported = import_one(&mut application, "unicode", source);
     assert_eq!(
@@ -468,7 +480,7 @@ fn application_imports_into_its_environment_model_store() {
             .expect("canonical models root")
             .join(imported.id().as_str())
     );
-    assert!(imported.root().join("猫.model3.json").is_file());
+    assert!(imported.root().join("mèo.model3.json").is_file());
 
     let catalog = application.model_catalog().expect("model catalog");
     assert!(catalog.iter().any(|entry| {
@@ -487,10 +499,10 @@ fn import_hints_become_titles_while_ids_stay_generated_uuids() {
     let base = tempdir().expect("temp directory");
     let layout = StorageLayout::under(base.path(), BUILD_ENVIRONMENT);
     let mut application = Application::start_with_layout(layout).expect("start application");
-    let source = repository_root().join("shared/fixtures/model-fixtures/cases/非 ASCII 模型");
+    let source = repository_root().join("shared/fixtures/model-fixtures/cases/Mô hình không ASCII");
 
-    let first = import_one(&mut application, "我的猫", source.clone());
-    let second = import_one(&mut application, "我的猫", source);
+    let first = import_one(&mut application, "Mèo của tôi", source.clone());
+    let second = import_one(&mut application, "Mèo của tôi", source);
     assert_ne!(first.id(), second.id(), "ids are independent UUIDs");
 
     let installed = installed_catalog_ids(&application);
@@ -500,12 +512,12 @@ fn import_hints_become_titles_while_ids_stay_generated_uuids() {
         vec![
             ImportedModelMetadata {
                 id: first.id().as_str().to_owned(),
-                title: "我的猫".to_owned(),
+                title: "Mèo của tôi".to_owned(),
                 input_mode: ModelInputMode::Standard,
             },
             ImportedModelMetadata {
                 id: second.id().as_str().to_owned(),
-                title: "我的猫".to_owned(),
+                title: "Mèo của tôi".to_owned(),
                 input_mode: ModelInputMode::Standard,
             },
         ]
@@ -518,7 +530,7 @@ fn import_hints_become_titles_while_ids_stay_generated_uuids() {
         application.config().model.imported_models,
         vec![ImportedModelMetadata {
             id: second.id().as_str().to_owned(),
-            title: "我的猫".to_owned(),
+            title: "Mèo của tôi".to_owned(),
             input_mode: ModelInputMode::Standard,
         }]
     );

@@ -1,61 +1,87 @@
 # ADR-0027: Diagnostics Preview Bundle Boundary
 
-状态：已接受（2026-09-06）；2026-09-24 由 ADR-0064 修订 application event 输入与输出格式
+Status: Accepted (2026-09-06); revised 2026-09-24 by ADR-0064 for the application event
+input and output format
 
-> 后续修订（2026-09-23）：ADR-0054 后设置 UI 不再以 AccessKit 语义作为当前契约；本文的 “AccessKit 语义”验收应理解为当时的历史证据，当前改以可见文案和 typed result 为准。
+> Later revision (2026-09-23): after ADR-0054 the settings UI no longer uses AccessKit
+> semantics as the current contract; the "AccessKit semantics" acceptance in this
+> document should be understood as historical evidence from that time, and the current
+> standard is visible copy and typed results.
 
-## 背景
+## Context
 
-ADR-0016 定义的 `diagnostics.json` 是当前环境内原子写入的匿名摘要。它足以显示
-runtime、输入、配置和日志 owner 的聚合状态，但不能让维护者查看有界的应用生命周期 code
-历史。直接复制 `logs/` 的所有内容不可接受：Cubism Core 的 message 不能被当作稳定、无用户内容
-的记录，文件名、路径和未来日志 owner 也不能隐式进入导出。
+`diagnostics.json`, defined by ADR-0016, is an anonymized summary written atomically in
+the current environment. It is enough to show aggregated state for runtime, input,
+configuration and log owners, but it does not let maintainers view bounded history of
+application lifecycle codes. Copying all of `logs/` directly is not acceptable: Cubism
+Core messages cannot be treated as stable records free of user content, and file names,
+paths and future log owners must not enter the export implicitly.
 
-## 决策
+## Decision
 
-- 预览包是当前不可变环境 `logs/` 中的固定 `diagnostics-preview.zip`。它是 format version 1 的
-  ZIP container，内容路径固定为 `manifest.json`、`diagnostics.json` 和
-  `application-events.log`；archive entry 不携带宿主绝对路径、环境根、时间戳、模型 ID 或任意
-  user-provided name。
-- package writer 只枚举严格的 `application-YYYY-MM-DD.log` 与
-  `application-YYYY-MM-DD.<generation>.log` 普通文件，并使用 `bongocat-log` 的共享严格文本 parser
-  验证固定宽度 UTC timestamp、level、module、stable code、message 与有界 context 语法。历史 JSONL
-  与 `cubism-core-*.log` 不是 application event 来源，也不会触发兼容 reader。
-- 每个 code 必须来自 app-owned 闭合 catalog，module 必须与 code 的固定 component 相等，level
-  必须与 code 的固定 severity 相等。任一记录未知、损坏、UTF-8/大小/普通文件检查失败时，整份来源
-  文件跳过并增加匿名 `skipped_source_files`；不从部分文件复制记录。目录本身无法枚举则整个导出
-  失败关闭，不伪装成空 preview。
-- 重写后的每条 event 固定为 `<LEVEL padded> [<module>] <code>\n`。输出不包含源 timestamp、固定或
-  动态 message、context、原始行、来源路径或模型身份；因此 `application-events.log` 既保留旧版
-  component/level/code 的可读性，又不会把日志正文或用户邻近数据复制进 support bundle。
-- Cubism Core 原始 `.log` 文件和 Core message 永远不进入预览包。Core 的 retained-file/byte 与
-  written/dropped/rotated/pruned 聚合值继续只由 ADR-0016 的 `diagnostics.json` 表示。未来若要导出
-  Core 历史内容，必须先定义可证明的固定结构和新的 ADR，不能复用路径关键词清洗作为授权。
-- ZIP 在当前环境 `logs/` 下以私有同目录 staging file 创建，完成所有 entry 的大小、数量和结构验证
-  后 `flush`/`sync_all` 并原子替换目标。取消、解析、写入、同步或替换失败必须删除本次 staging，
-  保留上一份有效 preview；Unix 目录/文件分别恢复 `0700`/`0600`，Windows 使用当前 profile ACL。
-- package format 继续是首版 v1；在首版发布前字段可直接同步调整 manifest、writer、
-  fixture 和测试，不添加任何兼容 reader 或 migration。首版发布后才为不兼容演进建立新的 versioned
-  format 与 ADR。
-- UI executor 只调用 typed export command。UI 显示 stable result code、format version、entry count
-  和 bytes，不直接枚举日志或解压 archive；失败不得显示 OS text、路径、archive entry 或日志正文。
+- The preview bundle is the fixed `diagnostics-preview.zip` inside the current immutable
+  environment's `logs/`. It is a format version 1 ZIP container with fixed content paths
+  `manifest.json`, `diagnostics.json` and `application-events.log`; archive entries carry
+  no host absolute paths, environment roots, timestamps, model IDs or arbitrary
+  user-provided names.
+- The package writer enumerates only strict `application-YYYY-MM-DD.log` and
+  `application-YYYY-MM-DD.<generation>.log` regular files, and validates fixed-width UTC
+  timestamps, level, module, stable code, message and bounded context syntax using the
+  shared strict text parser in `bongocat-log`. Legacy JSONL and `cubism-core-*.log` are not
+  application event sources and do not trigger a compatibility reader.
+- Every code must come from the app-owned closed catalog, the module must equal the
+  code's fixed component, and the level must equal the code's fixed severity. If any
+  record is unknown, corrupt, or fails UTF-8/size/regular-file checks, the entire source
+  file is skipped and the anonymous `skipped_source_files` counter is increased; records
+  are not copied from a partial file. If the directory itself cannot be enumerated, the
+  entire export fails closed instead of pretending to be an empty preview.
+- Each rewritten event is fixed as `<LEVEL padded> [<module>] <code>\n`. The output
+  contains no source timestamp, fixed or dynamic message, context, raw line, source path
+  or model identity; therefore `application-events.log` keeps the readability of the old
+  component/level/code while not copying log bodies or nearby user data into the support
+  bundle.
+- Cubism Core raw `.log` files and Core messages never enter the preview bundle. Core's
+  retained-file/byte and written/dropped/rotated/pruned aggregate values continue to be
+  represented only by ADR-0016's `diagnostics.json`. If Core historical content is to be
+  exported in the future, a provable fixed structure and a new ADR must be defined first;
+  path-keyword scrubbing cannot be reused as authorization.
+- The ZIP is created under the current environment's `logs/` as a private same-directory
+  staging file; after all entry size, count and structure validation completes, `flush`/
+  `sync_all` and atomically replace the target. Cancellation, parsing, writing, syncing or
+  replacement failure must delete this staging file and keep the previous valid preview;
+  Unix restores `0700`/`0600` for directories/files respectively, Windows uses the current
+  profile ACL.
+- The package format remains first-version v1; before the first release, fields can be
+  adjusted directly across manifest, writer, fixture and tests without adding any
+  compatibility reader or migration. Only after the first release are new versioned
+  formats and ADRs established for incompatible evolution.
+- The UI executor calls only the typed export command. The UI shows stable result code,
+  format version, entry count and bytes; it does not enumerate logs or extract archives
+  directly. Failures must not show OS text, paths, archive entries or log bodies.
 
-## 验证
+## Verification
 
-- unit tests 覆盖 active/rotated 固定文件名、固定 entry 名称、严格 text record reserialization、
-  全部 catalog code、unknown/mismatched module/level/code、malformed timestamp/delimiter、整文件跳过、
-  旧 JSONL/Core 排除，以及路径/context/message/时间戳不进入输出。
-- transaction tests 覆盖成功原子替换、parse/write/sync/replace failure 清理、已有 preview 保留、
-  symlink/non-regular source 拒绝、目录枚举失败和 Development/Production 目录隔离。
-- settings/UI contract tests 覆盖 typed result、pending/error/retry，不显示动态 path 或 archive 内容。
-  Windows/macOS release smoke 验证 owner-only storage、真实 application event 重写和预览包可由系统
-  工具打开，但不需要把原始日志上传或读回产品 runtime。
+- Unit tests cover active/rotated fixed file names, fixed entry names, strict text record
+  reserialization, all catalog codes, unknown/mismatched module/level/code, malformed
+  timestamp/delimiter, whole-file skipping, legacy JSONL/Core exclusion, and that
+  paths/context/messages/timestamps do not enter the output.
+- Transaction tests cover successful atomic replacement, parse/write/sync/replace failure
+  cleanup, preservation of an existing preview, symlink/non-regular source rejection,
+  directory enumeration failure, and Development/Production directory isolation.
+- Settings/UI contract tests cover typed result, pending/error/retry, and do not show
+  dynamic paths or archive content. Windows/macOS release smoke verifies owner-only
+  storage, real application event rewriting and that the preview bundle can be opened by
+  system tools, but does not need to upload raw logs or read them back into the product
+  runtime.
 
-## 后续边界
+## Later Boundaries
 
-本 ADR 不实现 remote upload、Core history export 或 support endpoint。具体 archive writer lifetime
-必须在实现提交中记录；在完整验证前，Phase 7 日志导出门禁保持未勾选。
+This ADR does not implement remote upload, Core history export or a support endpoint. The
+concrete archive writer lifetime must be recorded in the implementation commit; before
+complete verification, the Phase 7 log export gate remains unchecked.
 
-首个 writer 使用 `zip = 9.0.2`（MIT，`zip-rs/zip2`，Rust 1.88+），精确 pin 且关闭默认 feature，
-只写标准 `Stored` entries；它不提供 encryption、compression 或 archive extraction。替换边界是同样
-能在双平台写出并验证此固定 v1 ZIP entry 集合的维护中 Rust crate，不能改变本 ADR 的隐私/原子性约束。
+The first writer uses `zip = 9.0.2` (MIT, `zip-rs/zip2`, Rust 1.88+), exactly pinned with
+default features disabled, writing only standard `Stored` entries; it provides no
+encryption, compression or archive extraction. The replacement boundary is a maintained
+Rust crate that can likewise write and verify this fixed v1 ZIP entry set on both
+platforms, without changing this ADR's privacy/atomicity constraints.

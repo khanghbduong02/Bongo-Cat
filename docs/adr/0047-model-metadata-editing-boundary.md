@@ -1,323 +1,471 @@
-# ADR-0047: 模型库只做选择与元数据编辑
+# ADR-0047: The model library only selects and edits metadata
 
-状态：已接受（2026-09-18；2026-09-25 修订）
-依赖：ADR-0036（模型导入的压缩包来源与解压边界）、ADR-0037（在应用内导入 BongoCatMver 模型）、ADR-0020（GPUI Kit 统一依赖入口）、ADR-0065（模型模式元数据与卡片 Badge）
+Status: Accepted (2026-09-18; revised 2026-09-25)
+Depends on: ADR-0036 (archive source and extraction boundary for model import), ADR-0037 (importing BongoCatMver models in the app), ADR-0020 (single GPUI Kit dependency entry), ADR-0065 (model mode metadata and card badge)
 
-修订（2026-09-25，任务导向导航）：ADR-0066 将模型对象拆为 Model library 与 Model behavior
-两个独立一级页面。因此本 ADR 中“模型管理页只做选择与元数据编辑”的准确范围收窄为
-**模型库页面**：导入卡片和模型卡片仍只负责选择、标题、封面、位置与删除，不恢复行为预览、
-动作/表情目录或快捷键编辑。独立的 Model behavior 页面不改变模型卡片的职责边界。
+Revision (2026-09-25, task-oriented navigation): ADR-0066 splits the model object into two
+independent top-level pages, Model library and Model behavior. Therefore the exact scope of
+"the model management page only selects and edits metadata" in this ADR narrows to the
+**Model library page**: the import card and model cards are still only responsible for
+selection, title, cover, location and deletion, and do not restore behavior preview, the
+motion/expression catalog or shortcut editing. The separate Model behavior page does not
+change the responsibility boundary of model cards.
 
-修订（2026-09-22）：决策 1 与「不做拖拽导入」中描述的导入入口已变：导入卡片不再走
-「选择文件夹 / 选择 .zip」两个按钮加标题输入，而是按下即打开一个文件夹选择器并自动开始导入
-（ADR-0036 文首修订）。**入口只接受文件夹**：压缩包上传本次不做，选择器与文案都不再提及压缩包。
-当时“不做拖拽导入”的结论仅适用于本修订之前的实现；窗口级拖放入口由 2026-09-24 修订取代。
-本 ADR 关于页面只做选择与元数据编辑的决策未变。
+Revision (2026-09-22): the import entry described in Decision 1 and in "No drag-and-drop
+import" has changed: the import card no longer uses two buttons "Choose folder / Choose
+.zip" plus a title input, but opens a folder picker on press and starts importing
+automatically (revision at the top of ADR-0036). **The entry only accepts folders**: archive
+upload is not part of this work, and neither the picker nor the copy mentions archives any
+more. The conclusion "no drag-and-drop import" at that time applied only to the
+implementation before this revision; the window-level drop entry is superseded by the
+2026-09-24 revision. This ADR's decision that the page only selects and edits metadata is
+unchanged.
 
-修订（2026-09-24，窗口级文件拖放）：设置窗口根视图现在接收 GPUI `ExternalPaths`，拖入任意页面都
-显示覆盖整个窗口的导入蒙层。一次只接受一个文件夹；拖放路径先在 background executor 复验并
-canonicalize，再进入既有的来源检查、转换选择、导入和封面截取流程。蒙层自身也注册 drag/drop handler，
-避免渲染后遮住根视图导致真实松手失效；离开窗口则由 paint-phase 的 window listener 捕获
-`FileDropEvent::Exited`，不依赖已不再 hovered 的 hitbox。正常、忙碌和多项目选择分别显示可操作、无等待和拒绝提示；
-拒绝使用稳定 `SettingsErrorCode::ModelImportDropInvalid` 通知，不把路径带入 UI 文案或日志。
+Revision (2026-09-24, window-level file drop): the settings window root view now receives
+GPUI `ExternalPaths`, and dropping onto any page shows an import overlay covering the whole
+window. Only one folder is accepted at a time; the dropped path is first re-validated and
+canonicalized on the background executor, then enters the existing source inspection,
+conversion choice, import and cover capture flow. The overlay itself also registers a
+drag/drop handler, so it does not cover the root view after rendering and make the actual
+release fail; leaving the window is caught by a paint-phase window listener through
+`FileDropEvent::Exited`, without relying on a hitbox that is no longer hovered. Normal, busy
+and multi-item selection show an actionable, wait-free and rejected hint respectively;
+rejection uses the stable `SettingsErrorCode::ModelImportDropInvalid` notification, and
+paths are not carried into UI copy or logs.
 
-修订（2026-09-22，卡片编辑改为原地）：决策 1 里卡片的「编辑」形态已变。编辑器不再把封面按钮、
-标题输入框和保存/取消三行插在封面下面，而是在**卡片已有的行里原地替换**：
+Revision (2026-09-22, card editing changed to in place): the card's "edit" shape in
+Decision 1 has changed. The editor no longer inserts three rows (cover button, title input
+and Save/Cancel) below the cover, but replaces them **in place within the card's existing
+rows**:
 
-- 标题行：卡片只建一个标题行（固定为控件高度，`Size::Medium`）；显示态装模型名，编辑态装同一尺寸
-  的 GPUI Kit `Input`（保留组件自身的边框、背景与聚焦环），所以标题行的盒子不变，多出来的只是
-  那个输入框，以及名字自身向右让出的 10px 内边距。
-- 封面：更换封面的按钮改为叠加在封面右下角的浮层按钮，不再占一整行。
-- 操作行：「使用 / 打开模型文件夹 / 编辑 / 删除」在编辑态换成「保存 / 取消」，行本身不变。
+- Title row: the card builds only one title row (fixed at control height, `Size::Medium`);
+  in display state it holds the model name, and in edit state it holds a GPUI Kit `Input` of
+  the same size (keeping the component's own border, background and focus ring), so the
+  title row's box is unchanged; the only addition is that input, and the 10px left padding
+  the name itself yields.
+- Cover: the change-cover button becomes an overlay button at the bottom-right corner of
+  the cover, and no longer takes a whole row.
+- Action row: "Use / Open model folder / Edit / Delete" is replaced by "Save / Cancel" in
+  edit state, and the row itself is unchanged.
 
-因此卡片在两个面几何完全一致（同宽同高、标题行与封面位置不变），打开编辑器不会改变卡片高度、
-不会拖动整行、也不会移动下面的卡片。卡片里唯一随编辑态变化的行内容是状态行：它两面都保留，
-因为它在编辑态消失同样会改变高度。文案随之把 `models.edit.cover.choose`/`.replace` 合并为
-`models.edit.cover.label`（「选择封面」/「Choose cover」）——这个按钮永远作用在卡片的封面
-区域上（有封面图是它，只有占位符也是它），区分「选」和「换」已无意义。本 ADR 关于页面只做选择与
-元数据编辑的决策未变。
+Therefore the card has identical geometry on both faces (same width and height, title row
+and cover in the same positions); opening the editor does not change the card height, does
+not shift the row, and does not move the cards below it. The only row content in the card
+that changes with edit state is the status row: it is kept on both faces, because hiding it
+in edit state would also change the height. The copy accordingly merges
+`models.edit.cover.choose`/`.replace` into `models.edit.cover.label` ("Choose cover") —
+this button always acts on the card's cover area (whether it has a cover
+image or only a placeholder), so distinguishing "choose" from "replace" is no longer
+meaningful. This ADR's decision that the page only selects and edits metadata is unchanged.
 
-## 背景
+## Background
 
-1. **旧版模型页的交互是封面卡片网格**：每张卡片显示模型的 `cover.png` 与标题，卡片底部只有
-   「选中」「打开所在文件夹」这类入口。BongoCat 此前实现成「导入面板 + 行列表（选中/删除）+
-   活动模型的行为预览列表」，与旧版页面的信息层级完全不同，用户要求在保持旧版交互风格的前提下
-   重做，并明确移除表情入口。
-2. **页面当时拿不到封面与目录。** `SettingsModelEntry` 只有 `id`/`title`/`origin`/`availability`，
-   既没有包目录（无法提供「打开所在文件夹」），也没有封面路径（无法画封面），于是页面既不能显示
-   模型自己的图，也不能把用户送到模型文件夹。
-3. **`resources/cover.png` 的布局事实当时只存在于转换代码里。** BongoCatMver 转换用私有的
-   `OUTPUT_RESOURCES`/`OUTPUT_COVER` 常量把旧版 `cat.png` 装成 `resources/cover.png`；如果设置页
-   自行拼这条路径，两处一旦漂移就会出现「转换装好了但页面找不到」。
-4. **标题是可编辑元数据，且只有导入模型有记录。** 显示名来自
-   `config.model.imported_models[].title`；预设模型没有记录，显示名回落到稳定 id，而预置模型本身
-   位于随产品分发的 `resources/models/`。`Application::delete_model` 已经拒绝删除预设。
-5. **行为预览是当时模型页唯一的行为 UI，而快捷键页已经列出同一批行为。** 快捷键页的模型页签从
-   当前激活且 Ready 的模型目录生成 motion/expression 行用于绑定；模型页的预览列表是同一批数据的
-   第二个入口，用户认为重复。
-6. **模型页的错误提示混用过四种呈现方式**：导入失败是危险色 `Tag`、目录失败是危险色文本、
-   行为预览失败与其余命令失败走通用 `Notification`、封面选择失败一度内联在卡片里。同一页面上
-   同级别的失败有不同的样式与生命周期。
+1. **The old model page interaction was a cover-card grid**: each card showed the model's
+   `cover.png` and title, and the bottom of the card had only entries such as "Select" and
+   "Open containing folder". BongoCat had previously implemented "import panel + row list
+   (select/delete) + behavior preview list for the active model", which had a completely
+   different information hierarchy from the old page. The user asked for a redo that kept
+   the old interaction style, and explicitly asked to remove the expression entry.
+2. **At the time the page could not get the cover or directory.** `SettingsModelEntry` had
+   only `id`/`title`/`origin`/`availability`: no package directory (so it could not offer
+   "Open containing folder") and no cover path (so it could not draw the cover). The page
+   could neither show the model's own image nor take the user to the model folder.
+3. **The layout fact for `resources/cover.png` existed only in conversion code at the
+   time.** BongoCatMver conversion used private `OUTPUT_RESOURCES`/`OUTPUT_COVER` constants
+   to install the old `cat.png` as `resources/cover.png`; if the settings page built that
+   path itself, any drift between the two would produce "conversion installed it but the
+   page cannot find it".
+4. **The title is editable metadata, and only imported models had a record.** The display
+   name came from `config.model.imported_models[].title`; preset models had no record and
+   the display name fell back to the stable id, while preset models themselves lived in
+   `resources/models/` shipped with the product. `Application::delete_model` already
+   refused to delete presets.
+5. **Behavior preview was the only behavior UI on the model page at the time, while the
+   shortcuts page already listed the same behaviors.** The model tab of the shortcuts page
+   produced motion/expression rows from the currently active and Ready model catalog for
+   binding; the preview list on the model page was a second entry to the same data, which
+   the user considered redundant.
+6. **Error hints on the model page used four presentations interchangeably**: import
+   failures were a danger-colored `Tag`, catalog failures were danger-colored text,
+   behavior preview failures and other command failures used the generic `Notification`,
+   and cover selection failures were once inline in the card. Failures of the same level on
+   the same page had different styles and lifetimes.
 
-## 决策
+## Decisions
 
-### 1. 页面 = 网格首位导入卡片 + 封面卡片
+### 1. Page = import card in the first grid slot + cover cards
 
-模型库页面只承担两件事：**选择模型** 与 **编辑该模型的标题/封面**。导入卡片占据网格第一格，点击
-后仍走既有的来源选择流程（撰写时为「选择文件夹 / 选择 .zip」按钮加标题输入，2026-09-22 起为
-单一文件夹选择器加自动导入，压缩包入口暂缓）。设置窗口根视图同时接收 `ExternalPaths` 文件拖放，
-因此拖入不必先切换到 Model library 页面，也不要求指针落在导入卡片上；拖放成功后仍由同一来源检查、导入、
-取消和封面截取流程处理。其余每张卡片是
-`cover.png` + 模式 Badge + 标题 + 可用性 + 操作行（选中 / 打开所在文件夹 / 编辑 / 删除，删除前弹出确认浮层）。
+The Model library page is responsible for only two things: **selecting a model** and
+**editing that model's title/cover**. The import card occupies the first grid slot; clicking
+it still goes through the existing source selection flow (when written: "Choose folder /
+Choose .zip" buttons plus a title input; from 2026-09-22: a single folder picker plus
+automatic import, with the archive entry deferred). The settings window root view also
+receives `ExternalPaths` file drops, so dropping does not require first switching to the
+Model library page, nor does the pointer have to land on the import card; after a successful
+drop the same source inspection, import, cancel and cover capture flow handles it. Each
+other card is `cover.png` + mode badge + title + availability + action row (Select / Open
+containing folder / Edit / Delete; a confirmation overlay appears before deletion).
 
-### 2. 预置模型可以改名和换封面，但与删除无关
+### 2. Preset models can be renamed and have their cover changed, but not deleted
 
-预置模型随产品分发，它**没有**任何导入、删除或裁剪路径；改名与换封面则在两个 origin 上完全一致：
-`ModelRowActions::can_edit` 不再区分 origin（`!commands_blocked`），`can_delete` 仍只对 installed
-为真，`Application::set_model_title`/`set_model_cover` 也按 origin 路由而不是拒绝。
+Preset models ship with the product and have **no** import, delete or trim path; renaming
+and cover replacement are completely identical on both origins:
+`ModelRowActions::can_edit` no longer distinguishes origin (`!commands_blocked`),
+`can_delete` is still true only for installed, and `Application::set_model_title`/
+`set_model_cover` also route by origin rather than refusing.
 
-定制内容必须落在用户侧，因为预置包位于 app 包内（macOS `Contents/Resources/models`、Windows
-安装目录 `resources/models`），签名包与 Program Files 都不可写：
+Custom content must live on the user side, because preset packages live inside the app
+bundle (macOS `Contents/Resources/models`, Windows installation directory
+`resources/models`), and neither signed bundles nor Program Files are writable:
 
-- **标题**写进 `config.model.built_in_models`，该列表只保存 `id` 与 `title`，但列表各自独立
-  判重、各自独立生命周期：导入创建 installed 记录、删除移除它，预置记录只由改名创建、谁都不删。
-  列表为空表示所有预置都还用构建给的名字。预置模式由稳定 id 派生，不写入用户配置。
-- **模式**由 `SettingsModelEntry.input_mode` 投影到封面上方的 GPUI Kit `Badge` + `Tag` 组合；
-  页面不扫描资源、不解析标题。installed 的模式在导入 metadata 中持久化，普通包若无法通过
-  `left-keys`/`right-keys` 资源判定则不会进入 store；详见 ADR-0065。
-- **封面**写进 `StorageLayout::model_overrides`（`<data>/model-overrides/<id>/resources/cover.png`），
-  由 `bongocat-model-store::PresetCoverStore` 提供唯一写入口，布局与包内封面共用
-  `package_cover_path`。快照投影优先取这份替换封面，包内封面只作为回退。
-- 预置**包本身永远不被写入**：`crates/bongocat-app/src/settings.rs` 的
-  `service_renames_and_covers_a_model_of_either_origin` 断言替换后包内 `cover.png` 逐字节不变。
+- **Title** is written into `config.model.built_in_models`; that list stores only `id` and
+  `title`, but each list has its own duplicate check and its own lifecycle: import creates
+  an installed record, deletion removes it, and a preset record is created only by renaming
+  and is never deleted. An empty list means all presets still use the names given by the
+  build. Preset mode is derived from the stable id and is not written into user config.
+- **Mode** is projected from `SettingsModelEntry.input_mode` into a GPUI Kit `Badge` + `Tag`
+  combination above the cover; the page does not scan resources or parse titles. The mode
+  of installed models is persisted in import metadata; an ordinary package that cannot be
+  classified through the `left-keys`/`right-keys` resources does not enter the store; see
+  ADR-0065 for details.
+- **Cover** is written into `StorageLayout::model_overrides`
+  (`<data>/model-overrides/<id>/resources/cover.png`), with
+  `bongocat-model-store::PresetCoverStore` as the only write entry, sharing
+  `package_cover_path` with the in-package cover layout. The snapshot projection prefers
+  this replacement cover, and the in-package cover is used only as fallback.
+- The preset **package itself is never written**: `service_renames_and_covers_a_model_of_either_origin`
+  in `crates/bongocat-app/src/settings.rs` asserts that the in-package `cover.png` is
+  byte-for-byte unchanged after replacement.
 
-### 3. 封面位置成为跨 crate 契约
+### 3. Cover location becomes a cross-crate contract
 
-`bongocat-model` 公开布局事实，`bongocat-model-store` 提供两个用户侧写入口：
+`bongocat-model` exposes the layout facts, and `bongocat-model-store` provides two user-side
+write entries:
 
-- `PACKAGE_RESOURCES_DIRECTORY`、`PACKAGE_COVER_FILE`、`package_cover_path(root)` 是唯一来源，
-  BongoCatMver 转换改用同一组常量（原先的私有 `OUTPUT_*` 常量删除）。
-- `ModelStore::replace_cover(id, bytes)` 负责「同目录临时文件 + rename」的原子替换，并按既有
-  Unix 私有模式落盘；失败时不留半写的封面。`PresetCoverStore::replace_cover(id, bytes)` 是同一
-  形状的写入口，只是根目录在用户侧（决策 2），因此两边的封面路径都由同一个
-  `package_cover_path` 推出。
-- 设置页**不推导路径**：它只消费 `SettingsModelEntry.directory`/`cover`，两者都由 app 层读取磁盘
-  后填充（`cover` 为 `None` 表示这个模型没有任何封面，页面画占位符而不是猜一条不存在的路径）。
+- `PACKAGE_RESOURCES_DIRECTORY`, `PACKAGE_COVER_FILE` and `package_cover_path(root)` are
+  the single source; BongoCatMver conversion now uses the same constants (the former private
+  `OUTPUT_*` constants are removed).
+- `ModelStore::replace_cover(id, bytes)` handles atomic replacement with "temporary file in
+  the same directory + rename" and writes with the existing Unix private mode; a failure
+  leaves no half-written cover. `PresetCoverStore::replace_cover(id, bytes)` is the same
+  write shape, only with its root on the user side (Decision 2), so the cover paths on both
+  sides are derived from the same `package_cover_path`.
+- The settings page **does not derive paths**: it only consumes
+  `SettingsModelEntry.directory`/`cover`, both filled by the app layer after reading disk
+  (`cover` is `None` when the model has no cover; the page draws a placeholder instead of
+  guessing a path that does not exist).
 
-### 4. 封面只接受 PNG，字节原样落盘
+### 4. Covers accept PNG only, written byte for byte
 
-封面是显示用美术，不是模型数据，因此校验只到「PNG 签名 + 不超过包的每文件上限
-（`ModelPackageLimits::maximum_file_bytes`）」；通过后按原字节写入，与转换安装旧版 `cat.png`
-的做法一致，不做重新编码。这样也避免为 JPEG 等格式引入解码 feature（workspace 的 `image` 只开
-`png`）。
+A cover is display art, not model data, so validation stops at "PNG signature + no more
+than the package's per-file limit (`ModelPackageLimits::maximum_file_bytes`)"; once it
+passes, the original bytes are written as-is, consistent with conversion installing the old
+`cat.png`, with no re-encoding. This also avoids introducing a decoding feature for JPEG and
+other formats (the workspace's `image` enables only `png`).
 
-### 5. 「打开所在文件夹」沿用备份目录的能力注入
+### 5. "Open containing folder" reuses the capability injection of the backup directory
 
-`bongocat-platform::open_directory` 已有实现（`opener` + 绝对路径/存在性校验），复用即可；
-settings 服务通过 `ModelLocationCapability` 注入，与配置备份目录同一 seam。原因是单元测试必须能
-断言「打开所在文件夹」的结果，而真实实现会启动系统文件管理器。
+`bongocat-platform::open_directory` already exists (`opener` + absolute path/existence
+validation) and can be reused; the settings service injects it through
+`ModelLocationCapability`, the same seam as the config backup directory. The reason is that
+unit tests must be able to assert the result of "Open containing folder", while the real
+implementation launches the system file manager.
 
-### 6. 模型页的错误只用通用 Notification 组件
+### 6. Model page errors use only the generic Notification component
 
-页面级错误（源选择器失败、导入失败、封面选择器失败、目录读不出、改名/换封面/打开位置失败）一律
-经 `Window::push_notification` + `NotificationType::Error` 呈现；内联 `Tag`/文本只表达**进度与选择
-状态**（未选择/已选择/正在选择/导入进度/完成/取消），失败状态的标签留空。目录读取失败只在
-「从可读转为不可读」时推送一次，页面用 `model_catalog_error_reported` 记住已经说过，避免每次
-快照重复同一条消息。
+Page-level errors (source picker failure, import failure, cover picker failure, catalog
+read failure, rename/cover change/open location failure) are always presented through
+`Window::push_notification` + `NotificationType::Error`; inline `Tag`/text expresses only
+**progress and selection state** (not selected/selected/selecting/import progress/done/
+cancelled), and the failure state's label is left empty. A catalog read failure is pushed
+only once when the catalog goes "from readable to unreadable"; the page remembers it with
+`model_catalog_error_reported`, avoiding repeating the same message on every snapshot.
 
-### 7. 行为预览退出模型页
+### 7. Behavior preview leaves the model page
 
-模型页不再列出/预览行为，`SettingsCommand::PreviewModelBehavior`、
-`SettingsErrorCode::ModelBehaviorPreviewUnavailable/Failed` 及其文案随之删除。行为目录仍由快捷键
-页消费（未激活或未声明的行为不生成编辑入口）。runtime 侧的预览能力
-（`Application::preview_motion`/`set_expression`）保留不动，恢复设置页预览是新增一个命令的事。
+The model page no longer lists or previews behaviors; `SettingsCommand::PreviewModelBehavior`,
+`SettingsErrorCode::ModelBehaviorPreviewUnavailable/Failed` and their copy are removed
+accordingly. The behavior catalog is still consumed by the shortcuts page (inactive or
+undeclared behaviors produce no edit entry). Runtime-side preview capabilities
+(`Application::preview_motion`/`set_expression`) remain unchanged; restoring settings-page
+preview is a matter of adding one command.
 
-### 8. 窗口级拖放使用单文件夹契约
+### 8. Window-level drag and drop uses a single-folder contract
 
-设置窗口的根视图和临时蒙层都注册 GPUI `ExternalPaths` 的 drag/drop handler；另有一个 paint-phase
-的 window listener 接收 `FileDropEvent::Exited`，不依赖离开窗口后已经失效的 hitbox。蒙层只在文件
-拖入期间存在，覆盖设置窗口的完整 viewport，因此当前页面、滚动位置和指针所在的子控件不会改变导入
-语义；蒙层出现后仍需保留自己的 drop handler，不能只依赖根视图的命中测试。
+Both the root view of the settings window and the temporary overlay register a GPUI
+`ExternalPaths` drag/drop handler; a paint-phase window listener also receives
+`FileDropEvent::Exited`, without relying on a hitbox that becomes invalid after leaving the
+window. The overlay exists only while files are being dragged in and covers the full
+viewport of the settings window, so the current page, scroll position and child control
+under the pointer do not change the import semantics; after appearing, the overlay must
+keep its own drop handler and cannot rely only on the root view's hit test.
 
-- `Ready`：恰好一个路径且当前没有其它模型来源操作；松手后先在 background executor 调用
-  `bongocat_platform::validate_model_folder`，只把 canonical directory 交给既有 `InspectModelSource`
-  流程。`Ready`、`Busy` 和 `InvalidSelection` 都只显示各自标题，不显示额外说明。
-- `Busy`：已有 picker、drop 校验、来源检查、转换对话框、导入或封面截取；松手不启动第二条流程。
-- `InvalidSelection`：零个或多个路径；蒙层立即说明“一次一个模型文件夹”，松手后通过稳定错误通知
-  结束，不把用户路径写入通知或日志。单个路径若是常规文件、已不存在或无法 canonicalize，则在
-  background 复验失败后走同一稳定通知。
+- `Ready`: exactly one path and no other model source operation in progress; after release
+  it first calls `bongocat_platform::validate_model_folder` on the background executor and
+  passes only the canonical directory to the existing `InspectModelSource` flow. `Ready`,
+  `Busy` and `InvalidSelection` show only their own title, with no extra explanation.
+- `Busy`: an existing picker, drop validation, source inspection, conversion dialog, import
+  or cover capture is running; release does not start a second flow.
+- `InvalidSelection`: zero or multiple paths; the overlay immediately states "one model
+  folder at a time", and after release it ends through a stable error notification without
+  writing the user's path to the notification or logs. If a single path is a regular file,
+  no longer exists, or cannot be canonicalized, it goes through the same stable
+  notification after background re-validation fails.
 
-拖放只改变来源的进入方式，不复制模型解析/复制逻辑，也不绕过 `ModelStore` 的安全校验、取消和
-原子提交。拖放路径的目录/类型/canonicalize 检查属于平台 adapter；UI executor 不遍历、复制或解析
-模型文件。
+Drag and drop only changes how a source enters; it does not duplicate model parsing/copying
+logic, nor bypass `ModelStore`'s security validation, cancellation or atomic commit. The
+directory/type/canonicalize checks for dropped paths belong to the platform adapter; the UI
+executor does not traverse, copy or parse model files.
 
-## 明确不做
+## Explicitly not doing
 
-- **不为预置模型提供删除**：`delete_model` 的预设拒绝（`PresetModelDeletion`）保持不变。改名与
-  换封面自 2026-09-22 修订起对预置开放（决策 2），删除仍然只属于用户导入的模型。
-- **不把封面写进配置**：封面是图片字节，不是配置字段；用户侧替换封面是布局相同的文件，配置里
-  只有标题这一行文本。installed 的模式元数据是例外，它是强类型小字段而不是图片资源。
-- **不在 UI 重新判断普通包模式**：ModelStore 在 staging 提交前按 `right-keys`、`East`、`DPad*`
-  等资源规则完成一次判定并把结果写入 metadata；页面不重复扫描资源，判定失败直接拒绝导入。
-- **不重编码封面、不新增图片依赖**：只校验 PNG 签名字节。
-- **不在模型页恢复任何行为/表情入口**：表情列表已在快捷键页。
-- **拖放不支持多项目或常规文件**：拖放契约一次只接受一个目录；多选在蒙层阶段拒绝，单路径的
-  文件、缺失或无法 canonicalize 的目录在后台复验后拒绝，二者都以稳定通知说明边界。压缩包仍不属于
-  当前来源。
-- **不让 renderer 或 runtime 参与封面**：封面只被设置页读取。
+- **No deletion for preset models**: the preset refusal in `delete_model`
+  (`PresetModelDeletion`) stays unchanged. Renaming and cover replacement are open for
+  presets since the 2026-09-22 revision (Decision 2); deletion still belongs only to
+  user-imported models.
+- **Covers are not written into config**: a cover is image bytes, not a config field; the
+  user-side replacement cover is a file with the same layout, and config contains only the
+  title line of text. The mode metadata of installed models is the exception: it is a
+  strongly typed small field rather than an image resource.
+- **Ordinary package mode is not re-determined in the UI**: before staging commit,
+  ModelStore classifies once using resource rules such as `right-keys`, `East`, `DPad*` and
+  writes the result into metadata; the page does not rescan resources, and a failed
+  classification rejects the import directly.
+- **No cover re-encoding and no new image dependency**: only the PNG signature bytes are
+  validated.
+- **No behavior/expression entry is restored on the model page**: the expression list is
+  already on the shortcuts page.
+- **Drag and drop does not support multiple items or regular files**: the drop contract
+  accepts only one directory at a time; multi-selection is rejected at the overlay stage,
+  and a single file, missing directory or non-canonicalizable directory is rejected after
+  background re-validation; both explain the boundary with a stable notification. Archives
+  still are not a current source.
+- **Renderer and runtime do not participate in covers**: covers are read only by the
+  settings page.
 
-## 残余风险与待验证项（不得当作已确认）
+## Residual risks and items to verify (must not be treated as confirmed)
 
-1. **没有「恢复内置」入口**：改名后只能自己再把名字打回去；换过的封面覆盖了内置封面在页面上的
-   位置，包内那张原图仍在，但没有任何入口指回它。这与已安装模型是对称的（它的原封面被就地覆盖，
-   同样拿不回来），但预置的原始封面其实还躺在 app 包里，所以这是**有意为之的不对称**而不是丢失。
-2. **配置备份不含用户侧封面**：`model-overrides/` 是新的用户数据根，配置备份只覆盖 `config.json`；
-   一份恢复回来的配置会重新指向用户侧的覆盖文件。文件被删掉时页面回落到包内封面，不算错误。
-3. **预置元数据记录不做裁剪**：某个预置从这个构建里消失时，它的记录仍然留着（不可见、无副作用）；
-   若将来某个构建又重新带上同一个 id，那时的名字会被这条旧记录接管。反向的取舍是：不裁剪就不会
-   误删用户改过的名字。
-4. **封面必须是 PNG**：选到 JPEG/WebP 会被拒绝（`model_cover_invalid`）。放宽需要为 `image`
-   打开对应 feature 并决定是否重编码。
-5. **封面替换后必须显式失效图像缓存**：替换保持同一路径（用户侧那份也是），GPUI 的资源缓存按路径
-   命中，所以保存成功后由页面调用 `ImageSource::remove_asset`。这条依赖是隐式的，将来若把封面改成
-   版本化文件名即可去掉。
-6. **封面按 `object_fit(Cover)` 裁切**：非卡片比例的封面会被裁边而不是拉伸，极端比例会损失内容。
-7. **导入前的标题输入仍在**：本项保留了在导入卡片里命名，因此「卡片上的改名」与「导入时的命名」
-   都是标题来源；两者都写同一条元数据，不存在冲突，但不是一个入口。
-8. **实机 UI 未验证**：未运行 `--settings-window-smoke` / 模型页 opt-in smoke，未在双平台实机
-   点击卡片、选择封面或打开文件夹。
-9. **Windows 的 `open_directory` 未实机验证**：本机 macOS 只能证明调用形态与 macOS 行为。
-10. **编辑当前使用的模型时标题不再是强调色**：输入框内的文字颜色由输入控件自身的 editor style
-   （`theme.foreground`）决定，行的文字颜色管不到它，所以显示态的强调色在编辑态失效。
-11. **正文卡片高度 232 → 238**：标题行从「一行文本」（约 26px）变成「一个控件高度」（32px）后，
-   卡片自然高度增加 6px，`MODEL_CARD_MIN_HEIGHT` 同步改为 238 并由测试钉住。封面、操作行和
-   间距都没变。
-12. **编辑态的标题停在原地，但文字会在框内让出内边距**：输入框是 GPUI Kit 的 `Input` 原样
-    （边框 + 背景 + 聚焦环），组件自带 `px 10 / py 8` 的留白，所以打开编辑器时名字会向右移动
-    10px（垂直方向因为两侧对称且盒子同高，位置不变）。显示态的标题没有这段缩进——它和封面左边缘
-    对齐——这是刻意保留的：给显示态也加内边距会让卡片标题永远比封面缩进 10px。
-13. **编辑态输入框的文字比组件默认大一档**：为了让两个面的字一样大，输入框的文本用 `text_base()`
-    （16px）而不是组件为该尺寸准备的 14px；在 32px 的框里垂直留白因此比组件的设计值紧一些。
-    想回到组件原样，删掉 `.text_base()` 即可（代价是编辑时字号从 16px 变 14px）。
-14. **预置卡片的「打开所在文件夹」仍指向 app 包内的模型目录（只读）**：决策 5 把这个入口称作
-    「手工替换美术」的退路，这对预置不再成立——在那里放一张 `cover.png` 不会生效，封面要走编辑器
-    里的「选择封面」。按钮本身没有改（它打开的确实是这个模型所在的目录），因此这是一条**已知的
-    不对称**，而不是被忽略的缺陷；若将来要收口，方向是让预置的这个入口指向
-    `model-overrides/<id>/`，代价是它与「模型在哪」不再一致。
-15. **拖放尚未完成双平台实机验收**：当前已覆盖 headless GPUI 的完整窗口蒙层、离开清理、单目录
-    进入既有检查命令和多项目拒绝；尚未在 Windows Explorer 与 macOS Finder 中完成真实文件拖放，
-    也未做 125/150/200% DPI、Retina 和真实主题下的目视检查。实现和自动化 contract 不等于这两个
-    平台门禁已经通过。
+1. **No "restore built-in" entry**: after renaming, you can only type the name back
+   yourself; a replaced cover takes the built-in cover's place on the page, and the original
+   image inside the package still exists, but no entry points back to it. This is symmetric
+   with installed models (their original cover is overwritten in place and is equally
+   unrecoverable), but a preset's original cover still sits in the app package, so this is
+   a **deliberate asymmetry** rather than data loss.
+2. **Config backup does not include user-side covers**: `model-overrides/` is a new user
+   data root, and config backup covers only `config.json`; a restored config will point
+   again at the user-side override file. When the file is deleted, the page falls back to
+   the in-package cover, which is not an error.
+3. **Preset metadata records are not pruned**: when a preset disappears from a build, its
+   record remains (invisible, no side effect); if a future build includes the same id
+   again, the name will be taken over by that old record. The opposite trade-off is that
+   not pruning means never accidentally deleting a name the user changed.
+4. **Covers must be PNG**: selecting JPEG/WebP is rejected (`model_cover_invalid`).
+   Relaxing this requires enabling the corresponding feature for `image` and deciding
+   whether to re-encode.
+5. **The image cache must be explicitly invalidated after cover replacement**: replacement
+   keeps the same path (including the user-side copy) and GPUI's asset cache matches by
+   path, so after a successful save the page calls `ImageSource::remove_asset`. This
+   dependency is implicit; switching covers to versioned file names in the future would
+   remove it.
+6. **Covers are cropped with `object_fit(Cover)`**: covers with a non-card aspect ratio are
+   cropped at the edges rather than stretched, and extreme ratios lose content.
+7. **Pre-import title input still exists**: this item keeps naming inside the import card,
+   so both "rename on the card" and "name at import time" are title sources; both write the
+   same metadata, so there is no conflict, but they are not one entry point.
+8. **Real-device UI not verified**: `--settings-window-smoke` / model page opt-in smoke
+   were not run, nor were clicking a card, choosing a cover or opening a folder verified on
+   real devices on both platforms.
+9. **Windows `open_directory` not verified on a real device**: on this machine only macOS
+   proves the call shape and macOS behavior.
+10. **The title is no longer an accent color while editing the active model**: the text
+    color inside the input is determined by the input control's own editor style
+    (`theme.foreground`), and the row's text color cannot affect it, so the display-state
+    accent color is lost in edit state.
+11. **Card body height 232 → 238**: after the title row changes from "one line of text"
+    (about 26px) to "one control height" (32px), the card's natural height increases by
+    6px, and `MODEL_CARD_MIN_HEIGHT` is changed to 238 and pinned by tests. Cover, action
+    row and spacing are unchanged.
+12. **The title stays in place in edit state, but text yields padding inside the box**: the
+    input is GPUI Kit's `Input` as-is (border + background + focus ring), and the component
+    has built-in `px 10 / py 8` padding, so opening the editor moves the name 10px to the
+    right (vertically unchanged because the padding is symmetric and the box has the same
+    height). The display-state title has no such indent — it aligns with the cover's left
+    edge — which is kept deliberately: adding padding to the display state too would make
+    the card title permanently indented 10px relative to the cover.
+13. **The edit-state input text is one step larger than the component default**: to make
+    the text the same size on both faces, the input text uses `text_base()` (16px) instead
+    of the 14px the component prepares for that size; vertical padding inside the 32px box
+    is therefore a bit tighter than the component's design value. To return to the
+    component's default, remove `.text_base()` (at the cost of the edit font size dropping
+    from 16px to 14px).
+14. **A preset card's "Open containing folder" still points at the model directory inside
+    the app package (read-only)**: Decision 5 calls this entry a fallback for "manually
+    replacing art", which no longer holds for presets — putting a `cover.png` there does not
+    take effect; the cover must go through "Choose cover" in the editor. The button itself
+    is unchanged (it really opens the directory the model lives in), so this is a **known
+    asymmetry**, not an ignored defect; if it is to be closed later, the direction is to
+    point this preset entry at `model-overrides/<id>/`, at the cost of no longer matching
+    "where the model is".
+15. **Drag and drop has not completed real-device acceptance on both platforms**: current
+    coverage includes the full window overlay in headless GPUI, leave cleanup, single
+    directory entering the existing inspection command, and multi-item rejection; real file
+    drops in Windows Explorer and macOS Finder have not been done, nor visual checks at
+    125/150/200% DPI, Retina and real themes. Implementation and automated contracts do not
+    mean these two platform gates have passed.
 
-## 验证
+## Verification
 
-已完成（2026-09-18，本机 macOS arm64，固定工具链 1.97.1。**历史记录**：「预置模型只读」相关的
-几条已被 2026-09-22 的修订取代，见下文）：
+Done (2026-09-18, local macOS arm64, pinned toolchain 1.97.1. **Historical record**: the
+several items about "preset models are read-only" were superseded by the 2026-09-22
+revision, see below):
 
-- `bongocat-model` 95 测试（新增 2）：`a_cover_replacement_lands_on_the_package_cover_and_leaves_no_staging_file`
-  断言替换落在 `<包根>/resources/cover.png`、内容逐字节相等且不留 `.cover.png.new`；
-  `a_cover_cannot_be_replaced_on_a_model_that_is_not_installed` 断言缺失模型返回 `NotFound`。
-- `bongocat-platform` 58 测试（新增 1，改写 1）：`a_cover_selection_is_a_canonical_regular_file`
-  断言封面选择器只要求「真实常规文件」并把选择 canonical 化，目录与缺失文件仍报
-  `SelectionInvalid`；后台线程用例扩展到 `pick_model_cover`。
-- `bongocat-app` 130 测试（新增 2，改写 2）：`service_renames_and_recovers_an_installed_models_title_and_cover`
-  走完整服务链路断言改名持久化到配置、空标题报 `ModelTitleInvalid`、封面字节落到包内并出现在快照、
-  非 PNG 报 `ModelCoverInvalid` 且原封面不变、预设改名/换封面报 `PresetModelMetadataImmutable`；
-  `service_opens_a_models_own_folder_without_advancing_revision` 用注入的文件管理器断言打开的正是
-  模型目录、配置 revision 不变、后端拒绝与模型目录消失都报 `ModelLocationOpenFailed`。
-- `bongocat-ui` 115 测试（改写 6）：`model_row_actions` 断言预置恒不可编辑/删除、目录缺失不呈现
-  打开入口；tab 顺序断言覆盖五个控件与确认删除态；导入状态断言改为「失败态内联文本为空、
-  失败经通知呈现」；行为标识的作用域改由快捷键行断言（`shortcut_behavior_rows` 区分同一模型的
-  motion/expression，也区分两个模型的同一行为）。
-- 文案：`tools/validate-locales.py` 通过（386 键 × 2，删除 12 键、新增 15 键）；另以脚本核对
-  Rust 中引用的 203 个字面量键全部存在于目录，且 `models.`/`errors.settings.` 命名空间无孤立键
-  （该脚本发现并修掉了一处 `models.edit.cover.selected` → `models.edit.cover.replace` 的静默失配，
-  这正是 `validate-locales.py` 不覆盖的语义漂移）。
-- `just check` 的六道门全过：`cargo fmt --all -- --check`；三组严格 Clippy（workspace 排除 app、
-  app `storage-test-injection`、app `production`）；`cargo test --locked --workspace` 全绿
-  （app 130 + bin 21、ui 115、model 95、platform 58、runtime 73、config 51、live2d 53、overlay 43、
-  update 36、packaging 23、render 15、i18n 4 等）；`cargo check --locked --workspace --release`；
-  `tools/validate-fixtures.py`（9 输入 + 8 模型用例）、`tools/validate-json-schema.py`
-  （14 config + 6 state + 9/9）与 `tools/tests`（63 项）。
+- `bongocat-model` 95 tests (2 new):
+  `a_cover_replacement_lands_on_the_package_cover_and_leaves_no_staging_file` asserts the
+  replacement lands at `<package root>/resources/cover.png`, content is byte-for-byte equal
+  and no `.cover.png.new` is left;
+  `a_cover_cannot_be_replaced_on_a_model_that_is_not_installed` asserts a missing model
+  returns `NotFound`.
+- `bongocat-platform` 58 tests (1 new, 1 rewritten):
+  `a_cover_selection_is_a_canonical_regular_file` asserts the cover picker requires only a
+  "real regular file" and canonicalizes the selection, while directories and missing files
+  still report `SelectionInvalid`; the background thread case is extended to
+  `pick_model_cover`.
+- `bongocat-app` 130 tests (2 new, 2 rewritten):
+  `service_renames_and_recovers_an_installed_models_title_and_cover` goes through the full
+  service chain and asserts renaming persists to config, an empty title reports
+  `ModelTitleInvalid`, cover bytes land in the package and appear in the snapshot, non-PNG
+  reports `ModelCoverInvalid` with the original cover unchanged, and preset rename/cover
+  change reports `PresetModelMetadataImmutable`;
+  `service_opens_a_models_own_folder_without_advancing_revision` uses an injected file
+  manager to assert the opened folder is exactly the model directory, the config revision
+  does not change, and both backend refusal and a missing model directory report
+  `ModelLocationOpenFailed`.
+- `bongocat-ui` 115 tests (6 rewritten): `model_row_actions` asserts presets are always
+  non-editable/non-deletable and a missing directory shows no open entry; tab-order
+  assertions cover five controls and the delete-confirmation state; import-state assertions
+  change to "failure state inline text is empty, failure is presented through a
+  notification"; behavior-identity scoping is asserted through shortcut rows instead
+  (`shortcut_behavior_rows` distinguishes motion/expression of the same model and the same
+  behavior of two different models).
+- Copy: `tools/validate-locales.py` passes (386 keys × 2, 12 keys deleted, 15 keys added);
+  a separate script also checked that all 203 literal keys referenced in Rust exist in the
+  catalog and that the `models.`/`errors.settings.` namespaces have no orphan keys (that
+  script found and fixed a silent mismatch `models.edit.cover.selected` →
+  `models.edit.cover.replace`, exactly the semantic drift `validate-locales.py` does not
+  cover).
+- All six gates of `just check` pass: `cargo fmt --all -- --check`; three strict Clippy
+  runs (workspace excluding app, app `storage-test-injection`, app `production`);
+  `cargo test --locked --workspace` all green (app 130 + bin 21, ui 115, model 95, platform
+  58, runtime 73, config 51, live2d 53, overlay 43, update 36, packaging 23, render 15, i18n
+  4, etc.); `cargo check --locked --workspace --release`; `tools/validate-fixtures.py`
+  (9 input + 8 model cases), `tools/validate-json-schema.py` (14 config + 6 state + 9/9)
+  and `tools/tests` (63 items).
 
-**未运行**：双平台实机设置页点击（选中/编辑/换封面/打开文件夹）、`--settings-window-smoke`、
-模型页 opt-in smoke、Windows 实机 `open_directory`、真实社区模型回归。
+**Not run**: real-device settings page clicks on both platforms (select/edit/change
+cover/open folder), `--settings-window-smoke`, model page opt-in smoke, Windows real-device
+`open_directory`, and regression with real community models.
 
-### 修订（2026-09-22，卡片编辑改为原地）已完成
+### Revision (2026-09-22, card editing changed to in place) completed
 
-本机 macOS arm64，固定工具链 1.97.1：
+Local macOS arm64, pinned toolchain 1.97.1:
 
-- `bongocat-ui` 新增 `opening_a_models_editor_does_not_change_the_card`：用真实卡片渲染模型页，
-  记录卡片与标题行的 `Bounds`，经 `ModelRowAction::Edit` 打开编辑器后重新渲染，断言卡片与标题行
-  的 bounds 完全相等、输入框自身的盒子（含边框）等于标题行的盒子；另外断言卡片高度等于
-  `MODEL_CARD_MIN_HEIGHT`（否则两面可能只是在被网格拉伸过的单元格里相等），以及封面按钮落在
-  标题行上方（即画在封面上，而不是下方新增一行）。
-- 文案：`models.edit.cover.choose`/`.replace` 合并为 `models.edit.cover.label`，两个 locale 同步
-  （239 键 × 2），`tools/validate-locales.py` 通过；`bongocat-i18n` 的两条目录扫描测试通过
-  （新字面量可解析、无孤立键）。
-- `just check` 六道门全过：`cargo fmt --all -- --check`、三组严格 Clippy、`cargo test --locked
-  --workspace`（`bongocat-ui` 141，全绿）、`cargo check --locked --workspace --release`。
-- Python：`tools/validate-fixtures.py`、`tools/validate-json-schema.py` 与 `tools/tests`（63 项）通过。
+- `bongocat-ui` adds `opening_a_models_editor_does_not_change_the_card`: it renders the
+  model page with real cards, records the `Bounds` of the card and title row, opens the
+  editor through `ModelRowAction::Edit` and re-renders, then asserts that card and title
+  row bounds are exactly equal and that the input's own box (including border) equals the
+  title row's box; it also asserts that the card height equals `MODEL_CARD_MIN_HEIGHT`
+  (otherwise the two faces might only be equal inside a cell stretched by the grid), and
+  that the cover button sits above the title row (i.e. drawn on the cover, not on a new row
+  below it).
+- Copy: `models.edit.cover.choose`/`.replace` are merged into `models.edit.cover.label`,
+  both locales updated in sync (239 keys × 2), `tools/validate-locales.py` passes;
+  `bongocat-i18n`'s two catalog-scan tests pass (new literal resolves, no orphan keys).
+- All six gates of `just check` pass: `cargo fmt --all -- --check`, three strict Clippy
+  runs, `cargo test --locked --workspace` (`bongocat-ui` 141, all green),
+  `cargo check --locked --workspace --release`.
+- Python: `tools/validate-fixtures.py`, `tools/validate-json-schema.py` and `tools/tests`
+  (63 items) pass.
 
-**未运行**：双平台实机点击（打开编辑器、点「更改封面图」、保存/取消）、深色主题下的实机外观检查、
-`--settings-window-smoke`。
+**Not run**: real-device clicks on both platforms (open editor, click "Change cover
+image", save/cancel), real-device appearance check in dark theme,
+`--settings-window-smoke`.
 
-### 修订（2026-09-22，预置模型同样可编辑）已完成
+### Revision (2026-09-22, preset models are equally editable) completed
 
-本机 macOS arm64，固定工具链 1.97.1：
+Local macOS arm64, pinned toolchain 1.97.1:
 
-- `bongocat-model` 新增 4 个 `preset_covers` 测试：替换落在
-  `<override 根>/<id>/resources/cover.png`（与 `package_cover_path` 同形）、不留 `.new` 暂存文件、
-  二次替换覆盖前一次、未替换时读路径不创建任何东西、且根目录/`<id>`/`resources` 为 `0o700`、
-  文件为 `0o600`。
-- `bongocat-app` 改写 `service_renames_and_covers_a_model_of_either_origin`（原
-  `service_renames_and_recovers_an_installed_models_title_and_cover`）：走完整服务链路断言
-  预置改名后快照标题变化、`config.model.built_in_models` 恰好一条记录（installed 记录不受影响）、
-  换封面后快照指向用户侧覆盖文件且字节一致，并断言**包内 `cover.png` 逐字节不变**。
-- `bongocat-ui`：`model_row_actions_preserve_origin_availability_and_active_identity` 断言预置
-  `can_edit == true` 且 `can_delete == false`；新增
-  `a_preset_models_card_opens_the_same_in_place_editor` 打开预置卡片的编辑器，断言草稿的
-  origin/id/初始标题正确、并在重新投影后存活，且卡片同时画出标题输入框与封面按钮。
-  这条用例覆盖了**两处编译器抓不到的 origin 守卫**（`begin_model_edit` 直接拒绝预置、
-  `sync_model_row_focus` 在下次投影时丢弃非 installed 的草稿）；两处分别用变异验证：
-  改回任一个即变红。smoke 的模型页检查由「预置不得暴露编辑」改为「必须至少有一个可编辑的预置」。
-- 配置契约：`shared/config/config.schema.json` 保留 `built_in_models` 的 `id/title` 形状，
-  `imported_models` 使用含必填 `input_mode` 的专用定义；14 个既有 fixture 补 `"built_in_models": []`，
-  另有 installed mode accept/reject fixtures，`tools/validate-json-schema.py` 的语义检查按列表
-  各自判重并拒绝缺失/未知模式。
-- 错误口径：删除 `SettingsErrorCode::PresetModelMetadataImmutable`（`ALL` 36 → 35）与两个 locale
-  键；`ModelNotInstalled` 因同时服务两个 origin 而改名 `ModelNotFound`（文案改为「找不到该模型」/
-  "The model was not found"），`ApplicationError` 同名改动。
-- 顺带修掉一处**既有假断言**：`selecting_a_model_keeps_the_behavior_bindings_the_user_recorded`
-  用 `config_revision() > revision_before` 判断「配置被重写」。配置 revision 是持久化文档的
-  内容哈希（`revision_for_bytes`），大小关系没有语义；新增字段改变了哈希，这条断言随即失败。
-  已改为 `!=` 并注明原因。
-- `just check` 六道门全过（`cargo test --locked --workspace`：ui 142、app 138 + bin 22、model 88、
-  config 57、runtime 75、platform 64、live2d 55、overlay 52、i18n 11 等，34 个测试二进制无失败）；
-  Python 三个校验器与 `tools/tests`（63 项）通过。
-- 实机：`cargo run --locked -p bongocat-app --release --features storage-test-injection
-  --target-dir target/storage-test-injection -- --models-page-smoke --run-seconds 4` 退出 0 且
-  stderr 为空。它用真实窗口、真实设置服务与仓库内三个预置跑完整条模型页检查，覆盖了本决策新增的
-  「必须至少有一个可编辑的预置」smoke 断言。
+- `bongocat-model` adds 4 `preset_covers` tests: replacement lands at
+  `<override root>/<id>/resources/cover.png` (same shape as `package_cover_path`), leaves
+  no `.new` staging file, a second replacement overwrites the first, reading the path
+  without a replacement creates nothing, and the root/`<id>`/`resources` are `0o700` and
+  the file is `0o600`.
+- `bongocat-app` rewrites `service_renames_and_covers_a_model_of_either_origin` (formerly
+  `service_renames_and_recovers_an_installed_models_title_and_cover`): through the full
+  service chain it asserts the snapshot title changes after renaming a preset,
+  `config.model.built_in_models` has exactly one record (installed records are unaffected),
+  the snapshot points at the user-side override file after changing the cover with equal
+  bytes, and asserts the in-package `cover.png` is **byte-for-byte unchanged**.
+- `bongocat-ui`: `model_row_actions_preserve_origin_availability_and_active_identity`
+  asserts a preset has `can_edit == true` and `can_delete == false`; a new
+  `a_preset_models_card_opens_the_same_in_place_editor` opens the editor on a preset card
+  and asserts the draft's origin/id/initial title are correct and survive re-projection,
+  and the card draws both the title input and the cover button. This case covers **two
+  origin guards the compiler cannot catch** (`begin_model_edit` directly rejecting presets,
+  and `sync_model_row_focus` dropping non-installed drafts on the next projection); both
+  were verified separately by mutation: reverting either one turns the test red. The smoke
+  model-page check changes from "presets must not expose editing" to "there must be at
+  least one editable preset".
+- Config contract: `shared/config/config.schema.json` keeps the `id/title` shape of
+  `built_in_models`, while `imported_models` uses a dedicated definition with a required
+  `input_mode`; 14 existing fixtures add `"built_in_models": []`, and there are installed
+  mode accept/reject fixtures; the semantic check in `tools/validate-json-schema.py` checks
+  duplicates per list independently and rejects missing/unknown mode.
+- Error vocabulary: remove `SettingsErrorCode::PresetModelMetadataImmutable` (`ALL` 36 →
+  35) and two locale keys; `ModelNotInstalled` is renamed `ModelNotFound` because it now
+  serves both origins (copy changed to "The model was not found"), with
+  the same rename in `ApplicationError`.
+- Fixed a **pre-existing false assertion** along the way:
+  `selecting_a_model_keeps_the_behavior_bindings_the_user_recorded` used
+  `config_revision() > revision_before` to judge "config was rewritten". The config
+  revision is a content hash of the persisted document (`revision_for_bytes`), so the
+  magnitude relation has no meaning; adding fields changed the hash and this assertion
+  immediately failed. It is changed to `!=` with the reason noted.
+- All six gates of `just check` pass (`cargo test --locked --workspace`: ui 142, app 138 +
+  bin 22, model 88, config 57, runtime 75, platform 64, live2d 55, overlay 52, i18n 11,
+  etc., 34 test binaries with no failures); the three Python validators and `tools/tests`
+  (63 items) pass.
+- Real device: `cargo run --locked -p bongocat-app --release --features
+  storage-test-injection --target-dir target/storage-test-injection --
+  --models-page-smoke --run-seconds 4` exits 0 with empty stderr. It runs the whole model
+  page check with a real window, real settings service and the repository's three presets,
+  covering the new "there must be at least one editable preset" smoke assertion from this
+  decision.
 
-**未运行**：双平台实机点击（改名/换封面预置卡片、确认包内文件未被写入）、深色主题实机外观、
-`--settings-window-smoke` 与 `--models-page-smoke` 之外的 opt-in smoke。
+**Not run**: real-device clicks on both platforms (rename/change cover of a preset card,
+confirming in-package files are not written), real-device appearance in dark theme, and
+opt-in smokes other than `--settings-window-smoke` and `--models-page-smoke`.
 
-### 修订（2026-09-24，窗口级文件拖放）已完成自动化部分
+### Revision (2026-09-24, window-level file drop) automated part completed
 
-- `bongocat-platform` 公开 `validate_model_folder`，复用原生文件夹选择器的绝对路径、目录类型和
-  canonicalize 复验；调用点明确放在 `background_executor`，UI 不执行文件 I/O。
-- `bongocat-ui` 新增 `ModelImportState::ValidatingDrop`、窗口级 `ModelDragOverlayState` 和主题化蒙层。
-  选择器取得路径后的 `Inspecting` 状态与拖放复验共用
-  `models.import.step.validating_source` 的文件夹读取文案。
-  根视图与蒙层都注册 `ExternalPaths` drag/drop handler，paint-phase window listener 接收离开事件；
-  `Ready`、`Busy`、`InvalidSelection` 三种状态各有独立标题，多项目 drop 不启动导入并通过
-  `SettingsErrorCode::ModelImportDropInvalid` 通知说明一次一个文件夹的边界。提示内容区去掉边框和
-  背景色，只保留主题化图标与文字层次。
-- 自动化覆盖：完整 viewport 蒙层与离开清理（含指针移出 viewport）、忙碌状态不启动第二条来源流程、
-  单目录进入既有 `InspectModelSource` command、多项目拒绝，以及选择器取得路径后与拖放共用文件夹读取
-  文案和状态转换；`bongocat-platform`、`bongocat-ui-protocol`、`bongocat-ui` 定向测试和 locale validator
-  已通过。
-- **未运行**：Windows Explorer 与 macOS Finder 的真实文件拖放、拖动时不同页面的目视命中、双平台
-  DPI/Retina 主题布局和真实键盘/指针交互。因此本 ADR 的实现决策已进入代码，但双平台实机验收仍未完成，
-  不应把自动化测试结果写成跨平台行为已确认。
+- `bongocat-platform` exposes `validate_model_folder`, reusing the native folder picker's
+  absolute path, directory type and canonicalize re-validation; the call site is explicitly
+  placed on `background_executor`, and the UI does not perform file I/O.
+- `bongocat-ui` adds `ModelImportState::ValidatingDrop`, window-level
+  `ModelDragOverlayState` and a themed overlay. The `Inspecting` state after the picker
+  obtains a path and drop re-validation share the folder-reading copy of
+  `models.import.step.validating_source`. Both the root view and overlay register an
+  `ExternalPaths` drag/drop handler, and a paint-phase window listener receives the exit
+  event; `Ready`, `Busy` and `InvalidSelection` each have their own title, multi-item drop
+  does not start an import, and it explains the one-folder-at-a-time boundary through the
+  `SettingsErrorCode::ModelImportDropInvalid` notification. The hint content area drops its
+  border and background color, keeping only the themed icon and text hierarchy.
+- Automated coverage: full-viewport overlay and leave cleanup (including pointer leaving
+  the viewport), busy state not starting a second source flow, a single directory entering
+  the existing `InspectModelSource` command, multi-item rejection, and the picker-after-
+  path and drop sharing folder-reading copy and state transitions; targeted tests for
+  `bongocat-platform`, `bongocat-ui-protocol`, `bongocat-ui` and the locale validator pass.
+- **Not run**: real file drops in Windows Explorer and macOS Finder, visual hit testing on
+  different pages while dragging, DPI/Retina themed layout on both platforms, and real
+  keyboard/pointer interaction. Therefore this ADR's implementation decisions are in code,
+  but real-device acceptance on both platforms is still incomplete, and automated test
+  results must not be written up as confirmed cross-platform behavior.

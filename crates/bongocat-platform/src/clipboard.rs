@@ -81,7 +81,7 @@ mod tests {
 
     #[test]
     fn text_validation_accepts_unicode_at_the_limit() {
-        let value = "a".repeat(MAX_CLIPBOARD_TEXT_BYTES - "猫".len()) + "猫";
+        let value = "a".repeat(MAX_CLIPBOARD_TEXT_BYTES - "mèo".len()) + "mèo";
         assert_eq!(value.len(), MAX_CLIPBOARD_TEXT_BYTES);
         assert_eq!(validate_text(&value), Ok(()));
     }

@@ -1,71 +1,103 @@
 # ADR-0021: Signed Update Manifest Trust Boundary
 
-状态：已被 ADR-0029 取代（2026-09-13）
+Status: Superseded by ADR-0029 (2026-09-13)
 
-> 后续修订（2026-09-23）：本文已由 ADR-0029、再由 ADR-0034 取代。当前更新目标为 Windows x64、macOS aarch64 与 macOS x64；Windows 原生 ARM64 已由 ADR-0033 退役。
+> Later revision (2026-09-23): this document has been superseded by ADR-0029 and then by
+> ADR-0034. The current update targets are Windows x64, macOS aarch64, and macOS x64;
+> native Windows ARM64 was retired by ADR-0033.
 
-## 背景
+## Context
 
-BongoCat 将自动/手动更新列为首发行为，但旧版 updater 使用 HTTP endpoint、前端固定凭据和
-旧 payload，不能进入新架构。下载和安装前必须先建立独立、可离线验证的信任边界；否则网络 client、
-设置 UI 和高权限 installer 会各自解释版本、target、hash 或签名，形成不一致的安全判断。
+BongoCat lists automatic/manual updates as a launch feature, but the legacy updater uses an
+HTTP endpoint, frontend-embedded credentials, and legacy payloads, and cannot enter the new
+architecture. Before downloading and installing, an independent, offline-verifiable trust
+boundary must exist; otherwise the network client, settings UI, and high-privilege installer
+would each interpret version, target, hash, or signature on their own, producing inconsistent
+security judgments.
 
-Development 与 Production 构建也不能共享可变 channel。Windows 只支持 x64/ARM64，macOS 支持
-Intel/Apple Silicon；Windows ARM64 在官方 desktop Cubism Core 可用前仍是发布阻塞，而不是由更新
-manifest 绕过。
+Development and Production builds must not share a mutable channel either. Windows
+supports only x64/ARM64, and macOS supports Intel/Apple Silicon; Windows ARM64 remains a
+release blocker until official desktop Cubism Core is available, rather than being bypassed
+by the update manifest.
 
-## 决策
+## Decision
 
-- 新增平台无关且禁止 `unsafe` 的 `bongocat-update` crate。它只执行 manifest、签名、版本、target
-  和 artifact 完整性验证，不联网、不写文件、不启动 installer，也不持有 runtime 或 UI 状态。
-- manifest v1 使用严格 `snake_case` JSON 和 detached Ed25519 签名。客户端先对收到的原始 manifest
-  bytes 执行严格验签，成功后才反序列化；未知字段、非 v1 schema、超过 1 MiB 或无效 JSON 均拒绝。
-- manifest 固定包含 Development/Production channel、SemVer release、最低可升级版本、单调
-  `release_sequence`、Unix 发布时间和 1 至 8 个 artifact。artifact 明确携带 target triple、arch、
-  HTTPS URL、字节数和小写 SHA-256；只接受既定的四个 Windows/macOS target/arch 组合。
-- verifier 由不可变构建环境、当前 target、当前版本、已安装 release sequence 和编译期信任公钥集
-  构造。公钥以稳定 key ID、环境 channel 和 sequence 有效窗绑定；未知、跨环境、重复或超出轮换窗
-  的 key 均拒绝。私钥不进入源码、构建产物或运行时配置。
-- manifest sequence 低于已安装值，或新版本没有更高 sequence，视为降级攻击。当前版本低于
-  manifest 的最低可升级版本时不尝试就地更新；相同或更旧版本只返回 up-to-date，不产生安装候选。
-- 每个环境的最高已验证 sequence 由 `bongocat-update::UpdateSequenceStore` 从不可变
-  `StorageLayout` 单独保存为 `updates/update-sequence.json` v1，不进入用户 config 或窗口 state 事务。
-  状态固定包含 channel
-  和最高 sequence；同目录锁串行化 writer，写入经同目录原子替换并回读验证。未知字段、非 v1、
-  跨环境、符号链接、损坏或较低 sequence 一律失败关闭，绝不重置或覆盖已有状态。Unix 在创建或
-  重开 `updates/` 时强制 `0700`；Windows 继续以用户 profile ACL 作为同等私有边界。
-- 验证成功只返回字段私有、只提供只读 accessor 的项目自有不可变 `VerifiedUpdate`/`VerifiedArtifact`。
-  第三方 URL、SemVer、签名或 digest 类型不进入公共 API。下载层必须把流交回 `VerifiedArtifact`
-  同时验证精确长度和 SHA-256，通过前不得进入安装阶段。
-- `UpdateVerificationSession` 将 verifier 与当前环境的 sequence store 成对创建：打开时读取最高
-  sequence，验签和严格 manifest 验证成功后才记录新 sequence；`Available` 与 `UpToDate` 都属于
-  成功验证，并立即更新 session 的 rollback 下限。验证失败不得创建或推进 state；该 session
-  不联网、不下载或启动 installer。
-- 公共 schema 与 accept/reject fixtures 位于 `shared/update/`。签名传输 envelope、endpoint、下载
-  恢复、OS 包签名、installer 权限与回滚属于后续独立 contract。
+- Add a platform-independent `bongocat-update` crate that forbids `unsafe`. It only performs
+  manifest, signature, version, target, and artifact integrity verification; it does not
+  access the network, write files, launch installers, or hold runtime or UI state.
+- Manifest v1 uses strict `snake_case` JSON and detached Ed25519 signatures. The client
+  first strictly verifies the signature over the received raw manifest bytes and only then
+  deserializes; unknown fields, non-v1 schema, payloads over 1 MiB, and invalid JSON are all
+  rejected.
+- The manifest always contains the Development/Production channel, a SemVer release, the
+  minimum upgradeable version, a monotonic `release_sequence`, a Unix publish time, and 1 to
+  8 artifacts. Each artifact carries its target triple, arch, HTTPS URL, byte length, and
+  lower-case SHA-256; only the four established Windows/macOS target/arch combinations are
+  accepted.
+- The verifier is constructed from the immutable build environment, current target, current
+  version, installed release sequence, and compile-time trusted public key set. Public keys
+  are bound to a stable key ID, environment channel, and sequence validity window; unknown,
+  cross-environment, duplicate, or out-of-rotation-window keys are rejected. Private keys
+  never enter source code, build artifacts, or runtime configuration.
+- A manifest sequence lower than the installed value, or a new version without a higher
+  sequence, is treated as a downgrade attack. When the current version is below the
+  manifest's minimum upgradeable version, in-place update is not attempted; the same or an
+  older version only returns up-to-date and produces no install candidate.
+- The highest verified sequence per environment is stored separately by
+  `bongocat-update::UpdateSequenceStore` from the immutable `StorageLayout` as
+  `updates/update-sequence.json` v1, not in the user config or window state transaction. The
+  state always contains the channel and highest sequence; a same-directory lock serializes
+  writers, and writes use same-directory atomic replacement followed by read-back
+  verification. Unknown fields, non-v1, cross-environment, symlinks, corruption, or a lower
+  sequence all fail closed, never resetting or overwriting existing state. Unix enforces
+  `0700` when creating or reopening `updates/`; Windows keeps the user profile ACL as the
+  equivalent privacy boundary.
+- Successful verification only returns project-owned immutable `VerifiedUpdate`/
+  `VerifiedArtifact` values with private fields and read-only accessors. Third-party URL,
+  SemVer, signature, or digest types do not enter the public API. The download layer must
+  verify exact length and SHA-256 while streaming into a `VerifiedArtifact`, and may not
+  enter the install stage before that passes.
+- `UpdateVerificationSession` creates the verifier and the current environment's sequence
+  store as a pair: it reads the highest sequence on open and records a new sequence only
+  after signature verification and strict manifest validation succeed; both `Available` and
+  `UpToDate` count as successful verification and immediately update the session's rollback
+  floor. A failed verification must not create or advance state; this session does not
+  access the network, download, or launch an installer.
+- The public schema and accept/reject fixtures live in `shared/update/`. The signed transport
+  envelope, endpoint, download resume, OS package signing, installer privileges, and
+  rollback belong to separate follow-up contracts.
 
-## 依赖与替换边界
+## Dependencies and replacement boundaries
 
-- `ed25519-dalek = 3.0.0`（BSD-3-Clause）提供纯 Rust Ed25519 严格验签；关闭默认 zeroize feature，
-  只启用 verifier 所需 fast 表。维护仓库为 dalek-cryptography，Rust 1.85+。
-- `sha2 = 0.11.0`、`semver = 1.0.28` 和 `url = 2.5.8` 均为当前稳定版，许可证为
-  MIT OR Apache-2.0，支持项目 Rust 1.97。它们分别只位于 digest、版本和 HTTPS 解析边界。
-- `bongocat-config` 是同一 workspace 的平台无关依赖，只提供不可变的 `StorageLayout` 与
-  `BuildEnvironment`，用于把更新 sequence 固定在当前环境的 `updates/` 根；它不向 update
-  verifier 暴露配置内容、平台 handle 或 UI 类型。
-- 这些依赖均由 `bongocat-update` 封装；若停止维护，可替换实现而不改变 app/runtime/UI 公共协议。
-  manifest 算法或字段变化仍需新 schema/ADR，不能在 v1 中静默替换。
+- `ed25519-dalek = 3.0.0` (BSD-3-Clause) provides pure-Rust Ed25519 strict signature
+  verification; the default zeroize feature is disabled and only the fast tables required by
+  the verifier are enabled. The maintenance repository is dalek-cryptography, Rust 1.85+.
+- `sha2 = 0.11.0`, `semver = 1.0.28`, and `url = 2.5.8` are current stable versions, licensed
+  MIT OR Apache-2.0, and support the project's Rust 1.97. They sit only at the digest,
+  version, and HTTPS parsing boundaries respectively.
+- `bongocat-config` is a platform-independent workspace dependency that only provides the
+  immutable `StorageLayout` and `BuildEnvironment` used to anchor the update sequence under
+  the current environment's `updates/` root; it does not expose configuration content,
+  platform handles, or UI types to the update verifier.
+- All these dependencies are wrapped by `bongocat-update`; if they stop being maintained,
+  the implementation can be replaced without changing the app/runtime/UI public protocol.
+  Manifest algorithm or field changes still need a new schema/ADR and cannot be silently
+  replaced within v1.
 
-## 验证
+## Verification
 
-- 单元测试使用固定测试私钥覆盖有效签名、篡改、环境错配、公钥轮换窗、sequence 降级、最低版本、
-  target/arch 错配、重复 target、未知字段、HTTP URL、artifact 长度/hash 和读取失败。
-- Draft 2020-12 门禁验证共享 accept/reject fixtures；Rust 测试对同一 valid fixture 签名并解析，防止
-  schema 与实现漂移。
-- 完整 workspace 在 macOS、Windows 和 Ubuntu 执行 format、严格 Clippy、测试与 release
-  check；dependency policy 继续覆盖许可证和 registry source。
+- Unit tests use fixed test private keys to cover valid signatures, tampering, environment
+  mismatch, public key rotation windows, sequence downgrade, minimum version, target/arch
+  mismatch, duplicate target, unknown fields, HTTP URL, artifact length/hash, and read
+  failures.
+- Draft 2020-12 gates validate the shared accept/reject fixtures; Rust tests sign and parse
+  the same valid fixture to prevent schema/implementation drift.
+- The full workspace runs format, strict Clippy, tests, and release check on macOS, Windows,
+  and Ubuntu; dependency policy continues to cover licenses and registry sources.
 
-## 后续边界
+## Follow-up boundaries
 
-下一步建立环境绑定 endpoint 与 24 小时自动/手动检查调度，再实现有界下载、取消、临时文件清理、
-平台 installer、操作系统签名验证和失败回滚。没有这些证据前不得声称更新功能或 stable 发布完成。
+Next, establish the environment-bound endpoint and the 24-hour automatic/manual check
+schedule, then implement bounded download, cancellation, temporary file cleanup, platform
+installers, OS signature verification, and failure rollback. Without that evidence, update
+functionality or a stable release cannot be claimed complete.

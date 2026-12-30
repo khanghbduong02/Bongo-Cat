@@ -1,39 +1,49 @@
-//! 按住右键拖动缩放模型窗口的便携部分。
+//! Portable part of dragging the right button to resize the model window.
 //!
-//! 旧版（`pre-refactor` 分支的 `src/pages/main/index.vue`）在模型窗口上实现了
-//! 同一个交互：指针移动时把 `(movementX + movementY) * 0.5` 加到窗口的缩放
-//! 百分比上，再把窗口尺寸设为 `模型尺寸 * 缩放`。这个模块保留同一套位移到缩放的
-//! 映射，只把结果收敛到当前的配置契约：范围 `25–400%`，且不再要求按住 Shift。
+//! The old version (`src/pages/main/index.vue` on the `pre-refactor` branch)
+//! implemented the same interaction on the model window: on pointer movement it
+//! added `(movementX + movementY) * 0.5` to the window's scale percentage and
+//! then set the window size to `model size * scale`. This module keeps the same
+//! displacement-to-scale mapping and only narrows the result to the current
+//! configuration contract: range `25–400%`, with no Shift requirement.
 //!
-//! 交互与「右键单击弹菜单」共用同一个按键，因此一次拖动只有在指针移动超过
-//! [`RESIZE_DRAG_THRESHOLD`] 之后才算缩放；没有越过阈值就松开的右键仍然是菜单。
-//! 平台适配层负责自己那份无法便携的部分：读取指针位置、改原生窗口尺寸、以及在
-//! 拖动结束时把最终缩放报回配置。
+//! The interaction shares its button with "right-click opens the menu", so a
+//! drag counts as a resize only after the pointer moves beyond
+//! [`RESIZE_DRAG_THRESHOLD`]; a right click released before the threshold stays
+//! a menu click. The platform adapter owns the part that cannot be portable:
+//! reading the pointer position, changing the native window size, and reporting
+//! the final scale back to the configuration when the drag ends.
 use crate::cover_window_dimension;
 
-/// 指针位移超过它才算缩放，而不是一次右键单击。
+/// Pointer displacement beyond this counts as a resize, not a right click.
 ///
-/// 阈值按欧氏距离算，并且始终相对按下点测量，因此一次缓慢拖动不会因为单帧位移
-/// 很小而被误判成单击，一次手抖也不会因为累计位移而被误判成拖动。
+/// The threshold is a Euclidean distance and is always measured from the press
+/// point, so a slow drag is not mistaken for a click because one frame moved
+/// little, and a small wobble is not mistaken for a drag because of cumulative
+/// movement.
 pub(crate) const RESIZE_DRAG_THRESHOLD: f64 = 3.0;
 
-/// 每个指针像素对应的缩放百分比。
+/// Scale percentage per pointer pixel.
 ///
-/// 沿用旧版 `(movementX + movementY) * 0.5` 的系数：向右下拖动放大，向左上
-/// 拖动缩小，向右上或左下拖动时两个分量相互抵消。
+/// Keeps the old `(movementX + movementY) * 0.5` factor: dragging down-right
+/// enlarges, dragging up-left shrinks, and dragging up-right or down-left makes
+/// the two components cancel out.
 pub(crate) const RESIZE_DRAG_PERCENT_PER_PIXEL: f64 = 0.5;
 
-/// 拖动可以到达的缩放范围。
+/// Scale range a drag can reach.
 ///
-/// 与配置契约（`OverlayConfig::scale_percent`、`OverlaySettings::is_valid`）
-/// 一致，因此拖动产生的结果总能被配置接受，设置页的滑块也总有一个可显示的值。
+/// Matches the configuration contract (`OverlayConfig::scale_percent`,
+/// `OverlaySettings::is_valid`), so a drag result is always accepted by the
+/// configuration and the settings slider always has a value it can show.
 pub(crate) const MINIMUM_RESIZE_DRAG_SCALE_PERCENT: u16 = 25;
 pub(crate) const MAXIMUM_RESIZE_DRAG_SCALE_PERCENT: u16 = 400;
 
-/// `100%` 缩放时窗口的基准尺寸，与窗口 bounds 使用同一坐标单位。
+/// Base window size at `100%` scale, in the same coordinate unit as the window
+/// bounds.
 ///
-/// Windows 传 DPI 换算后的物理像素，macOS 传点，因此拖动状态机本身不需要知道
-/// DPI，只需要保证 `base` 与它输出的尺寸同单位。
+/// Windows passes physical pixels after DPI conversion and macOS passes points,
+/// so the drag state machine does not need to know about DPI; it only needs
+/// `base` and its output size to use the same unit.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct ResizeBase {
     width: f64,
@@ -41,13 +51,13 @@ pub(crate) struct ResizeBase {
 }
 
 impl ResizeBase {
-    /// 只在两个维度都是有限正数时返回一个基准尺寸。
+    /// Returns a base size only when both dimensions are finite positive numbers.
     pub(crate) fn new(width: f64, height: f64) -> Option<Self> {
         (width.is_finite() && height.is_finite() && width > 0.0 && height > 0.0)
             .then_some(Self { width, height })
     }
 
-    /// 这个基准在某个缩放百分比下对应的窗口尺寸。
+    /// Window size this base produces at a scale percentage.
     pub(crate) fn dimensions(self, scale_percent: u16) -> (u32, u32) {
         let factor = f64::from(scale_percent) / 100.0;
         (
@@ -56,12 +66,15 @@ impl ResizeBase {
         )
     }
 
-    /// 一个窗口宽度对应的缩放百分比。
+    /// Scale percentage for a window width.
     ///
-    /// 拖动从窗口**实际**尺寸开始，而不是从配置里的值开始：窗口几何与
-    /// `overlay.scale_percent` 并不总是同步（用户拖动过一次、显示器 DPI 变了、
-    /// 或者手工编辑过配置），用配置值当起点会让第一次指针移动就把窗口跳到另一个
-    /// 尺寸。反算出来的值同样收敛到配置契约，因此拖动结束时写回的是一个合法值。
+    /// A drag starts from the window's **actual** size, not from the configured
+    /// value: window geometry and `overlay.scale_percent` are not always in sync
+    /// (after a user drag, a monitor DPI change, or a hand-edited configuration),
+    /// and using the configured value as the start would make the first pointer
+    /// move jump the window to another size. The value derived here is also
+    /// clamped to the configuration contract, so what a drag writes back at the
+    /// end is always valid.
     pub(crate) fn scale_percent_for_width(self, width: u32) -> u16 {
         let requested = f64::from(width) / self.width * 100.0;
         requested.round().clamp(
@@ -71,9 +84,10 @@ impl ResizeBase {
     }
 }
 
-/// 一次拖动应该应用的窗口尺寸。
+/// Window size one drag should apply.
 ///
-/// 窗口原点不在这里：拖动缩放沿用旧版 `setSize` 的行为，左上角保持不动。
+/// The window origin is not handled here: drag resizing keeps the old
+/// `setSize` behavior and leaves the top-left corner in place.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct ResizeOutcome {
     pub(crate) scale_percent: u16,
@@ -81,7 +95,7 @@ pub(crate) struct ResizeOutcome {
     pub(crate) height: u32,
 }
 
-/// 一次进行中的右键拖动。
+/// One right-button drag in progress.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct ResizeDrag {
     origin: (f64, f64),
@@ -92,7 +106,8 @@ pub(crate) struct ResizeDrag {
 }
 
 impl ResizeDrag {
-    /// 记录一次右键按下。`pointer` 与 [`Self::observe`] 使用同一坐标空间。
+    /// Records a right-button press. `pointer` uses the same coordinate space as
+    /// [`Self::observe`].
     pub(crate) fn begin(pointer: (f64, f64), base: ResizeBase, scale_percent: u16) -> Self {
         Self {
             origin: pointer,
@@ -103,10 +118,11 @@ impl ResizeDrag {
         }
     }
 
-    /// 喂入一次指针位置，返回需要应用的窗口尺寸。
+    /// Feeds one pointer position and returns the window size to apply.
     ///
-    /// 指针还没越过阈值、或者缩放百分比没变（尺寸因而也没变）时返回 `None`，
-    /// 调用方因此不会为一次纯粹的抖动去改原生窗口。
+    /// Returns `None` while the pointer has not passed the threshold or when the
+    /// scale percentage (and therefore the size) did not change, so the caller
+    /// does not touch the native window for pure jitter.
     pub(crate) fn observe(&mut self, pointer: (f64, f64)) -> Option<ResizeOutcome> {
         let dx = pointer.0 - self.origin.0;
         let dy = pointer.1 - self.origin.1;
@@ -134,18 +150,21 @@ impl ResizeDrag {
         })
     }
 
-    /// 这次拖动是否已经越过阈值。
+    /// Whether this drag has passed the threshold.
     ///
-    /// 平台层用它决定松手时该弹菜单还是该结束缩放：越过阈值的右键即使最终没有
-    /// 改变缩放，也不再是一次菜单点击。
+    /// The platform layer uses it to decide whether releasing opens the menu or
+    /// ends the resize: a right click that passed the threshold is no longer a
+    /// menu click, even if the scale did not change in the end.
     pub(crate) const fn dragging(&self) -> bool {
         self.dragging
     }
 
-    /// 结束拖动，返回需要写回配置的缩放百分比。
+    /// Ends the drag and returns the scale percentage to write back to the
+    /// configuration.
     ///
-    /// 没有越过阈值、或者越过阈值但缩放没有实际变化时返回 `None`：前者是菜单
-    /// 点击，后者没有需要持久化的新值。
+    /// Returns `None` when the threshold was never passed, or when it was passed
+    /// but the scale did not actually change: the first case is a menu click and
+    /// the second has no new value to persist.
     pub(crate) const fn finish(self) -> Option<u16> {
         if self.scale == self.start_scale {
             None
@@ -199,7 +218,7 @@ mod tests {
         // The window was restored at 420px wide while the configuration still
         // says 100% (350px). A drag must start from 420, not from 350.
         let mut drag = ResizeDrag::begin((0.0, 0.0), base(), base().scale_percent_for_width(420));
-        assert_eq!(drag.observe((0.0, 0.0)), None, "不动就不产生新尺寸");
+        assert_eq!(drag.observe((0.0, 0.0)), None, "no move, no new size");
         assert_eq!(drag.finish(), None);
 
         // The first pointer move changes the scale relative to the real box.
@@ -230,7 +249,8 @@ mod tests {
     #[test]
     fn the_threshold_is_measured_from_the_press_point() {
         let mut drag = begin();
-        // 单帧位移很小，但累计位移越过了阈值，因此仍然是一次拖动。
+        // One frame moves little, but the cumulative displacement passes the
+        // threshold, so it still counts as a drag.
         assert_eq!(drag.observe((502.0, 400.0)), None);
         assert!(!drag.dragging());
         let outcome = drag.observe((504.0, 400.0)).expect("past the threshold");
@@ -276,10 +296,14 @@ mod tests {
     #[test]
     fn a_scale_that_does_not_change_reports_nothing() {
         let mut drag = begin();
-        // 越过阈值，但两个方向的位移相互抵消，缩放没有变化。
+        // Past the threshold, but the two displacements cancel out and the scale
+        // does not change.
         assert_eq!(drag.observe((504.0, 396.0)), None);
-        assert!(drag.dragging(), "越过阈值的右键不再是菜单点击");
-        assert_eq!(drag.finish(), None, "没有新值需要写回配置");
+        assert!(
+            drag.dragging(),
+            "a right click past the threshold is no longer a menu click"
+        );
+        assert_eq!(drag.finish(), None, "no new value to write back");
     }
 
     #[test]
@@ -313,7 +337,10 @@ mod tests {
         let outcome = drag.observe((-1_000.0, -1_000.0)).expect("dragged");
         assert_eq!(outcome.scale_percent, MINIMUM_RESIZE_DRAG_SCALE_PERCENT);
         assert_eq!(outcome.width, 88);
-        assert_eq!(outcome.height, 64, "尺寸下限优先于算出来的 16 像素");
+        assert_eq!(
+            outcome.height, 64,
+            "the minimum size wins over the computed 16 pixels"
+        );
         assert!(
             crate::OverlayWindowBounds::new(0, 0, outcome.width, outcome.height)
                 .validate()

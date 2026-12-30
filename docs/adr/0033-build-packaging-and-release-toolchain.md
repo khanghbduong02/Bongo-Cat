@@ -1,239 +1,146 @@
 # ADR-0033: Build, Packaging and Release Toolchain
 
-状态：已接受（2026-09-14）
-取代：ADR-0010 的 Windows target 集合、ADR-0023 的 NSIS toolchain 与 wrapper 边界
+Status: Accepted (2026-09-14)
+Supersedes: the Windows target set of ADR-0010, the NSIS toolchain and wrapper boundary of ADR-0023
 
-## 背景
+## Background
 
-BongoCat 之前的构建体系是自己维护的：
+BongoCat's previous build system was maintained in-house:
 
-| 组件 | 之前的状态 |
+| Component | Previous state |
 | --- | --- |
-| `justfile` | 通过 `os()` 分支调用两个平台脚本 |
-| `scripts/` | `build-macos.sh`、`package-macos.sh`、`build-windows.ps1`、`package-windows.ps1` |
-| `windows/installer/BongoCat.nsi` | 自维护的 56 行 NSIS 脚本 |
-| GitHub Actions | 只有 `ci.yml`（PR 触发）；**没有任何 release workflow** |
-| 版本号 | 只有 `[workspace.package].version` 一个来源，但 macOS / Windows 各自重新解析一次 |
+| `justfile` | Branched on `os()` to call two platform scripts |
+| `scripts/` | `build-macos.sh`, `package-macos.sh`, `build-windows.ps1`, `package-windows.ps1` |
+| `windows/installer/BongoCat.nsi` | A self-maintained 56-line NSIS script |
+| GitHub Actions | Only `ci.yml` (triggered by PRs); **no release workflow at all** |
+| Version number | Only one source, `[workspace.package].version`, but macOS and Windows each parsed it again |
 
-这套体系的问题不是"实现得不好"，而是它同时承担了三件事：编译、打包、发布。
-平台判断、架构判断、目录布局、`Info.plist` 注入、图标校验、provenance、NSIS 调用
-全部由项目自己实现，任何一个平台细节变化都要改项目代码。Windows 侧还要求发布机器
-预置 `nsis-3.11-setup.exe` 与 `makensis.exe` 并通过 `BONGOCAT_NSIS_SETUP_PATH` /
-`BONGOCAT_MAKENSIS_PATH` 注入——这是"依赖个人机器状态"的构建，不是项目级构建。
+The problem with this system was not that it was "badly implemented"; it carried three responsibilities at once: compiling, packaging and releasing. Platform detection, architecture detection, directory layout, `Info.plist` injection, icon validation, provenance and NSIS invocation were all implemented by the project itself, so any change in a platform detail required changing project code. The Windows side also required the release machine to have `nsis-3.11-setup.exe` and `makensis.exe` preinstalled and injected through `BONGOCAT_NSIS_SETUP_PATH` / `BONGOCAT_MAKENSIS_PATH` — a build that "depends on personal machine state", not a project-level build.
 
-本次重构的目标由用户明确给出：三个发布目标、项目级配置、成熟开源工具、薄 `just`
-入口、删除 `scripts/`、本地与 CI 同一套体系、版本号唯一来源。用户同时明确：现有 ADR
-是参考资料而不是约束，与最终目标冲突时以目标为准。
+The user stated the goal of this refactor explicitly: three release targets, project-level configuration, mature open-source tools, a thin `just` entry point, delete `scripts/`, the same system locally and in CI, and a single source for the version number. The user also stated explicitly that existing ADRs are reference material rather than constraints, and that when they conflict with the final goal, the goal wins.
 
-### 发布目标
+### Release targets
 
-- `x86_64-pc-windows-msvc` → NSIS 安装器（`.exe`）
+- `x86_64-pc-windows-msvc` → NSIS installer (`.exe`)
 - `x86_64-apple-darwin` → `.app` + `.dmg`
 - `aarch64-apple-darwin` → `.app` + `.dmg`
 
-Windows ARM64 **不再是产品目标**。Cubism Native R5 没有 desktop ARM64 Core，而
-Windows 自身的 x64 仿真可以运行 x64 应用，因此维护一个无法端到端验证的原生
-ARM64 目标只增加成本和发布风险。ADR-0010 的 ARM64 结论作废。
+Windows ARM64 **is no longer a product target**. Cubism Native R5 has no desktop ARM64 Core, and Windows' own x64 emulation can run x64 apps, so maintaining a native ARM64 target that cannot be verified end-to-end only adds cost and release risk. ADR-0010's ARM64 conclusion is void.
 
-## 决策
+## Decision
 
-### 1. `cargo-packager` 作为唯一打包工具，并以库形式集成
+### 1. `cargo-packager` as the only packaging tool, integrated as a library
 
-采用 `cargo-packager =0.11.8`（`default-features = false`，仅启用 `rustls-tls`，
-Apache-2.0 OR MIT），由 workspace 成员 `crates/bongocat-packaging` 以**库**方式调用
-`cargo_packager::package()`。
+Use `cargo-packager =0.11.8` (`default-features = false`, only `rustls-tls`, Apache-2.0 OR MIT), invoked as a **library** by the workspace member `crates/bongocat-packaging` through `cargo_packager::package()`.
 
-- 打包配置是仓库内的 Rust 源码，编译期检查，不存在弱类型配置文件。
-- 版本由 `Cargo.lock` 精确固定，不要求任何开发者 `cargo install` 全局工具。
-- 本地与 CI 执行同一个 crate，接口天然一致。
-- 打包工作流完全归 `cargo-packager` 所有：bundle 目录布局、`Info.plist` 生成、
-  资源复制、图标转换（`.icns` / `.ico`）、NSIS payload 组装与 installer 生成。
+- The packaging configuration is Rust source inside the repository, checked at compile time; there is no weakly typed configuration file.
+- The version is pinned exactly by `Cargo.lock`; no developer has to `cargo install` a global tool.
+- Local and CI execute the same crate, so the interface is naturally consistent.
+- The packaging workflow is entirely owned by `cargo-packager`: bundle directory layout, `Info.plist` generation, resource copying, icon conversion (`.icns` / `.ico`), NSIS payload assembly and installer generation.
 
-`cargo-packager` 的关键能力与 BongoCat 的对应关系：
+How `cargo-packager`'s key capabilities map to BongoCat:
 
-| 需求 | `cargo-packager` 能力 |
+| Requirement | `cargo-packager` capability |
 | --- | --- |
-| Windows x64 安装器 | `nsis`，`install_mode = currentUser` 是默认值 |
-| macOS `.app` | `app`，自动生成 `Info.plist` 并合并仓库 overlay |
-| macOS `.dmg` | `dmg`（本项目按下方第 4 条处理） |
-| 桌面 GUI 应用 | 本身就是 Tauri/Wry/Dioxus/egui 等桌面框架使用的打包器 |
-| 资源与图标 | `resources`（支持 `src`/`target` 映射）、`icons` |
-| 签名 | macOS `signing_identity`、公证凭据；Windows `signtool` / 自定义签名命令 |
-| Cargo workspace | 直接消费 cargo target 目录与二进制名 |
+| Windows x64 installer | `nsis`; `install_mode = currentUser` is the default |
+| macOS `.app` | `app`; generates `Info.plist` automatically and merges the repository overlay |
+| macOS `.dmg` | `dmg` (this project handles it as described in item 4 below) |
+| Desktop GUI application | It is the packager used by desktop frameworks such as Tauri/Wry/Dioxus/egui |
+| Resources and icons | `resources` (supports `src`/`target` mapping), `icons` |
+| Signing | macOS `signing_identity`, notarization credentials; Windows `signtool` / custom signing commands |
+| Cargo workspace | Consumes the cargo target directory and binary name directly |
 
-### 2. 删除自研构建与打包脚本
+### 2. Delete the in-house build and packaging scripts
 
-- 删除 `scripts/`（4 个文件，约 14 KB shell / PowerShell）。
-- 删除 `windows/installer/BongoCat.nsi`（由 `cargo-packager` 的模板与
-  `install-mode` 配置取代）。
-- `justfile` 只保留统一入口，不含平台判断、复制、打包或版本处理逻辑：
-  `just build [--target ...] [--environment ...] [--formats ...]`。
-- `BONGOCAT_NSIS_SETUP_PATH` / `BONGOCAT_MAKENSIS_PATH` 与 NSIS 3.11 的 MD5 固定
-  要求一并作废：NSIS toolchain 由 `cargo-packager` 自动获取并缓存。
+- Delete `scripts/` (4 files, about 14 KB of shell / PowerShell).
+- Delete `windows/installer/BongoCat.nsi` (replaced by `cargo-packager`'s template and `install-mode` configuration).
+- `justfile` keeps only the unified entry point, with no platform detection, copying, packaging or version handling logic: `just build [--target ...] [--environment ...] [--formats ...]`.
+- `BONGOCAT_NSIS_SETUP_PATH` / `BONGOCAT_MAKENSIS_PATH` and the MD5 pinning requirement for NSIS 3.11 are void together: the NSIS toolchain is fetched and cached automatically by `cargo-packager`.
 
-### 3. 版本号唯一来源
+### 3. Single source for the version number
 
-`[workspace.package].version` 是唯一来源。`bongocat-packaging` 继承该版本，
-因此 Cargo 在打包进程启动前就解析完成；`--print-version` 把同一个值暴露给发布流水线，
-release workflow 用它校验 tag 与版本一致，不再出现"脚本一个版本、CI 一个版本"的局面。
+`[workspace.package].version` is the only source. `bongocat-packaging` inherits that version, so Cargo resolves it before the packaging process starts; `--print-version` exposes the same value to the release pipeline, and the release workflow uses it to check that the tag matches the version, so there is no longer "one version in the scripts, another in CI".
 
-### 4. `.dmg` 由操作系统磁盘映像工具产出（有明确退出条件的偏离）
+### 4. `.dmg` is produced by the operating system's disk image tool (a deviation with an explicit exit condition)
 
-> 2026-09-29 补充：Finder 窗口布局与卷图标由 ADR-0075 决定，本条只负责"镜像由
-> 操作系统磁盘映像工具产出"这件事本身。
+> 2026-09-29 addendum: the Finder window layout and volume icon are decided by ADR-0075; this item only covers the fact that "the image is produced by the operating system's disk image tool" itself.
 
-`cargo-packager` 0.11.8 的 DMG 实现依赖 `create-dmg` 在 2022 年的固定提交
-`28867ba`，该脚本在当前 macOS 上**无法完成 DMG 构建**。它用
+`cargo-packager` 0.11.8's DMG implementation relies on `create-dmg` at a fixed 2022 commit `28867ba`, and that script **cannot complete a DMG build** on current macOS. It uses
 
 ```text
 hdiutil attach ... | grep -E '^/dev/' | sed 1q | awk '{print $1}'
 ```
 
-解析挂载结果，`sed 1q` 在读到第一行后关闭管道，`hdiutil` 收到 SIGPIPE 后挂载事务
-没有完成，脚本随后的 `hdiutil detach <device>` 报
-`detach failed - No such file or directory`。
+to parse the mount result; `sed 1q` closes the pipe after reading the first line, `hdiutil` receives SIGPIPE and the mount transaction does not finish, and the script's subsequent `hdiutil detach <device>` reports `detach failed - No such file or directory`.
 
-本机实测（macOS 26.5，使用与 `cargo-packager` 完全相同的参数调用该脚本）：
+Measured on this machine (macOS 26.5, invoking the script with exactly the same arguments as `cargo-packager`):
 
-- 原样调用 3/3 失败；
-- 把 `hdiutil attach` 的完整输出读完再解析 3/3 成功。
+- as-is: 3/3 failed;
+- reading the full output of `hdiutil attach` before parsing: 3/3 succeeded.
 
-`create-dmg` 的 URL 与 revision 是 `cargo-packager` 的编译期常量，配置无法覆盖；
-其 `main` 分支仍然固定同一个 revision，因此没有"换一个受支持的版本"这条路。
+The URL and revision of `create-dmg` are compile-time constants in `cargo-packager` and cannot be overridden by configuration; its `main` branch still pins the same revision, so there is no "switch to a supported version" path.
 
-最终做法：`.app` 仍然由 `cargo-packager` 产出（bundle 布局、`Info.plist`、资源、
-图标、签名全部不变），随后由 `bongocat-packaging` 用 macOS 自带工具把它封装成
-DMG：`ditto` 暂存 bundle、加入 `/Applications` 拖放入口、`hdiutil create -format ULMO`
-压缩、`codesign` 签名。这恰好是 `create-dmg` 自己封装的东西，只少了它的脚本层。
+Final approach: `.app` is still produced by `cargo-packager` (bundle layout, `Info.plist`, resources, icons and signing all unchanged), and `bongocat-packaging` then wraps it into a DMG with macOS built-in tools: `ditto` stages the bundle, adds the `/Applications` drag target, `hdiutil create -format ULMO` compresses, and `codesign` signs. This is exactly what `create-dmg` wraps itself, just without its script layer.
 
-DMG 压缩格式选 `ULMO`（LZFSE）而不是默认的 `UDZO`（zlib）。`UDZO`/`UDBZ` 按固定
-64 KB 分块压缩，看不到 bundle 里重复的预置模型资源；`ULMO` 对整条流做压缩。同一个
-2.0.0 arm64 bundle 实测，每种格式都实际挂载并整读校验（可执行文件与三个预置模型
-齐全）：`UDZO` 13,795,779 B、`UDBZ` 13,462,431 B、`ULFO` 13,082,584 B、
-`ULMO` 10,380,216 B，比 `UDZO` 小 24.8%。挂载并整读镜像平均 0.68 s，`UDZO` 为
-0.92 s，更小的镜像同时装得更快；`UDBZ` 读得更快（0.45 s）但大 23%。
-`ULMO` 是 Apple 的只读压缩格式，支持版本远早于产品声明的 macOS 12 下限。
+The DMG compression format is `ULMO` (LZFSE) rather than the default `UDZO` (zlib). `UDZO`/`UDBZ` compress in fixed 64 KB chunks and cannot see the repeated preset model resources in the bundle; `ULMO` compresses the whole stream. On the same 2.0.0 arm64 bundle, measured with each format actually mounted and fully read back for verification (executable and three preset models present): `UDZO` 13,795,779 B, `UDBZ` 13,462,431 B, `ULFO` 13,082,584 B, `ULMO` 10,380,216 B, 24.8% smaller than `UDZO`. Mounting and fully reading the image averaged 0.68 s, versus 0.92 s for `UDZO`; a smaller image also installs faster; `UDBZ` reads faster (0.45 s) but is 23% larger. `ULMO` is Apple's read-only compressed format, supported far earlier than the product's declared macOS 12 minimum.
 
-**退出条件**：`cargo-packager` 换用可在当前 macOS 工作的 `create-dmg` revision 后，
-改回 `PackageFormat::Dmg` 并删除这段代码（窗口布局与卷图标的部分由 ADR-0075 补充，同样
-在这条退出条件下一并删除）。
+**Exit condition**: after `cargo-packager` switches to a `create-dmg` revision that works on current macOS, switch back to `PackageFormat::Dmg` and delete this code (the window layout and volume icon part is added by ADR-0075 and is deleted together under the same exit condition).
 
-### 5. Release workflow 由项目自己描述，原生 runner 构建
+### 5. The release workflow is described by the project and built on native runners
 
-新增 `.github/workflows/app-release.yml`，在 tag 推送时于原生 runner 上运行同一套
-`just build`：
+Add `.github/workflows/app-release.yml`, running the same `just build` on native runners when a tag is pushed:
 
-- `windows-latest` → `just build`（NSIS 安装器）
-- `macos-latest` → `just build --target aarch64-apple-darwin`（`.app` + `.dmg`）
-- `macos-26-intel` → `just build --target x86_64-apple-darwin`（`.app` + `.dmg`）
+- `windows-latest` → `just build` (NSIS installer)
+- `macos-latest` → `just build --target aarch64-apple-darwin` (`.app` + `.dmg`)
+- `macos-26-intel` → `just build --target x86_64-apple-darwin` (`.app` + `.dmg`)
 
-两个架构都用 `--target` 显式指定，因此产物集合不依赖 runner 恰好是哪一种架构。runner 则
-按目标架构分开，修订见文末「macOS 两条 leg 分 runner 构建（2026-09-30，ADR-0078）」。
+Both architectures are named explicitly with `--target`, so the artifact set does not depend on which architecture the runner happens to be. Runners are separated by target architecture; for the revision see "Split macOS legs across runners (2026-09-30, ADR-0078)" at the end.
 
-## 备选方案
+## Alternatives
 
-- **`cargo-dist` 0.32.0**：官方 GitHub Actions 生成、archives 与包管理器集成都很强，
-  但它的产物模型里**没有 `.app` 或 `.dmg`**——macOS 只产出 `tar.xz` 归档，installer
-  是 shell/PowerShell/Homebrew/NPM。BongoCat 明确要求 `.app` 与 `.dmg`，这是硬性阻塞，
-  不是偏好差异。它的设计中心是"CI 发布归档"，也不适合"开发者本地一次命令拿到 `.dmg`"。
-- **直接使用 `cargo-packager` CLI**：需要 `cargo install cargo-packager`，版本无法随仓库
-  固定，且把配置放到 `Packager.toml` 会削弱编译期检查。库形式严格更好。
-- **保留自研脚本**：正是本次要删除的东西；它已导致 Windows 打包依赖发布机器预置的
-  NSIS 路径。
-- **其他 Rust DMG 构建方案**：crates.io 上不存在成熟的 DMG 安装器构建 crate
-  （`apple-dmg` / `udif` 是读写库，不是安装器构建器）。
-- **`tauri-bundler`**：`cargo-packager` 的前身，桌面框架耦合更深，没有额外收益。
+- **`cargo-dist` 0.32.0**: official GitHub Actions generation, archives and package-manager integration are strong, but its artifact model has **no `.app` or `.dmg`** — macOS only gets `tar.xz` archives, and installers are shell/PowerShell/Homebrew/NPM. BongoCat explicitly requires `.app` and `.dmg`; that is a hard blocker, not a preference difference. Its design center is "CI publishes archives", and it is also a poor fit for "a developer gets a `.dmg` with one local command".
+- **Using the `cargo-packager` CLI directly**: requires `cargo install cargo-packager`, its version cannot be pinned with the repository, and putting configuration in `Packager.toml` weakens compile-time checking. The library form is strictly better.
+- **Keeping the in-house scripts**: that is exactly what this change removes; they already made Windows packaging depend on NSIS paths preinstalled on the release machine.
+- **Other Rust DMG build options**: crates.io has no mature DMG installer-builder crate (`apple-dmg` / `udif` are read/write libraries, not installer builders).
+- **`tauri-bundler`**: the predecessor of `cargo-packager`, more deeply coupled to a desktop framework, with no extra benefit.
 
-## 影响
+## Impact
 
-- 打包行为的一部分由第三方工具决定，项目不再逐行控制 `Info.plist` 与安装器脚本。
-  对应地，仓库保留 `macos/Info.plist` 作为**overlay**，只声明 `cargo-packager`
-  不生成的键（`LSMultipleInstancesProhibited`、`NSPrincipalClass`）；其余键由工具生成，
-  避免两处定义同一个值。
-- Windows 安装目录由 `$LOCALAPPDATA\Programs\BongoCat` 变为 `$LOCALAPPDATA\BongoCat`
-  （`cargo-packager` 的 currentUser 布局），注册表仍写在 HKCU。首个正式版本发布前，
-  不存在需要迁移的已安装实例。
-- `cargo-packager` 硬编码 Windows 安装器文件名为
-  `{主二进制名}_{version}_{arch}-setup.exe`，且没有可配置项。发布资产名是产品决策，
-  因此 `bongocat-packaging` 在打包完成后把已产出的安装器重命名为
-  `BongoCat_<version>_x64.exe`（`<version>` 取自 `CARGO_PKG_VERSION`，架构取自
-  `ReleaseTarget::architecture`，两者都随构建参数自动解析）。重命名只作用于文件本身，
-  安装器内容、`Info.plist` 与 bundle 布局仍完全由 `cargo-packager` 拥有。
-- 不再有 NSIS 许可证页面与 DMG EULA 页面（未配置 `license-file`）。
-- **本 ADR 接受时没有**产出可更新资产：当时的 `self_update` 方案需要按 target triple 命名、
-  macOS 根为 `BongoCat.app/`、Windows 根为 `bongocat-app.exe` 的归档，且
-  `RELEASE_SIGNING_KEY` 仍为 `None`（fail-closed）。这是本 ADR 的历史状态，不是当前实现。
-  更新方案随后由 ADR-0034 取代为 `cargo-packager-updater` + detached minisign，并由
-  `crates/bongocat-packaging` 产出、签名更新载荷；真实发布链路仍是未完成的发布门禁。
+- Part of the packaging behavior is decided by a third-party tool; the project no longer controls `Info.plist` and installer scripts line by line. Correspondingly, the repository keeps `macos/Info.plist` as an **overlay** that declares only the keys `cargo-packager` does not generate (`LSMultipleInstancesProhibited`, `NSPrincipalClass`); the remaining keys are generated by the tool, avoiding defining the same value in two places.
+- The Windows install directory changes from `$LOCALAPPDATA\Programs\BongoCat` to `$LOCALAPPDATA\BongoCat` (`cargo-packager`'s currentUser layout); the registry is still written under HKCU. Before the first official release, there are no installed instances that need migration.
+- `cargo-packager` hardcodes the Windows installer filename as `{main binary name}_{version}_{arch}-setup.exe` with no configurable option. Published asset names are a product decision, so after packaging `bongocat-packaging` renames the produced installer to `BongoCat_<version>_x64.exe` (`<version>` comes from `CARGO_PKG_VERSION`, architecture from `ReleaseTarget::architecture`, both resolved automatically from the build arguments). The rename affects only the file itself; the installer contents, `Info.plist` and bundle layout are still fully owned by `cargo-packager`.
+- There is no longer an NSIS license page or a DMG EULA page (no `license-file` configured).
+- **When this ADR was accepted it did not** produce updatable assets: the `self_update` approach at the time required archives named by target triple, rooted at `BongoCat.app/` on macOS and `bongocat-app.exe` on Windows, and `RELEASE_SIGNING_KEY` was still `None` (fail-closed). That is the historical state of this ADR, not the current implementation. The update scheme was later superseded by ADR-0034 with `cargo-packager-updater` + detached minisign, and `crates/bongocat-packaging` produces and signs the update payloads; the real release pipeline is still an unfinished release gate.
 
-## 已接受的残余风险
+## Accepted residual risks
 
-1. **`cargo-packager` 的 NSIS plugin 获取**：`nsis-3.09.zip` 与 `nsis_tauri_utils.dll`
-   有 SHA-1 校验，但 `NSIS-ApplicationID.zip` 只下载、不校验，且来源是
-   `tauri-apps/binary-releases` 而不是官方 SourceForge。ADR-0023 原先要求的"官方
-   acquisition artifact + MD5 + `makensis /VERSION`"边界被替换成对
-   `cargo-packager` 自身供应链的信任。这是明确接受的降级，不能声称等价。
-2. **DMG 外观布局**：`cargo-packager` 的 `create-dmg` 路径会在挂载后调用 Finder
-   AppleScript 排列图标，需要一次"自动化控制 Finder"授权；`CI=true` 时它会传
-   `--skip-jenkins` 跳过。本项目已不经过该路径，因此不受影响；如将来恢复该路径，
-   必须重新评估无人值守环境。本项目自己的窗口布局同样不经过 Finder（ADR-0075
-   决策第 1 条：构建期直接写 `.DS_Store`），所以这条风险对当前实现不适用。
-3. **`x86_64-apple-darwin` 产物在 CI 中不被原生执行**：CI 交叉编译并校验两种架构的
-   bundle 结构，但只在宿主架构上运行应用。原生 Intel 机器上的运行验证仍是独立门禁。
-4. **Windows 端到端未在本机验证**：Windows 安装器只能在 Windows runner 上验证，
-   本次没有在本机执行过 Windows 构建。
+1. **`cargo-packager`'s NSIS plugin fetching**: `nsis-3.09.zip` and `nsis_tauri_utils.dll` have SHA-1 checks, but `NSIS-ApplicationID.zip` is only downloaded and not verified, and its source is `tauri-apps/binary-releases` rather than official SourceForge. The boundary ADR-0023 originally required — "official acquisition artifact + MD5 + `makensis /VERSION`" — is replaced with trust in `cargo-packager`'s own supply chain. This is an explicitly accepted downgrade and cannot be claimed to be equivalent.
+2. **DMG appearance layout**: `cargo-packager`'s `create-dmg` path calls Finder AppleScript after mounting to arrange icons, which needs a one-time "control Finder automatically" permission; when `CI=true` it passes `--skip-jenkins` to skip that. This project no longer goes through that path and is therefore unaffected; if that path is restored later, unattended environments must be re-evaluated. This project's own window layout also does not go through Finder (ADR-0075 decision 1: write `.DS_Store` directly at build time), so this risk does not apply to the current implementation.
+3. **`x86_64-apple-darwin` artifacts are not executed natively in CI**: CI cross-compiles and verifies the bundle structure of both architectures, but runs the app only on the host architecture. Runtime verification on a native Intel machine remains a separate gate.
+4. **Windows end-to-end was not verified locally**: the Windows installer can only be verified on a Windows runner; no Windows build was run locally for this change.
 
-## 验证
+## Verification
 
-- `just build` 在本机（macOS 26.5 / aarch64）产出 `BongoCat.app` 与
-  `BongoCat-<version>-aarch64.dmg`；`plutil` 断言 bundle id、`LSMinimumSystemVersion`、
-  `LSMultipleInstancesProhibited`、版本号；`codesign --verify --deep --strict` 通过；
-  `.app` 内含 `Contents/Resources/models/{standard,keyboard,gamepad}` 与
-  `Contents/Resources/build-provenance.json`。
-- `just build --target x86_64-apple-darwin` 产出 x86_64 的 `.app` 与 `.dmg`。
-- `tools/tests/` 下的契约测试改为断言新的打包配置：target 集合、产物集合、
-  Windows 安装器发布名、bundle id、最低系统版本、版本号来源、与 `bongocat-update` 的
-  target/命名一致性。
-- release workflow 用 `just version` 校验 tag。
+- `just build` locally (macOS 26.5 / aarch64) produces `BongoCat.app` and `BongoCat-<version>-aarch64.dmg`; `plutil` asserts bundle id, `LSMinimumSystemVersion`, `LSMultipleInstancesProhibited` and the version; `codesign --verify --deep --strict` passes; `.app` contains `Contents/Resources/models/{standard,keyboard,gamepad}` and `Contents/Resources/build-provenance.json`.
+- `just build --target x86_64-apple-darwin` produces the x86_64 `.app` and `.dmg`.
+- The contract tests under `tools/tests/` were changed to assert on the new packaging configuration: target set, artifact set, published Windows installer name, bundle id, minimum system version, version source, and target/naming consistency with `bongocat-update`.
+- The release workflow verifies the tag with `just version`.
 
-## 后续
+## Follow-ups
 
-1. ~~为更新流程产出按 target triple 命名的归档并接入 `zipsign`/`RELEASE_SIGNING_KEY`。~~
-   已由 ADR-0034 取代：更新载荷改为共享 manifest 指向的
-   `BongoCat-<version>-<arch>.app.tar.gz`（`aarch64` / `x64`）与 NSIS 安装器，并用 detached
-   minisign 签名；`RELEASE_SIGNING_KEY` 已内嵌公钥。真实 GitHub 发布与安装链路仍需端到端验证。
-2. `cargo-packager` 修复 DMG 后删除本项目第 4 条的偏离。
-3. 原生 Intel 机器与干净 Windows 10 1903+ / Windows 11 profile 上的安装、升级、
-   卸载与回滚验证。
-4. 上报 `create-dmg` / `cargo-packager` 的 `hdiutil` 解析缺陷。
+1. ~~Produce archives named by target triple for the update flow and connect `zipsign`/`RELEASE_SIGNING_KEY`.~~ Superseded by ADR-0034: update payloads are now the shared-manifest-referenced `BongoCat-<version>-<arch>.app.tar.gz` (`aarch64` / `x64`) and the NSIS installer, signed with detached minisign; `RELEASE_SIGNING_KEY` has the public key embedded. The real GitHub release and install path still needs end-to-end verification.
+2. After `cargo-packager` fixes DMG, delete the deviation in item 4 of this project.
+3. Install, upgrade, uninstall and rollback verification on a native Intel machine and on clean Windows 10 1903+ / Windows 11 profiles.
+4. Report the `hdiutil` parsing defect to `create-dmg` / `cargo-packager`.
 
-## macOS 两条 leg 分 runner 构建（2026-09-30，ADR-0078）
+## Split macOS legs across runners (2026-09-30, ADR-0078)
 
-本 ADR 决策第 5 条原本让两种 macOS 架构在同一个 `macos-latest` 上构建，理由是 SDK、工具链与
-配置完全一致。ADR-0078 接入 macOS 输入监控引导面板后这个前提不再成立，而那一段本身要按本节
-修订：
+Decision 5 of this ADR originally built both macOS architectures on the same `macos-latest`, on the grounds that SDK, toolchain and configuration were identical. After ADR-0078 added the macOS Input Monitoring guided panel, that premise no longer holds, and that section itself is revised here:
 
-- 引导面板链接一个 Swift 静态库，产出它的 build script（`swift-rs`）取的是**宿主架构**而不是
-  Rust 目标架构，并且把 macOS 永远当成非交叉编译。因此在 arm64 runner 上构建
-  `x86_64-apple-darwin`，链接进二进制的是 arm64 目标文件，链接失败在
-  `_permission_flow_*` 未定义符号上；把 runner 换成 x64 则同一问题出现在
-  `aarch64-apple-darwin` 那条 leg 上。
-- 因此两条 leg 各用一台与目标同架构的 runner：Apple Silicon 用 `macos-latest`
-  （`macos-26-arm64`），Intel 用 `macos-26-intel`（同为 macOS 26 的 x64 镜像）。两者
-  macOS 版本相同，Xcode 与 Swift 工具链仍对齐，「配置完全一致」的原意得以保留。
-- `rustup target add ${{ matrix.triple }}` 保留：它针对的是 `rust-toolchain.toml` 固定的
-  工具链，而不是交叉编译——两条 leg 现在构建的都是各自 runner 的宿主 target。
-- 代价：本机在 Apple Silicon 上 `just build --target x86_64-apple-darwin` 仍然打不出来，
-  Intel 产物只能由 release workflow 或一台 Intel 机器产出。要恢复「单 runner 出两个包」，
-  需要 `swift-rs` 让 `--arch` 跟随 Rust 目标（上游仓库 `Brendonovich/swift-rs`），见
-  ADR-0078 的「未完成项」。
-- 本 ADR「验证与已知限制」第 3 条（`x86_64-apple-darwin` 产物在 CI 中不被原生执行）仍然成立：
-  Intel 那条 leg 换成 x64 runner 后，CI 里的构建与结构校验都发生在目标架构上，但应用本身
-  仍然只在本机（Apple Silicon）运行过。
+- The guided panel links a Swift static library, and the build script that produces it (`swift-rs`) takes the **host architecture** rather than the Rust target architecture and always treats macOS as non-cross-compilation. Therefore, building `x86_64-apple-darwin` on an arm64 runner links arm64 object files into the binary, and linking fails on undefined `_permission_flow_*` symbols; switching the runner to x64 makes the same problem appear on the `aarch64-apple-darwin` leg.
+- Therefore each leg uses a runner with the same architecture as its target: Apple Silicon uses `macos-latest` (`macos-26-arm64`), and Intel uses `macos-26-intel` (also a macOS 26 x64 image). Both have the same macOS version, so Xcode and Swift toolchains still align and the original intent of "identical configuration" is preserved.
+- `rustup target add ${{ matrix.triple }}` stays: it targets the toolchain pinned by `rust-toolchain.toml`, not cross-compilation — both legs now build their own runner's host target.
+- Cost: on this machine, `just build --target x86_64-apple-darwin` on Apple Silicon still cannot produce the Intel artifact; Intel artifacts can only come from the release workflow or an Intel machine. To restore "one runner produces both packages", `swift-rs` needs to make `--arch` follow the Rust target (upstream repository `Brendonovich/swift-rs`), see ADR-0078's "Unfinished items".
+- Item 3 of "Verification and known limitations" in this ADR (`x86_64-apple-darwin` artifacts are not run natively in CI) still holds: after the Intel leg moved to an x64 runner, the build and structure checks in CI both happen on the target architecture, but the app itself has still only run on the local (Apple Silicon) machine.
 
-补充（2026-10-03，ADR-0078）：上一节「两者 macOS 版本相同，Xcode 与 Swift 工具链仍对齐」的结论
-现需修订。v2.1.0 实测显示，用 macOS 26 SDK 构建的 arm64 包在 macOS 27 上点权限引导的「打开系统
-设置」会 SIGTRAP（SwiftUI AG 断言），同源码用 macOS 27 SDK 构建则正常。release workflow 因此改为：
-Apple Silicon leg 用 `xcode-27`（macOS 27 / Xcode 27.0 / SDK 27.0），Intel leg 保持
-`macos-26-intel`（macOS 27 是 Apple silicon 专用，Intel 机最高只到 macOS 26，SDK 26.x 与之匹配）。
-两个 leg 的 Xcode 大版本不再人为一致；「配置完全一致」收窄为「同为与目标架构一致的原生 runner」。
+Addendum (2026-10-03, ADR-0078): the previous section's conclusion that "both have the same macOS version, so Xcode and Swift toolchains still align" now needs revision. v2.1.0 measurements show that an arm64 package built with the macOS 26 SDK gets SIGTRAP (SwiftUI AG assertion) on macOS 27 when the permission guide's "Open System Settings" is clicked, while the same source built with the macOS 27 SDK works. The release workflow therefore changed to: the Apple Silicon leg uses `xcode-27` (macOS 27 / Xcode 27.0 / SDK 27.0), and the Intel leg stays on `macos-26-intel` (macOS 27 is Apple Silicon only; Intel machines go no higher than macOS 26, which SDK 26.x matches). The two legs' Xcode major versions are no longer artificially aligned; "identical configuration" narrows to "native runners matching the target architecture".

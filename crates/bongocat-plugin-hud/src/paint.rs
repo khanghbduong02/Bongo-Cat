@@ -619,7 +619,7 @@ mod tests {
                     anchor: Anchor::BottomRight,
                     nodes: vec![UiNode::IconText {
                         icon: StatusIcon::Badge("ENG".into()),
-                        text: "美式键盘".into(),
+                        text: "Bàn phím Mỹ".into(),
                     }],
                 },
                 400,
@@ -660,10 +660,10 @@ mod tests {
     }
 
     #[test]
-    fn icon_and_chinese_label_share_the_same_visible_vertical_center() {
+    fn icon_and_wide_label_share_the_same_visible_vertical_center() {
         let font = crate::load_platform_font().expect("platform font");
         let row = HudRect::new(0.0, 0.0, 180.0, LABEL_SIZE);
-        let label = "微信输入法";
+        let label = "Bộ gõ tiếng Việt";
         let size = LABEL_SIZE;
         let y = centered_text_y(&font, label, size, row);
         let ascent = font.line_metrics(size).ascent;
@@ -716,7 +716,7 @@ mod tests {
     #[test]
     fn the_platform_face_draws_the_scripts_a_plugin_may_publish() {
         let font = crate::load_platform_font().expect("platform font");
-        for text in ["Ready", "Start / 开始", "Restart / 重新计时", "25:00"] {
+        for text in ["Ready", "Start / スタート", "Restart / やり直し", "25:00"] {
             for character in text.chars() {
                 assert!(
                     font.has_glyph(character),

@@ -42,11 +42,11 @@ fn malformed_model3_is_rejected_before_resource_resolution() {
 fn accepts_non_ascii_resource_paths() {
     let prepared = PreparedModel::prepare(
         ModelId::parse("unicode").expect("model id"),
-        fixture("非 ASCII 模型"),
+        fixture("Mô hình không ASCII"),
         ModelPackageLimits::default(),
     )
     .expect("non-ASCII package");
-    assert_eq!(prepared.index().moc, "模型 数据.moc3");
+    assert_eq!(prepared.index().moc, "dữ liệu mô hình.moc3");
 }
 
 #[test]

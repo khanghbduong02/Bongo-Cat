@@ -68,7 +68,7 @@ fn real_process_supports_modes_locale_errors_reset_and_clean_shutdown() {
     })
     .unwrap();
     assert!(started.model.nodes.is_empty(), "a baseline is not a switch");
-    for (locale, label) in [("zh-CN", "显示方式"), ("fr-FR", "Display mode")] {
+    for (locale, label) in [("vi-VN", "Chế độ hiển thị"), ("fr-FR", "Display mode")] {
         let value = send(HostMessage::Locale {
             locale: locale.into(),
         })

@@ -300,7 +300,7 @@ mod tests {
         let font = font();
 
         assert_eq!(
-            status_icon_width(&StatusIcon::Badge("中".into()), &font),
+            status_icon_width(&StatusIcon::Badge("A".into()), &font),
             LABEL_SIZE,
             "a single glyph fits the square"
         );
@@ -312,7 +312,7 @@ mod tests {
         let icon = StatusIcon::Badge("ENG".into());
         let node = UiNode::IconText {
             icon: icon.clone(),
-            text: "美式键盘".into(),
+            text: "Bàn phím Mỹ".into(),
         };
 
         let (width, height) = measure_node(&node, &font);
@@ -324,7 +324,7 @@ mod tests {
         );
         assert_eq!(
             width,
-            slot + PANEL_GAP + font.measure_text("美式键盘", LABEL_SIZE),
+            slot + PANEL_GAP + font.measure_text("Bàn phím Mỹ", LABEL_SIZE),
             "the label starts after the slot the badge needs"
         );
         assert_eq!(
@@ -389,7 +389,7 @@ mod tests {
     fn a_time_shaped_string_is_the_large_value_and_a_label_is_not() {
         assert!(looks_like_time("05:00"));
         assert!(looks_like_time("123:45"));
-        assert!(!looks_like_time("Ready / 完成"));
+        assert!(!looks_like_time("Ready / Xong"));
         assert!(!looks_like_time("5:0"));
         assert!(!looks_like_time("aa:bb"));
     }

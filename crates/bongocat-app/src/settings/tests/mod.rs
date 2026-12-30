@@ -377,7 +377,7 @@ fn model_fixture() -> std::path::PathBuf {
         .ancestors()
         .nth(2)
         .expect("repository root")
-        .join("shared/fixtures/model-fixtures/cases/非 ASCII 模型")
+        .join("shared/fixtures/model-fixtures/cases/Mô hình không ASCII")
 }
 
 /// Seed the environment model store with a package stored under an exact

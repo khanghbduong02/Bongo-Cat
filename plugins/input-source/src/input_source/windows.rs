@@ -20,7 +20,7 @@
 //! from the layout registry. Nothing is guessed, and nothing is cached except the
 //! decoded artwork, which cannot change while the registration exists.
 //!
-//! The conversion mode inside an input method (the 中/英 toggle) is not part of
+//! The conversion mode inside an input method (the Chinese/English toggle) is not part of
 //! what this adapter reports: the first release shows the input method, and a
 //! toggle inside one method is not a change of source.
 //!
@@ -158,7 +158,7 @@ impl Monitor {
         // session is on a plain keyboard layout. It is read again on every
         // snapshot: an input method switch changes nothing else about the focused
         // window. The conversion mode inside an input method is deliberately not
-        // part of it — this release reports the input method, and a 中/英 toggle
+        // part of it — this release reports the input method, and a Chinese/English toggle
         // inside one method is not a change of source.
         let id = match &active {
             Some(active) if active.processor => active.id(),

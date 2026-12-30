@@ -1,263 +1,252 @@
 # BongoCat AI Working Agreement
 
-适用于整个仓库；分析、修改或验证前先完整阅读本文件与更深层目录中的 `AGENTS.md`。
+Applies to the whole repository; before analysis, modification or verification, read this file and any `AGENTS.md` in deeper directories in full.
 
-本文件只保留**长期有效的约束**。事实来源分工如下，冲突时指出并请求确认，不自行选择：
+This file keeps only **long-lived constraints**. The sources of truth are divided as follows; when they conflict, point out the conflict and ask for confirmation instead of choosing yourself:
 
-| 主题                         | 事实来源                          |
-| ---------------------------- | --------------------------------- |
-| 目标架构                     | `docs/technical-design.md`        |
-| 单项决策背景与取舍           | `docs/adr/`                       |
-| 依赖与工具校验               | `deny.toml`、`tools/`、`justfile` |
+| Topic                                      | Source of truth                   |
+| ------------------------------------------ | --------------------------------- |
+| Target architecture                        | `docs/technical-design.md`        |
+| Background and trade-offs of decisions    | `docs/adr/`                       |
+| Dependency and tool checks                 | `deny.toml`, `tools/`, `justfile` |
 
-## 1. 项目事实
+## 1. Project facts
 
-- Rust 2024 桌面应用：GPUI 设置 UI + Product/Live2D runtime。Windows 用 Raw Input、Win32、D3D11；macOS 用 CGEventTap、AppKit、Metal；共享 schema、资源与 fixture 保持平台无关。
-- 首发平台是 Windows 10 1903+ 与 macOS 12+；Linux 只作首发后评估，不阻塞首发。
-- Windows 只支持 `x86_64-pc-windows-msvc`，不得新增 i686 或 `aarch64-pc-windows-msvc` 的构建、测试或安装包；Windows on ARM 走 x64 仿真。
-- “纯 Rust”指自有应用代码全部用 Rust；官方 Cubism Core 平台二进制是唯一允许的厂商 FFI 例外，业务逻辑不得放进 SDK bridge。
-- Bundle ID 固定 `com.ayangweb.bongo-cat`。Development 与 Production 共用数据结构、使用不同存储根；开发构建不得读取、写入或锁住生产数据。
-- 不引入 Tauri、WebView、Node.js、JavaScript 或第二套 UI framework。
+- Rust 2024 desktop application: GPUI settings UI + Product/Live2D runtime. Windows uses Raw Input, Win32 and D3D11; macOS uses CGEventTap, AppKit and Metal; shared schemas, resources and fixtures stay platform-neutral.
+- Launch platforms are Windows 10 1903+ and macOS 12+; Linux is only evaluated after launch and does not block launch.
+- Windows supports only `x86_64-pc-windows-msvc`; do not add i686 or `aarch64-pc-windows-msvc` builds, tests or installers; Windows on ARM uses x64 emulation.
+- "Pure Rust" means all of the application's own code is Rust; the official Cubism Core platform binary is the only permitted vendor FFI exception, and business logic must not go into the SDK bridge.
+- The Bundle ID is fixed as `com.ayangweb.bongo-cat`. Development and Production share data structures but use different storage roots; development builds must not read, write or lock production data.
+- Do not introduce Tauri, WebView, Node.js, JavaScript or a second UI framework.
 
-### 1.1 单仓库插件开发与发布
+### 1.1 Single-repository plugin development and release
 
-- 官方插件、插件 SDK、插件打包、签名工具和发布工作流的唯一源码是本仓库。
-- `just dev`、`just dev-smoke` 和 `just plugin-tests` 直接构建本仓库 `plugins/` 下的当前主机
-  平台产物，并由 workspace 内的插件打包工具生成开发 catalog。
-- 插件仍是独立可执行进程，不进入应用进程，也不链接进应用二进制；应用只保留插件协议消费、
-  Plugin Center、安装与生命周期、存储和 overlay 集成。
-- 应用 Release 使用 `v*` tag 与 `releases/latest`；插件 Release 使用 `plugins-v*` tag，并且
-  必须显式非 Latest。插件包位于对应不可变 Release，生产 catalog 固定读取
-  `plugin-catalog` 分支的签名 `plugins.json`。
-- 插件 catalog、插件签名密钥和应用更新签名密钥彼此独立。发布顺序固定为构建全部平台插件、
-  验证包与状态、签名并验证 catalog、发布非 Latest Release、重新下载校验，最后更新
-  `plugin-catalog` 分支。
-- 插件版本和历史由 `plugins/release-state.json` 的 Release 资产约束。首个
-  `plugins-v1.0.0` 由当前源码完整构建；同版本源码变化必须提升插件版本，不得放宽不可变检查。
-- 插件发布在 `master` 上完成：依次更新插件版本与 `plugins/CHANGELOG*.md` 的发布日期，提交标题
-  必须逐字为 `chore: release plugins-v<version>`，再打同名附注 tag。发布 commit 只包含版本与
-  修订日期等发布元数据；功能修复必须先单独提交。
-- 不得把插件源码或资源加入应用 bundle，也不得把应用更新签名密钥用于插件。未经用户明确
-  要求，不得 commit、push、打插件 Tag、创建插件 Release 或修改签名配置。
+- This repository is the only source for the official plugins, plugin SDK, plugin packaging, signing tools and release workflows.
+- `just dev`, `just dev-smoke` and `just plugin-tests` build the current host's artifacts directly from `plugins/` in this repository, and the workspace plugin packaging tool generates the development catalog.
+- Plugins remain separate executable processes: they do not enter the application process and are not linked into the application binary; the application keeps only plugin protocol consumption, Plugin Center, installation and lifecycle, storage and overlay integration.
+- Application Releases use `v*` tags and `releases/latest`; plugin Releases use `plugins-v*` tags and must be explicitly non-Latest. Plugin packages live in the corresponding immutable Release, and the production catalog always reads the signed `plugins.json` from the `plugin-catalog` branch.
+- The plugin catalog, plugin signing keys and application update signing keys are independent of each other. The release order is fixed: build all platform plugins, verify packages and state, sign and verify the catalog, publish the non-Latest Release, re-download and verify, and finally update the `plugin-catalog` branch.
+- Plugin versions and history are constrained by the Release assets in `plugins/release-state.json`. The first `plugins-v1.0.0` is built entirely from the current source; changing source without bumping the plugin version is not allowed, and immutable checks must not be relaxed.
+- Plugin releases happen on `master`: update the plugin versions and the release dates in `plugins/CHANGELOG*.md` in order, give the commit the verbatim title `chore: release plugins-v<version>`, then create an annotated tag with the same name. The release commit contains only release metadata such as versions and revision dates; feature fixes must be committed separately first.
+- Do not add plugin source or resources to the application bundle, and do not use the application update signing key for plugins. Without an explicit user request, do not commit, push, tag plugins, create plugin Releases or change signing configuration.
 
-## 2. 任务流程
+## 2. Task workflow
 
-### 2.1 实现决策阶梯（ADR-0030）
+### 2.1 Implementation decision ladder (ADR-0030)
 
-按顺序取第一个可行方案：现有行为已满足（YAGNI）→ 复用仓库已有 helper、contract、类型或模式 → Rust 标准库 → 操作系统原生能力 → workspace 已安装依赖 → 经调研的成熟第三方方案 → 最小自有代码。
+Take the first workable option in order: existing behavior already satisfies the need (YAGNI) → reuse an existing helper, contract, type or pattern in the repository → Rust standard library → operating-system native capability → dependency already installed in the workspace → researched mature third-party option → smallest amount of own code.
 
-- 第三方方案按 §6 审查版本、许可证、维护状态、平台支持、unsafe 面积和替换边界。
-- 复用不得让第三方类型泄漏进项目公共 API；不复实现已有通用能力，不引入不可靠或不成比例的依赖。
+- Review third-party options under §6 for version, license, maintenance status, platform support, unsafe surface and replacement boundary.
+- Reuse must not leak third-party types into the project's public API; do not reimplement existing general capabilities, and do not introduce unreliable or disproportionate dependencies.
 
-### 2.2 开始前
+### 2.2 Before starting
 
-1. 检查当前分支和 `git status`，保留全部用户修改；先 `git fetch` 把上游同步到最新（见 §10）。
-2. 明确当前任务及相关 ADR 中的退出门槛；读现有实现与测试，不从文档标题推断行为。涉及用户可见变化时，先按 §9.5 判断它是独立发布变化，还是同一 PR 内尚未发布功能的继续完善。
-3. 明确最小交付范围、平台范围和验证方式；跨阶段门禁先完成前置 spike，否则明确报告阻塞。
+1. Check the current branch and `git status`, and preserve all user changes; run `git fetch` first to sync the upstream to the latest (see §10).
+2. Identify the exit gates of the current task and the related ADRs; read the existing implementation and tests, and do not infer behavior from document titles. When user-visible behavior is involved, first apply §9.5 to decide whether this is an independent release change or continued refinement of an unreleased feature in the same PR.
+3. Define the minimum delivery scope, platform scope and verification method; for cross-phase gates, complete the prerequisite spike first, otherwise report the blocker explicitly.
 
-### 2.3 实施
+### 2.3 Implementation
 
-1. 遵循既有模块边界与命名，改动只覆盖请求和当前任务；先完成最小闭环再扩展，不同时铺开多个未验证子系统。
-2. 平台差异只放在 platform adapter 或 `cfg` 模块，不扩散到 runtime、model、config、UI。
-3. 新依赖说明用途、维护状态、许可证和替换边界。
-4. 不做无关重构、批量格式化，不覆盖用户未提交修改，不动无关 lockfile、生成文件与资产 metadata。
+1. Follow existing module boundaries and naming, and keep changes within the request and the current task; finish the smallest closed loop before expanding, and do not open several unverified subsystems at once.
+2. Keep platform differences in platform adapters or `cfg` modules; do not spread them into runtime, model, config or UI.
+3. For new dependencies, state purpose, maintenance status, license and replacement boundary.
+4. Do not do unrelated refactoring or bulk formatting, do not overwrite uncommitted user changes, and do not touch unrelated lockfiles, generated files or asset metadata.
 
-### 2.4 完成前
+### 2.4 Before finishing
 
-1. 按 §9 跑与风险相称的格式化、静态检查、测试和平台 smoke test。
-2. 复查正常、错误、重启和 shutdown 路径，以及依赖方向、平台类型泄漏、`unsafe` 范围和日志隐私。
-3. 完成定义全部满足并有证据时才宣称完成；架构、行为协议或退出条件变化时同步 Technical Design 与 ADR。
-4. 最终报告列出改动、验证命令与结果、未运行测试、已知风险、按 §9.5 作出的 CHANGELOG 判断、按 §3 需要开发者手动删除的本地状态（如有）和下一项未完成任务。文档任务无需声称运行代码测试。
+1. Run formatting, static checks, tests and platform smoke tests proportional to risk, per §9.
+2. Recheck the normal, error, restart and shutdown paths, plus dependency direction, platform type leakage, `unsafe` scope and log privacy.
+3. Claim completion only when the definition of done is fully met with evidence; when architecture, behavior protocol or exit conditions change, update the Technical Design and ADRs together.
+4. The final report lists changes, verification commands and results, tests not run, known risks, the §9.5 CHANGELOG decision, local state the developer must delete manually per §3 (if any), and the next unfinished task. Documentation tasks do not need to claim that code tests were run.
 
-## 3. 阶段、版本与兼容性
+## 3. Phases, versions and compatibility
 
-兼容性按**是否已随正式版本发布**判断，与代码是否已在 `master` 无关。判断基线是 `CHANGELOG.md` 与平台 tag（如 `v2.3.1`）实际记录的最新正式版本：该版本及更早版本里存在的行为和数据算“已发布”，`Unreleased` 及其后续内容一律算“未发布”。
+Compatibility is judged by **whether a formal version has been released**, regardless of whether the code is already on `master`. The baseline is the latest formal version actually recorded in `CHANGELOG.md` and platform tags (such as `v2.3.1`): behavior and data present in that version and earlier count as "released", while `Unreleased` and everything after it count as "unreleased".
 
-- **已发布**：修改已发布版本的公开行为、协议、配置或数据格式时必须考虑向后兼容，按 §3.2 处理。
-- **未发布**：未发布功能即使已合并到 `master`，也不保留兼容逻辑。直接改或删原有实现，不为同一版本内的历史实现写迁移分支、字段 alias、serde 默认值兜底、旧消息兼容、双路径分支或“旧数据兜底”，也不为其补“旧 → 新”回归测试。
-- **开发过程中需要开发者手动处理的状态**（本地数据、插件包、配置、构建产物等）：不写兼容代码，在最终报告里写清“需要删除什么、为什么”，让开发者自行清理即可。重新验证安装、卸载或更新流程时，直接删除本地数据后重装即可，无需代码专门处理这些历史状态。
+- **Released**: changing public behavior, protocol, configuration or data format of a released version must consider backward compatibility, handled per §3.2.
+- **Unreleased**: unreleased features keep no compatibility logic even when already merged to `master`. Change or delete the original implementation directly; do not write migration branches, field aliases, serde default fallbacks, old-message compatibility, dual-path branches or "legacy data fallbacks" for historical implementations within the same version, and do not add "old → new" regression tests for them.
+- **State the developer must handle manually during development** (local data, plugin packages, configuration, build artifacts, etc.): do not write compatibility code; state clearly in the final report "what to delete and why" so the developer can clean it up. When re-verifying install, uninstall or update flows, just delete local data and reinstall; no code needs special handling for these historical states.
 
-### 3.1 阶段推进
+### 3.1 Phase progression
 
-- 每次只推进一个最小闭环；新增能力先有自动化 contract 或 ADR，再进入实现。ADR-0011 允许已通过自动化 contract 且不依赖缺失外部证据的模块先进入正式实现。
-- 门禁未过的能力不得宣称完成（Live2D、输入可靠性、双平台渲染等）；未取得 Cubism 书面授权、SDK 分发、实机输入/UI/GPU、更新签名、Windows 实机安装升级卸载与 soak 证据时，不得分发含受限 artifact 的安装包。操作系统代码签名与公证不属于发布门禁。
-- 不批量迁移历史功能，不为目录美观预建空 crate，未经授权不删除历史源码和行为对照。
-- `config.json` 与 window state 显式带 `schema_version: 1`，保留单一严格解析入口：非 1 明确拒绝，不静默转换。
-- 不做旧 Tauri/Pinia 格式的兼容、探测、字段 alias、自动导入或目录 fallback，也不为开发期中间版本写迁移分支。
-- 历史源码只保留在远端受保护分支 `pre-refactor-tauri`，仅作行为考古与模型兼容参考，不重新接入工作树或依赖图；上游参考实现是 [MMmmmoko/Bongo-Cat-Mver](https://github.com/MMmmmoko/Bongo-Cat-Mver)，见 `docs/migration/bongo-cat-mver-reference.md`。结论须由实际代码、配置或实机行为证明。
+- Advance one smallest closed loop at a time; a new capability gets an automated contract or ADR before implementation. ADR-0011 allows modules that have passed automated contracts and do not depend on missing external evidence to enter formal implementation first.
+- Capabilities that have not passed their gates must not be claimed complete (Live2D, input reliability, dual-platform rendering, etc.); without written Cubism authorization, SDK distribution, real-device input/UI/GPU evidence, update signing, real Windows install/upgrade/uninstall and soak evidence, do not distribute installers containing restricted artifacts. OS code signing and notarization are not release gates.
+- Do not batch-migrate historical features, do not pre-create empty crates for a tidy directory layout, and do not delete historical source or behavior comparisons without authorization.
+- `config.json` and window state explicitly carry `schema_version: 1` and keep a single strict parse entry: anything other than 1 is explicitly rejected, never silently converted.
+- Do not add compatibility, probing, field aliases, automatic import or directory fallbacks for the old Tauri/Pinia format, and do not write migration branches for intermediate development versions.
+- Historical source is kept only on the protected remote branch `pre-refactor-tauri`, solely for behavior archaeology and model-compatibility reference, and is not reconnected to the working tree or dependency graph; the upstream reference implementation is [MMmmmoko/Bongo-Cat-Mver](https://github.com/MMmmmoko/Bongo-Cat-Mver), see `docs/migration/bongo-cat-mver-reference.md`. Conclusions must be proven by actual code, configuration or real-device behavior.
 
-### 3.2 已发布版本的配置与数据兼容性
+### 3.2 Configuration and data compatibility for released versions
 
-适用于 §3 判定为“已发布”的配置项、持久化数据与状态结构。新增或修改它们时，前提是**已存在的数据仍能正常读取并正常启动**。新版本不得因为配置或数据结构变化导致旧数据读取失败、启动失败或行为异常。
+Applies to configuration items, persisted data and state structures that §3 judges "released". Adding or modifying them requires that **existing data still reads and starts normally**. A new version must not make old data fail to read, fail to start or behave incorrectly because of configuration or data structure changes.
 
-- 新增字段必须兼容“旧数据里没有该字段”的情况：用 `#[serde(default)]`、`Option<T>` 或等价默认值，**不得**把新字段设为必填，否则旧文件解析失败并落入恢复流程甚至启动失败。
-- 收紧取值范围、改变字段语义、枚举成员或 ID 生成规则前，先确认旧数据仍合法；确实不兼容时采用迁移方案（顺序、幂等、失败可回滚），并单独建立 ADR、设计、测试与发布门禁，不得直接改坏已有数据。
-- 结构变化后同步更新 `Default`、`validate`、生成的 JSON Schema（`just schema`）、`shared/config/` 下的 fixture 与 manifest，并补一条“旧数据 → 新代码”读取的回归测试。
-- 同一原则适用于 window state、日志、备份、model store 和更新 manifest 等所有持久格式。
-- 边界不变：`schema_version` 非 1 仍明确拒绝；ADR-0054 的“最新有效备份 → 默认配置”是读取失败后的兜底，不是版本迁移。
+- New fields must be compatible with "old data has no such field": use `#[serde(default)]`, `Option<T>` or an equivalent default; **never** make a new field required, or old files fail to parse and fall into recovery or even fail to start.
+- Before tightening value ranges or changing field semantics, enum members or ID generation rules, confirm old data is still valid; when truly incompatible, use a migration plan (ordered, idempotent, rollback on failure) with its own ADR, design, tests and release gate; do not directly corrupt existing data.
+- After a structure change, update `Default`, `validate`, the generated JSON Schema (`just schema`), fixtures and manifests under `shared/config/`, and add a regression test for reading "old data → new code".
+- The same principle applies to every persisted format: window state, logs, backups, model store and update manifest.
+- The boundary is unchanged: non-1 `schema_version` is still explicitly rejected; ADR-0054's "latest valid backup → default configuration" is a fallback after a read failure, not a version migration.
 
-## 4. 架构边界
+## 4. Architecture boundaries
 
 ### 4.1 GPUI
 
-- 只负责设置、模型管理、快捷键、权限、更新和诊断 UI；不驱动 Live2D frame loop，不接入 GPUI renderer 私有接口。
-- `Entity` 只保存表单草稿、选择、导航等临时视图状态；不持有 pressed state、动画状态、Cubism model 或主猫 GPU 资源。
-- UI 通过强类型 command 请求 runtime，通过带 revision 的 snapshot 显示结果；executor 不做阻塞文件、模型解析或 GPU 工作，不持有 runtime 写锁。
+- Handles only settings, model management, shortcuts, permissions, updates and diagnostics UI; does not drive the Live2D frame loop and does not use private GPUI renderer interfaces.
+- `Entity` stores only temporary view state such as form drafts, selection and navigation; it does not hold pressed state, animation state, Cubism models or main-cat GPU resources.
+- The UI requests runtime work through strongly typed commands and displays results from revisioned snapshots; executors do no blocking file, model-parsing or GPU work and hold no runtime write lock.
 
 ### 4.2 Runtime
 
-- Runtime 是配置、输入、动画和当前模型状态的唯一事实来源，由单一 owner 管理可变业务状态。
-- Command、InputEvent、RuntimeSnapshot、RenderSnapshot 必须强类型；禁止 `set_value(path, any)`、弱类型 JSON 业务消息和字符串事件协议。
-- 时间逻辑使用可注入的单调时钟，不得用墙上时间驱动动画或输入延迟。
+- Runtime is the single source of truth for configuration, input, animation and current model state, with a single owner managing mutable business state.
+- Command, InputEvent, RuntimeSnapshot and RenderSnapshot must be strongly typed; `set_value(path, any)`, weakly typed JSON business messages and string event protocols are forbidden.
+- Time logic uses an injectable monotonic clock; wall-clock time must not drive animation or input delays.
 
-### 4.3 Renderer 与 Overlay
+### 4.3 Renderer and Overlay
 
-- 主猫使用独立原生 overlay（Windows D3D11、macOS Metal），不嵌入 GPUI renderer；renderer 只消费不可变 RenderSnapshot，不读配置、不决定动作、不访问 GPUI Entity。
-- Overlay 的窗口、GPU、frame source 必须有明确 owner 和析构顺序。
-- Shutdown 顺序：阻止新 frame tick → 停止输入生产者 → 确认 frame source 退出 → 停止 runtime → flush 配置 → 停止音频并 join → 释放 renderer/GPU → 销毁 overlay → 关闭 GPUI。
+- The main cat uses an independent native overlay (Windows D3D11, macOS Metal) and is not embedded in the GPUI renderer; the renderer consumes only immutable RenderSnapshot and does not read configuration, decide actions or access GPUI Entities.
+- Overlay windows, GPU resources and frame sources must have explicit owners and destruction order.
+- Shutdown order: block new frame ticks → stop input producers → confirm frame sources exit → stop runtime → flush configuration → stop audio and join → release renderer/GPU → destroy overlay → close GPUI.
 
-### 4.4 平台模块
+### 4.4 Platform modules
 
-- 共享业务 crate 不导入 Win32、Objective-C、GPUI 或 GPU handle；平台 API 封装在 `bongocat-platform` 或明确的平台子模块，返回稳定的项目类型和 error code，不泄漏裸指针或平台消息结构。
-- 主线程限定、COM apartment、run loop 和 callback 生命周期写入 wrapper 的安全不变量。
-- 不靠 cfg fallback 让 Linux 编译，也禁止 `#[cfg(any(target_os = "macos", target_os = "windows"))]` 及其反向用法；共享桌面代码用直接 cfg、`test` 或单一平台条件，由 `tools/tests/test_supported_platform_cfg.py` 强制。
+- Shared business crates do not import Win32, Objective-C, GPUI or GPU handles; platform APIs are wrapped in `bongocat-platform` or explicit platform submodules, return stable project types and error codes, and never leak raw pointers or platform message structures.
+- Main-thread affinity, COM apartments, run loops and callback lifetimes are documented as safety invariants on the wrapper.
+- Do not compile Linux through cfg fallbacks, and `#[cfg(any(target_os = "macos", target_os = "windows"))]` and its reverse are forbidden; shared desktop code uses direct cfg, `test` or a single platform condition, enforced by `tools/tests/test_supported_platform_cfg.py`.
 
-## 5. 输入可靠性
+## 5. Input reliability
 
-Issue #47 的“按下后无释放”必须从架构处理，不能只增加动画超时。
+Issue #47's "stuck pressed after release" must be handled architecturally, not just by increasing animation timeouts.
 
-- Key/button down/up、设备连接/断开和 command 走可靠、有序队列；溢出可观测、计数并触发安全恢复，不得静默丢失边沿事件。
-- 鼠标移动和手柄轴可合并为 latest value，但不得阻塞 key/button release；每个 pressed key 最终必须由 release、状态校正或 Reset 清除。
-- Windows：Raw Input 是键鼠主路径，正确处理 scan code、E0/E1、左右修饰键和 `RI_KEY_BREAK`，用 `GetAsyncKeyState` 校正 pressed set；锁屏、睡眠、设备移除、输入桌面变化和服务重启必须 Reset；低级 hook 只作补充，不得成为 pressed state 的唯一来源；回归 PixPin `Ctrl+Alt+A`、Win+L、PrintScreen 和 UAC 返回。
-- macOS：listen-only CGEventTap 加明确的 TCC 权限状态；tap timeout、disable、权限变化、session 变化必须可恢复，用 `CGEventSourceKeyState` 校正 pressed set；锁屏、睡眠、快速用户切换和 tap 重建必须 Reset。
+- Key/button down/up, device connect/disconnect and commands go through reliable, ordered queues; overflow is observable, counted and triggers safe recovery, and edge events must never be silently dropped.
+- Mouse movement and gamepad axes may be coalesced to the latest value, but must not block key/button releases; every pressed key must eventually be cleared by release, state reconciliation or Reset.
+- Windows: Raw Input is the primary keyboard/mouse path; handle scan codes, E0/E1, left/right modifier keys and `RI_KEY_BREAK` correctly, reconcile the pressed set with `GetAsyncKeyState`; lock screen, sleep, device removal, input desktop changes and service restarts must Reset; low-level hooks are supplementary only and must not be the sole source of pressed state; regress PixPin `Ctrl+Alt+A`, Win+L, PrintScreen and UAC return.
+- macOS: listen-only CGEventTap plus explicit TCC permission state; tap timeouts, disables, permission changes and session changes must be recoverable, and reconcile the pressed set with `CGEventSourceKeyState`; lock screen, sleep, fast user switching and tap rebuilds must Reset.
 
-## 6. Cubism、FFI 与依赖
+## 6. Cubism, FFI and dependencies
 
-- 使用官方 Cubism Core 平台二进制并记录版本、来源、hash、架构和许可证；artifact 必须来自已固定基线，升级、替换或新增时同步 provenance、目标 ABI 和模型验证。
-- Raw binding 只在 sys/wrapper 边界，原始指针不得离开 safe wrapper；Rust owner 保证 Moc、Model、buffer、texture 和 renderer 的存活/析构顺序；模型切换使用 prepare → validate → commit，失败保留当前可用模型。
-- 模型、motion、expression、physics、pose、mask 行为由 fixture 验证；三个预置模型 spike 通过前不得宣称 Cubism 兼容完成，也不得加入长期非 Rust 业务 bridge 绕过 go/no-go。维护者已授权把固定版本的 Cubism Core、header、生成 bindings 和三个预置模型提交到 `vendor/` 与 `resources/`；公开发布前仍需完成 attribution、再分发清单和最终合规核对。
-- 业务 crate 默认 `#![forbid(unsafe_code)]`，`unsafe` 只允许在平台 API、GPU 和 Cubism 边界；每个非平凡 block 前说明调用方安全不变量，优先小型 RAII wrapper，不传播裸 handle/指针或手工析构；不用 `unsafe impl Send/Sync` 绕过线程模型；FFI callback 不阻塞，不 panic 穿越 FFI。
-- crates.io 依赖默认精确 pin。新增或升级前用 `cargo info <crate>` 或 crates.io API 核对最新非 yanked 稳定版，不因少改 API 主动选旧版；最新版若不支持既定 toolchain、target、许可证或安全边界，在相关 Phase 文档记录阻塞版本、原因、上游 owner 和解除条件，不只写代码注释。
-- 修改 manifest 后对整个 workspace 执行 `cargo update` 同步 `Cargo.lock`；受上游约束保留的旧版本须能由 `cargo tree --invert` 解释。禁止 `version = "*"` 和未固定 revision 的 git dependency。
-- 不依赖 Zed 应用内部 crate 或私有 GPUI renderer 接口；依赖审计只覆盖正式 workspace 与离线工具，不引入历史 Tauri workspace 依赖。系统能力先找满足边界的成熟 crate，再考虑 `windows-rs`、`objc2` 等基础 binding；第三方事件、错误、配置和平台类型不得进入项目公共 API。
-- 不在 `Cargo.toml` 写注释。理由、取舍、许可证判断和踩坑记录属于 ADR 或代码注释，依赖文件只保留声明本身；确有必要时指向对应 ADR 编号而不是就地解释。
-- 移除功能时同步删除其遗留的未使用依赖与零调用公开方法，不用注释或 `#[allow]` 掩盖；未使用依赖不是 `cargo clippy -D warnings` 能发现的问题，删除前用全仓引用搜索确认。
+- Use the official Cubism Core platform binary and record version, source, hash, architecture and license; artifacts must come from the pinned baseline, and upgrading, replacing or adding them updates provenance, target ABI and model verification together.
+- Raw bindings live only at the sys/wrapper boundary, and raw pointers must not leave safe wrappers; Rust owners guarantee the lifetime/destruction order of Moc, Model, buffers, textures and renderers; model switching uses prepare → validate → commit, and a failure keeps the current usable model.
+- Model, motion, expression, physics, pose and mask behavior is verified by fixtures; do not claim Cubism compatibility is complete before the three preset model spikes pass, and do not add a long-lived non-Rust business bridge to bypass the go/no-go. Maintainers have authorized committing the pinned Cubism Core, headers, generated bindings and three preset models to `vendor/` and `resources/`; before public release, attribution, the redistribution list and final compliance review are still required.
+- Business crates use `#![forbid(unsafe_code)]` by default; `unsafe` is allowed only at platform API, GPU and Cubism boundaries; state the caller's safety invariants before every non-trivial block, prefer small RAII wrappers, do not propagate raw handles/pointers or manual destruction; do not bypass the thread model with `unsafe impl Send/Sync`; FFI callbacks must not block and must not panic across FFI.
+- crates.io dependencies are pinned exactly by default. Before adding or upgrading, check the latest non-yanked stable version with `cargo info <crate>` or the crates.io API, and do not deliberately choose an older version just to change less API; if the latest version does not support the established toolchain, target, license or safety boundary, record the blocking version, reason, upstream owner and unblock condition in the relevant Phase document, not only in a code comment.
+- After modifying a manifest, run `cargo update` for the whole workspace to sync `Cargo.lock`; older versions kept due to upstream constraints must be explainable via `cargo tree --invert`. `version = "*"` and git dependencies without a pinned revision are forbidden.
+- Do not depend on Zed application internal crates or private GPUI renderer interfaces; dependency audit covers only the formal workspace and offline tools, and historical Tauri workspace dependencies are not introduced. For system capabilities, first look for a mature crate that meets the boundary, then consider basic bindings such as `windows-rs` and `objc2`; third-party events, errors, configurations and platform types must not enter the project's public API.
+- Do not write comments in `Cargo.toml`. Rationale, trade-offs, license judgments and pitfalls belong in ADRs or code comments; dependency files keep only the declarations themselves, and when truly necessary point to the relevant ADR number rather than explaining in place.
+- When removing a feature, also remove its leftover unused dependencies and zero-call public methods, without hiding them behind comments or `#[allow]`; unused dependencies are not something `cargo clippy -D warnings` finds, so confirm with a repository-wide reference search before deleting.
 
-### 6.1 手柄后端（`ayangweb/gilrs`）
+### 6.1 Gamepad backend (`ayangweb/gilrs`)
 
-- 手柄 driver、mapping 与 backend 生命周期修复**直接推送到该 fork 的 `master`**（可审计的 commit、线性历史、`--ff-only` 合入），`bongocat-platform` 只保留强类型 adapter；不得用 `[patch]` 或 path 依赖在本仓库长期改第三方代码。临时克隆放在项目目录内（`~/Downloads` 受 macOS TCC 保护，非交互 shell 通常无权进入），验证完即删除。
-- 固定 commit 以 `Cargo.toml` 和 ADR-0066 为准。完成定义：上游已推送、本仓库重新精确 pin、`Cargo.lock` 同步、`cargo deny check sources` 通过，并复测**空闲 CPU** 与控制路径延迟（`reset` ack、`shutdown` join 是否仍在既有超时预算内）。只看事件是否到达不算完成。
-- 评估手柄改动必须包含空闲 CPU 复测：macOS IOHID worker 曾把 null mode 传给 `CFRunLoopRunInMode`，CoreFoundation 立即返回而不等待，使空闲 backend 占满一个 CPU 核；回归测试是 `gilrs-core` 的 `idle_backend_does_not_spin`。
-- 更新固定 commit 后核对 `cargo tree --target x86_64-pc-windows-msvc -p bongocat-platform` 只出现 `Cargo.lock` 里的单一 `windows` 版本，必要时在 lock 中把 `gilrs-core` 的依赖指回该版本，并用 `cargo metadata --locked` 确认 lock 无需重解析。
+- Fixes to the gamepad driver, mapping and backend lifecycle are **pushed directly to that fork's `master`** (auditable commits, linear history, `--ff-only` integration), and `bongocat-platform` keeps only strongly typed adapters; do not use `[patch]` or path dependencies to keep modifying third-party code in this repository long term. Temporary clones go inside the project directory (`~/Downloads` is protected by macOS TCC and non-interactive shells usually cannot enter it) and are deleted after verification.
+- The pinned commit is defined by `Cargo.toml` and ADR-0066. Definition of done: pushed upstream, re-pinned exactly in this repository, `Cargo.lock` synced, `cargo deny check sources` passing, and re-testing **idle CPU** and control-path latency (whether `reset` ack and `shutdown` join still fit the existing timeout budget). Seeing events arrive is not enough.
+- Evaluating a gamepad change must include an idle CPU re-test: the macOS IOHID worker once passed a null mode to `CFRunLoopRunInMode`, so CoreFoundation returned immediately without waiting and the idle backend occupied one CPU core; the regression test is `gilrs-core`'s `idle_backend_does_not_spin`.
+- After updating the pinned commit, verify that `cargo tree --target x86_64-pc-windows-msvc -p bongocat-platform` shows only the single `windows` version from `Cargo.lock`; if necessary point `gilrs-core`'s dependency back to that version in the lock, and confirm with `cargo metadata --locked` that the lock needs no re-resolution.
+## 7. Configuration, file safety and updates
 
-## 7. 配置、文件安全与更新
-
-- 配置只接受当前完整 v1，JSON key 用 `snake_case` 与当前产品领域名称；已发布字段的演进规则见 §3.2。
-- 构建产物固定携带 Development/Production 环境，运行时输入不得切换；配置、状态、模型、备份、日志、锁、单实例命名和更新 channel 全部按环境隔离。
-- 写入使用同目录临时文件、flush 和原子替换；失败保留原文件和备份。
-- `config.json` 损坏时按“最新有效备份 → 默认配置”处理；无 backup 时写入并使用默认配置。不得新增恢复窗口、恢复提示、restore command、operational gate 或“需重启”流程（ADR-0054）；非 v1 仍走严格版本入口。
-- 模型导入防止路径穿越、符号链接逃逸、绝对路径注入、压缩炸弹和静默覆盖；文件选择结果在 Rust 侧复验。
-- 更新只允许 HTTPS，校验版本、target、arch 和签名并提供失败回滚。独立 hash 校验当前无实现，`update_checksum_mismatch` 无产出路径；恢复需新建 ADR，恢复前不得宣称满足。
-- 日志不得记录真实按键序列、剪贴板、用户文件内容或密钥；日志和备份必须有大小、数量和保留期限上限。
+- Configuration accepts only the current complete v1; JSON keys use `snake_case` and current product-domain names; evolution rules for released fields are in §3.2.
+- Build artifacts carry a fixed Development/Production environment and the runtime cannot switch it; configuration, state, models, backups, logs, locks, single-instance naming and update channels are all isolated by environment.
+- Writes use a temporary file in the same directory, flush and atomic replacement; on failure keep the original file and backup.
+- When `config.json` is corrupted, follow "latest valid backup → default configuration"; with no backup, write and use the default configuration. Do not add a recovery window, recovery prompt, restore command, operational gate or "restart required" flow (ADR-0054); non-v1 still goes through the strict version entry.
+- Model import prevents path traversal, symlink escape, absolute-path injection, zip bombs and silent overwrites; file-picker results are revalidated on the Rust side.
+- Updates allow only HTTPS, verify version, target, arch and signature, and roll back on failure. Independent hash verification has no implementation today, and `update_checksum_mismatch` has no production path; restoring it requires a new ADR, and until then it must not be claimed as satisfied.
+- Logs must not record real key sequences, the clipboard, user file contents or keys; logs and backups must have bounds on size, count and retention period.
 
 ## 8. GPUI Kit UI
 
-设置界面唯一直接 GPUI 依赖是 crates.io 的 `gpui-kit`，精确版本以 `Cargo.toml` 为准；不得直接声明 `gpui`、`gpui_platform`、`gpui-component` 或单独 assets crate，也不得混入 GPUI git source。开发前必须查阅 [gpui-kit](https://github.com/longbridge/gpui-kit)、[组件文档](https://gpui-kit.com/docs/components) 与 [docs.rs](https://docs.rs/gpui-kit/)，不得凭记忆或猜测 API。
+The settings UI's only direct GPUI dependency is the crates.io `gpui-kit`, with the exact version defined by `Cargo.toml`; do not directly declare `gpui`, `gpui_platform`, `gpui-component` or a separate assets crate, and do not mix in a GPUI git source. Before development, consult [gpui-kit](https://github.com/longbridge/gpui-kit), the [component docs](https://gpui-kit.com/docs/components) and [docs.rs](https://docs.rs/gpui-kit/); do not rely on memory or guess APIs.
 
-- 类型从 `gpui_kit` 根导出，平台、组件、资源分别用 `gpui_kit::platform`、`gpui_kit::component`、`gpui_kit::assets`；仅业务特殊行为或无等价 primitive 时保留薄封装。
-- 创建组件前调用 `gpui_kit::init(cx)`；窗口根视图用 `gpui_kit::component::Root`；系统外观变化用 `Theme::sync_system_appearance(Some(window), cx)`。
-- 短暂反馈用 `gpui_kit::component::notification::Notification`，右下角固定为 `Theme::global_mut(cx).notification.placement = Anchor::BottomRight`；`Root` 已挂载 dialog、sheet 与 notification layer，业务根视图不得重复渲染。通知须含可操作上下文（如快捷键冲突写出实际 chord），不用页面内临时错误文本代替。
-- **所有错误提示一律复用现有全局通知组件**：通过 `Window::push_notification` 发布 `NotificationType::Error`；加载、安装、卸载、更新、配置、预览和后台运行失败均不例外。严禁页面内错误条、错误占位文本、自定义错误提示组件或另建 toast/banner；插件自身也不得用普通 `UiNode::Text` 冒充错误提示，须经 typed 错误上报交由宿主通知。正常 loading、empty、暂停状态与控件原有输入约束不属于错误提示。
-- 错误文案必须本地化并写明来源、操作和相关对象；插件错误须明确“插件”和插件名称，禁止只写“加载失败”或直接显示内部错误、路径与协议诊断。轮询同一故障只通知一次，恢复后再次失败可重新通知；显式重试使用稳定通知 ID 替换旧消息，批量操作合并失败项，禁止重复刷屏或静默吞错。
-- 语义色通过 `ActiveTheme::theme()` 读取；不重复硬编码颜色、字号、间距、圆角或控件高度，无明确产品需求时用组件默认值与 `Theme`。
-- 常用组件：`Button::new(id).label(label)`、`Switch::new(id).checked(bool)`、`Checkbox::new(id).checked(bool)`、`Radio::new(id)`、`InputState::new(window, cx)` + `Input::new(&state)`、`NumberInput::new(&state)`、`Select`、`Slider`、`TabBar`、`Separator::horizontal()`、`Badge::new()`、`Progress`、`Icon`、`Tooltip`、`Dialog`、`Menu`。
-- `Input`/`NumberInput` 绑定 `Entity<InputState>`，分别订阅 `InputEvent` 与 `NumberInputEvent`；范围、步长和最终校验来自业务 schema，组件事件不得绕过 typed command。组件已在自身输入边界限制的条件不要再新增错误码或本地化文案。
-- 迁移组件后删除无用的直接 GPUI 依赖、自定义绘制和模块导出，并在相关 ADR 记录已迁移组件、剩余特殊控件和官方文档依据。
-- visual-first 契约（ADR-0054）：不维护 screen-reader/AccessKit tree、辅助桥、隐藏 label/action 或仅供辅助技术的文案，也不新增直接 AccessKit 依赖。
-- 设置界面安静、紧凑、适合重复操作；图标表达常用工具并提供可见 tooltip；控件覆盖 hover、active、focus、disabled、loading、error；Development、Production 与 smoke 使用同一套可见组成，smoke 只改变驱动方式。
-- 支持浅色、深色、系统主题和现有本地化语言；文案遵循 `docs/localization-copy-conventions.md`（省略号只用单个 `…`，由 `tools/validate-locales.py` 强制）。
-- 800x600、Windows 125/150/200%、macOS Retina 下不得重叠、裁剪或布局跳动；页面必须有真实 loading、empty、error、cancel 和 retry 状态，不用静态占位冒充完成。
+- Types are exported from the `gpui_kit` root; platform, components and assets use `gpui_kit::platform`, `gpui_kit::component` and `gpui_kit::assets` respectively; keep a thin wrapper only for special business behavior or when no equivalent primitive exists.
+- Call `gpui_kit::init(cx)` before creating components; use `gpui_kit::component::Root` for the window root view; handle system appearance changes with `Theme::sync_system_appearance(Some(window), cx)`.
+- Use `gpui_kit::component::notification::Notification` for brief feedback, fixed at the bottom-right with `Theme::global_mut(cx).notification.placement = Anchor::BottomRight`; `Root` already mounts the dialog, sheet and notification layers, so business root views must not render them again. Notifications must carry actionable context (for example, a shortcut conflict names the actual chord) and must not be replaced by temporary in-page error text.
+- **All error messages reuse the existing global notification component**: publish `NotificationType::Error` through `Window::push_notification`; loading, installation, uninstallation, update, configuration, preview and background-run failures are no exception. In-page error bars, error placeholder text, custom error components or separate toasts/banners are forbidden; plugins themselves must not pass off ordinary `UiNode::Text` as an error message either, and must report typed errors for the host to notify. Normal loading, empty, paused states and a control's existing input constraints are not error messages.
+- Error copy must be localized and name the source, operation and related object; plugin errors must say "plugin" and the plugin's name, and must not merely say "failed to load" or directly show internal errors, paths or protocol diagnostics. A polling failure notifies once per fault; after recovery, a later failure may notify again; explicit retries use a stable notification ID to replace the old message, batch operations merge failed items, and repeated spam or silently swallowed errors are forbidden.
+- Read semantic colors through `ActiveTheme::theme()`; do not hard-code colors, font sizes, spacing, corner radii or control heights again; without an explicit product requirement, use component defaults and `Theme`.
+- Common components: `Button::new(id).label(label)`, `Switch::new(id).checked(bool)`, `Checkbox::new(id).checked(bool)`, `Radio::new(id)`, `InputState::new(window, cx)` + `Input::new(&state)`, `NumberInput::new(&state)`, `Select`, `Slider`, `TabBar`, `Separator::horizontal()`, `Badge::new()`, `Progress`, `Icon`, `Tooltip`, `Dialog`, `Menu`.
+- `Input`/`NumberInput` bind an `Entity<InputState>` and subscribe to `InputEvent` and `NumberInputEvent` respectively; ranges, steps and final validation come from the business schema, and component events must not bypass typed commands. Do not add error codes or localization copy for conditions the component already limits at its own input boundary.
+- After migrating a component, delete unused direct GPUI dependencies, custom drawing and module exports, and record the migrated components, remaining special controls and official documentation basis in the relevant ADR.
+- Visual-first contract (ADR-0054): do not maintain a screen-reader/AccessKit tree, accessibility bridge, hidden labels/actions or copy that exists only for assistive technology, and do not add a direct AccessKit dependency.
+- The settings UI is quiet, compact and suited to repeated operation; icons express common tools and provide visible tooltips; controls cover hover, active, focus, disabled, loading and error; Development, Production and smoke use the same visible composition, and smoke changes only the driving method.
+- Support light, dark and system themes and the existing localized languages; copy follows `docs/localization-copy-conventions.md` (an ellipsis is always a single `…`, enforced by `tools/validate-locales.py`).
+- At 800x600, Windows 125/150/200% and macOS Retina, there must be no overlap, clipping or layout jump; pages must have real loading, empty, error, cancel and retry states, and must not fake completion with static placeholders.
 
-## 9. 测试、构建与文档
+## 9. Testing, building and documentation
 
-### 9.1 默认验证
-
-```text
-just check          # fmt + clippy（全 target/feature 组合）+ workspace 测试 + release check
-just test           # 仅 workspace 测试
-```
-
-`just check` 覆盖 `cargo fmt --all -- --check`、`cargo clippy --locked --workspace --all-targets --all-features -- -D warnings`（`bongocat-app` 按 feature 分组单独跑）、`cargo test --locked --workspace` 与 `cargo check --locked --workspace --release`。平台功能必须在对应平台跑 smoke test（`just dev-smoke`、`just preview` 等），不得用 macOS 编译推断 Windows Raw Input/D3D11，也不得反向推断 macOS CGEventTap/Metal；无法运行的测试必须在最终报告说明原因和残余风险。
-
-### 9.2 构建与打包
-
-`just` 是唯一构建入口，`build` recipe 只把参数转发给 `crates/bongocat-packaging`；该 crate 是产品构建、打包和发布的唯一事实来源。
+### 9.1 Default verification
 
 ```text
-just build                                              # Production，本机 target，全部产物
-just build --target x86_64-apple-darwin                 # 指定 target
-just build --environment development --formats app      # 只要 Development .app
-just manifest target/package target/package/*.json      # 合并 per-target manifest fragment
-just release-notes release-notes.md                    # 从两份 changelog 合成发布说明
-just keygen ~/.bongocat/release.key                    # 一次性生成更新签名密钥对
-just version                                            # 唯一产品版本号来源
-just schema                                             # 从 Rust 类型生成当前 JSON Schema
+just check          # fmt + clippy (all target/feature combinations) + workspace tests + release check
+just test           # workspace tests only
 ```
 
-- 不在 `Justfile`、CI 或文档中重实现平台判断、目录复制、`Info.plist` 注入、`.app`/`.dmg`/NSIS 组装或版本解析；不重新引入 `scripts/` 或自维护 `.nsi`。
-- 版本号只来自 `[workspace.package].version`；平台与产物集合由 `crates/bongocat-packaging` 声明，并与 `tools/tests/test_packaging_contract.py`、`deny.toml`、`bongocat-update::UpdateTargetTriple` 保持一致。
-- 更新载荷组装与签名属于该 crate，`SIGNING_PRIVATE_KEY` 与 `SIGNING_PRIVATE_KEY_PASSWORD` 是唯一注入点；未设置则跳过签名，release workflow 断言发布构建已签名。签名必须是最后一步，签名后不得改名、重压缩或 strip；私钥不得进入源码、产物或日志。应用与插件公钥分别以 `release-trust/app.pub`、`release-trust/plugin.pub` 为版本化事实来源，并在编译期嵌入对应常量，不得在运行时从可配置路径读取。
-- 每次 `just build` 只写当前 target 的 fragment（`<os>-<arch>.json`），运行时只请求共享 `latest.json`，多 target 发布必须先执行 `just manifest`；不在 CI 或脚本里拼 manifest JSON。
-- 细节与退出条件见 ADR-0033、ADR-0034 与 `docs/update-signing-guide.md`。
+`just check` covers `cargo fmt --all -- --check`, `cargo clippy --locked --workspace --all-targets --all-features -- -D warnings` (`bongocat-app` runs separately per feature group), `cargo test --locked --workspace` and `cargo check --locked --workspace --release`. Platform features must run smoke tests on the matching platform (`just dev-smoke`, `just preview`, etc.); do not infer Windows Raw Input/D3D11 from a macOS build, nor infer macOS CGEventTap/Metal in reverse; tests that cannot run must state the reason and residual risk in the final report.
 
-### 9.3 不变量与完成定义
+### 9.2 Building and packaging
 
-- 压力测试 key/button edge 丢失计数为 0；任何 pressed state 最终由 release、reconcile 或 reset 清除。
-- Renderer 不阻塞 runtime，鼠标移动不阻塞释放边沿。
-- 模型加载/切换失败不破坏当前可用模型；配置写入或损坏恢复不丢失当前环境的可用配置或用户模型。
-- 退出不依赖强杀，所有 worker 在超时内 join；8 小时 soak 无持续内存、GPU、handle、线程或日志增长。
-- scaffold 不等于功能完成；编译通过不等于平台行为完成；单个模型通过不等于模型兼容完成；增加超时不等于修复 issue #47；未验证更新签名、权限和回滚不等于可发布。操作系统代码签名与公证不属于发布门禁。
+`just` is the only build entry point, and the `build` recipe only forwards arguments to `crates/bongocat-packaging`; that crate is the single source of truth for product building, packaging and release.
 
-### 9.4 文档与验收
+```text
+just build                                              # Production, host target, all artifacts
+just build --target x86_64-apple-darwin                 # specific target
+just build --environment development --formats app      # only the Development .app
+just manifest target/package target/package/*.json      # merge per-target manifest fragments
+just release-notes release-notes.md                    # compose release notes from both changelogs
+just keygen ~/.bongocat/release.key                    # generate an update signing key pair once
+just version                                            # single source of the product version
+just schema                                             # generate the current JSON Schema from Rust types
+```
 
-- 架构决策、约束变化和 go/no-go 结果写入 `docs/adr/`；Benchmark 写入 `docs/benchmark/`；历史考古写入 `docs/migration/`。
-- Technical Design 只描述当前目标架构，不写历史路线、候选方案比较或已放弃设计，也不把旧配置兼容重新纳入产品范围。
-- 根级用户/贡献者文档同时维护英文与简体中文：`README.md` / `README.zh-CN.md`、`CONTRIBUTING.md` / `CONTRIBUTING.zh-CN.md`、`CHANGELOG.md` / `CHANGELOG.zh-CN.md`；英文文件不带语言后缀，修改一份必须同步另一份。
-- 公开文档只说明产品行为、用户流程和必要操作，不展示内部代号、迁移叙事或不必要的源码文件名；开发背景由 `AGENTS.md`、Technical Design 与 ADR 承载，公开文档只保留受保护的 `pre-refactor-tauri` 分支链接。`CHANGELOG` 是面向用户的版本通知，不是开发流水账；条目粒度与修改时机统一按 §9.5，必要的替换、迁移、重写、默认行为变化和升级注意事项合并进该 PR 的同一条摘要。
-- 仓库自有文件名与用户文档不使用历史重写阶段的名称或同义内部限定词；普通文案中的 `native` 只用于操作系统原生能力或 Cubism Native 官方产品名；既有 Rust 类型与 API 边界不因文档清理顺带重命名。
-- 相关 ADR 中的验收项仅在完成定义完整满足后标记完成；部分完成写明状态与剩余工作，保留依赖与退出条件。
-- changelog 分段标题词表、版本标题和发版 commit 规则见 `docs/changelog-conventions.md`；没有对应的下一个版本标题时统一写入 `Unreleased`，不得自行创建版本标题。
+- Do not reimplement platform decisions, directory copying, `Info.plist` injection, `.app`/`.dmg`/NSIS assembly or version parsing in the `Justfile`, CI or documentation; do not reintroduce `scripts/` or hand-maintained `.nsi` files.
+- The version comes only from `[workspace.package].version`; platforms and artifact sets are declared by `crates/bongocat-packaging` and kept consistent with `tools/tests/test_packaging_contract.py`, `deny.toml` and `bongocat-update::UpdateTargetTriple`.
+- Update payload assembly and signing belong to that crate; `SIGNING_PRIVATE_KEY` and `SIGNING_PRIVATE_KEY_PASSWORD` are the only injection points; when unset, signing is skipped, and the release workflow asserts that release builds are signed. Signing must be the last step; after signing, do not rename, recompress or strip; private keys must not enter source, artifacts or logs. Application and plugin public keys use `release-trust/app.pub` and `release-trust/plugin.pub` as versioned sources of truth, embedded as corresponding constants at compile time, and must not be read from configurable paths at runtime.
+- Each `just build` writes only the current target's fragment (`<os>-<arch>.json`), and runtime requests only the shared `latest.json`; multi-target releases must run `just manifest` first; do not assemble manifest JSON in CI or scripts.
+- For details and exit conditions see ADR-0033, ADR-0034 and `docs/update-signing-guide.md`.
 
-### 9.5 CHANGELOG：一个 PR 至多一条
+### 9.3 Invariants and definition of done
 
-- **以整个 PR 的最终交付为单位，每种语言至多一条摘要**，不是每个 commit、每轮对话、每个子功能或每次修复各写一条。未开 PR 时，同一功能分支按一个待交付 PR 判断；中英文是同一条的翻译，不算两条。不得把同一 PR 拆到“新功能 / 界面 / 问题修复”等多个 section 重复记录。
-- **什么时候新增：**独立 PR 交付了用户可见的新功能，或修改了已发布版本的行为，才在最小闭环完成后、提交/推送前同步检查两份日志；需要记录时用一条简短摘要概括最终结果。纯内部重构、测试、CI、格式化、注释、文档、构建、依赖调整和未落地实现不写。
-- **什么时候不改：**同一 PR 内尚未发布功能的补全、调试、缺陷修复、布局调整、文案润色、测试和 review 修改，都属于该功能的开发过程，不新增条目，也不把这些细节追加到已有摘要中。不能仅因本轮改动“用户可见”就写日志；先确认它是否已由该 PR 的功能摘要覆盖。
-- **什么时候只改原条目：**仅当该 PR 已有摘要不再准确，或遗漏核心交付、必要升级注意事项时，原位改写同一条，不追加第二条、不追加子列表。实现过程、修复细节、测试证据和限制写入 PR 正文、ADR 或任务报告。涉及升级风险的必要提醒保留在同一条中，不因“一条”规则省略。
-- **检查范围：**先看 PR 相对目标分支的完整 diff（未开 PR 默认目标为 `origin/master`），再纳入本地未提交修改，辨认本 PR 已有条目。不能只看 `git log @{u}..HEAD`：已推送到功能分支的条目仍属于同一个 PR，不能因为后续又有 commit 就再写一条。
-- **交付前复核：**本 PR 对两份日志各贡献零条或一条，内容对应且归入同一个最合适的 section；已重复时合并并删除由此产生的空 section。不改其他 PR 的条目或已发布版本的历史记录。最终报告明确写“新增一条 / 改写原条目 / 跳过”及理由。
+- Stress tests report zero lost key/button edges; any pressed state is eventually cleared by release, reconcile or reset.
+- The renderer does not block runtime, and mouse movement does not block release edges.
+- A failed model load/switch does not break the current usable model; a configuration write or corruption recovery does not lose the usable configuration or user models of the current environment.
+- Exit does not rely on force-kill; all workers join within their timeouts; an 8-hour soak shows no continuous memory, GPU, handle, thread or log growth.
+- A scaffold is not a finished feature; compiling is not platform behavior complete; one model passing is not model compatibility complete; adding a timeout is not fixing issue #47; unverified update signing, permissions and rollback are not releasable. OS code signing and notarization are not release gates.
 
-## 10. Git 与交付
+### 9.4 Documentation and acceptance
 
-- 未经用户明确要求，不 commit、push、开 PR、release 或打 tag。
-- 主分支是 `master`（以 `origin/HEAD` 为准）。除 §10.2 的发布版本外，`master` 上禁止直接提交，按实际改动创建 `<type>/<short-topic>` 语义分支（如 `feat/settings-window`、`fix/input-release`、`docs/phase-0-plan`）后再提交；已在其他分支时按用户指定执行，未指定则先询问。未经要求不创建、删除、重命名或切换分支，不 reset、checkout、覆盖或格式化无关文件。
-- Commit message 必须依据实际 staged diff，遵循 Conventional Commits：`<type>: <summary>`，只有 scope 有明确区分价值时用 `<type>(<scope>): <summary>`。type 用 `feat`、`fix`、`docs`、`test`、`refactor`、`perf`、`build`、`ci`、`chore`，不用 `update`、`changes`、`misc`；summary 用简洁英文祈使句、不加句号、建议不超过 72 字符；不兼容变更加 `!` 并在正文写 `BREAKING CHANGE:`。提交前核对 staged diff，排除未暂存或无关改动。
-- **推送顺序固定为「先拉上游 → 解决冲突 → 验证 → 提交 → push」。** 动手写代码前先 `git fetch`（必要时 `git pull --ff-only`），在最新上游之上工作；提交前若发现远端已有新 commit，必须先把上游改动合入并解决冲突再提交，不得留下 `Merge remote-tracking branch 'origin/master' into <branch>` 这类 merge commit。合并后必须在最终树上重跑完整验证，不能沿用合入前的结论。
-- 冲突按实际语义逐个解决，不用 `checkout --ours/--theirs` 覆盖对方实质改动，解决后确认本任务改动仍在。合并后若出现失败测试，先判断是否由本次改动引入（在纯上游 commit 上单独复跑）；上游自身失败不代为修复，如实报告并交由用户决定。
-- push 前必须按 §9.5 检查整个 PR 的 CHANGELOG，而不是按本次待推送 commit 追加条目；同一 PR 已有准确摘要且本次只是继续完善时不改。需要修改时同步两份日志、沿用既有 section 与文案风格，先提交再 push，判断结论写入最终报告。
+- Architecture decisions, constraint changes and go/no-go results are written to `docs/adr/`; benchmarks to `docs/benchmark/`; historical archaeology to `docs/migration/`.
+- The Technical Design describes only the current target architecture: no historical routes, candidate comparisons or abandoned designs, and no re-inclusion of old configuration compatibility into product scope.
+- Root user/contributor documentation is maintained in both English and Vietnamese: `README.md` / `README.vi-VN.md`, `CONTRIBUTING.md` / `CONTRIBUTING.vi-VN.md`, `CHANGELOG.md` / `CHANGELOG.vi-VN.md`; English files carry no language suffix, and editing one requires syncing the other.
+- Public documentation explains only product behavior, user flows and necessary operations, and does not show internal codenames, migration narratives or unnecessary source filenames; development background lives in `AGENTS.md`, the Technical Design and ADRs, and public docs keep only the protected `pre-refactor-tauri` branch link. `CHANGELOG` is a user-facing release notice, not a development log; entry granularity and timing follow §9.5, and necessary replacement, migration, rewrite, default-behavior changes and upgrade notices are merged into the same PR summary entry.
+- Repository-owned filenames and user documentation do not use names from the history-rewrite phase or synonymous internal qualifiers; the word `native` in ordinary copy is used only for operating-system native capabilities or the official Cubism Native product name; existing Rust types and API boundaries are not renamed as a side effect of documentation cleanup.
+- Acceptance items in related ADRs are marked complete only after the definition of done is fully satisfied; partial completion states the status and remaining work, keeping dependencies and exit conditions.
+- For the changelog section vocabulary, version headings and release commit rules see `docs/changelog-conventions.md`; when there is no matching next version heading, always write `Unreleased`, and do not create a version heading yourself.
 
-### 10.1 推送代码与 PR
+### 9.5 CHANGELOG: at most one entry per PR
 
-用户明确要求**“推送代码”**时，固定顺序是：fetch → 合入上游 → 完整验证 → 提交 → push → **创建 PR** → **切回主分支**。
+- **Treat the whole PR's final delivery as the unit, with at most one summary per language**, not one per commit, per conversation round, per sub-feature or per fix. With no PR yet, judge the feature branch as one pending PR; English and Vietnamese are translations of the same entry and do not count as two. Do not split one PR into multiple sections such as "Features / Interface / Bug Fixes" to record it repeatedly.
+- **When to add:** only when an independent PR delivers a user-visible feature or changes released-version behavior, check the two changelogs together after the smallest closed loop is complete and before commit/push; when a record is needed, summarize the final result in one short entry. Pure internal refactors, tests, CI, formatting, comments, documentation, builds, dependency changes and unimplemented work are not written.
+- **When not to change:** additions to an unreleased feature within the same PR, debugging, defect fixes, layout adjustments, copy polish, tests and review changes are all part of that feature's development and do not add entries or append details to an existing summary. Do not write a changelog entry just because the current round is "user-visible"; first confirm it is already covered by that PR's feature summary.
+- **When to edit only the original entry:** only when the PR's existing summary is no longer accurate, or misses the core delivery or necessary upgrade notice, rewrite the same entry in place without adding a second entry or sub-list. Implementation process, fix details, test evidence and limitations go in the PR body, ADR or task report. Necessary upgrade-risk reminders stay in the same entry and are not omitted because of the "one entry" rule.
+- **Review scope:** first read the whole diff of the PR against the target branch (default target `origin/master` when there is no PR), then include local uncommitted changes, and identify the PR's existing entries. Do not look only at `git log @{u}..HEAD`: entries already pushed to the feature branch still belong to the same PR, and a later commit does not justify another entry.
+- **Recheck before delivery:** this PR contributes zero or one entry to each changelog, with matching content in the single most fitting section; when duplicated, merge and remove the resulting empty section. Do not change other PRs' entries or released-version history. The final report explicitly states "added one / rewrote the existing entry / skipped" and the reason.
 
-- 本仓库是主项目（`ayangweb/BongoCat`）而不是 fork 时，push 到功能分支后**必须**继续创建对应的 Pull Request，不能只完成 push 就停止。
-- 在 fork 上开发时，按正常的 fork/上游协作流程处理：推送到 fork 并向上游开 PR，不在本仓库创建 PR。
-- 完成推送和 PR 创建后 `git switch` 回主分支（默认 `master`），工作树不留在本次开发分支。
-- PR 标题沿用同一 Conventional Commits 标题，正文写清改动、验证结果、未运行测试和已知风险。
-- 未经明确要求不打 tag、不 release。
+## 10. Git and delivery
 
-### 10.2 发布版本
+- Without an explicit user request, do not commit, push, open a PR, release or tag.
+- The main branch is `master` (as defined by `origin/HEAD`). Except for release versions in §10.2, direct commits on `master` are forbidden; create a semantic branch `<type>/<short-topic>` for the actual change (such as `feat/settings-window`, `fix/input-release`, `docs/phase-0-plan`) and commit there; when already on another branch, follow the user's instruction, and ask first if none is given. Without being asked, do not create, delete, rename or switch branches, and do not reset, checkout, overwrite or format unrelated files.
+- Commit messages must be based on the actual staged diff and follow Conventional Commits: `<type>: <summary>`, using `<type>(<scope>): <summary>` only when a scope has clear distinguishing value. Types are `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `build`, `ci`, `chore`; do not use `update`, `changes` or `misc`; summaries use a concise English imperative sentence without a final period, preferably at most 72 characters; incompatible changes add `!` and write `BREAKING CHANGE:` in the body. Check the staged diff before committing and exclude unstaged or unrelated changes.
+- **The push order is fixed as "pull upstream first → resolve conflicts → verify → commit → push".** Run `git fetch` (and `git pull --ff-only` when needed) before writing code, and work on top of the latest upstream; if new remote commits appear before committing, merge the upstream changes and resolve conflicts before committing, and never leave merge commits such as `Merge remote-tracking branch 'origin/master' into <branch>`. After merging, rerun full verification on the final tree; do not reuse conclusions from before the merge.
+- Resolve conflicts one by one by actual semantics; do not overwrite the other side's substantive changes with `checkout --ours/--theirs`, and confirm after resolving that the task's changes remain. If tests fail after merging, first determine whether this change introduced the failure (rerun it alone on a pure upstream commit); do not fix upstream's own failures on its behalf, report them truthfully and let the user decide.
+- Before pushing, check the whole PR's CHANGELOG per §9.5, not just the commits about to be pushed; when the same PR already has an accurate summary and this is continued refinement, do not edit it. When an edit is needed, sync both changelogs, follow the existing section and copy style, commit first and then push, and write the decision into the final report.
 
-用户明确要求**“发布版本”**（如“发布 2.2.0 版本”）时，直接在 `master` 上完成，不建分支、不开 PR，固定顺序是：fetch 并确认 `master` 与上游一致 → 改 `[workspace.package].version` 并 `cargo update --workspace` 同步 `Cargo.lock` → 两份 changelog 的 `## Unreleased` 改为 `## <version> - <date>` → `just release-notes` 与 `python3 -m unittest tools.tests.test_release_changelog_contract` 本地校验 → 在 `master` 提交 `chore: release v<version>` → 打附注 tag `v<version>` → `git push origin master` 与 `git push origin v<version>` 触发 release 流水线。
+### 10.1 Pushing code and PRs
 
-- 发布 commit 只包含版本号、`Cargo.lock` 与 changelog 标题等版本相关改动，功能改动不得混入；标题与 tag 规则见 `docs/changelog-conventions.md` §3。
+When the user explicitly asks to **"push the code"**, the fixed order is: fetch → merge upstream → full verification → commit → push → **create a PR** → **switch back to the main branch**.
+
+- When this repository is the main project (`ayangweb/BongoCat`) and not a fork, after pushing to a feature branch you **must** continue to create the corresponding Pull Request; do not stop after the push.
+- When developing on a fork, follow the normal fork/upstream collaboration flow: push to the fork and open a PR to upstream; do not create a PR in this repository.
+- After the push and PR creation are complete, `git switch` back to the main branch (default `master`), and do not leave the working tree on the development branch.
+- The PR title follows the same Conventional Commits title, and the body explains the change, verification results, tests not run and known risks.
+- Without an explicit request, do not tag or release.
+
+### 10.2 Release versions
+
+When the user explicitly asks to **"release a version"** (for example "release 2.2.0"), do it directly on `master` without creating a branch or PR, in the fixed order: fetch and confirm `master` matches upstream → change `[workspace.package].version` and run `cargo update --workspace` to sync `Cargo.lock` → change `## Unreleased` in both changelogs to `## <version> - <date>` → verify locally with `just release-notes` and `python3 -m unittest tools.tests.test_release_changelog_contract` → commit `chore: release v<version>` on `master` → create the annotated tag `v<version>` → run `git push origin master` and `git push origin v<version>` to trigger the release pipeline.
+
+- The release commit contains only version-related changes such as the version number, `Cargo.lock` and changelog headings; feature changes must not be mixed in; see `docs/changelog-conventions.md` §3 for title and tag rules.

@@ -10,10 +10,10 @@ use super::*;
 /// The archive extension a suggested title should not repeat.
 ///
 /// Nothing in the product reads a model archive today — the picker only returns
-/// folders and the store only ingests them (ADR-0036 已撤回) — so this rule only
+/// folders and the store only ingests them (ADR-0036, withdrawn) — so this rule only
 /// reaches a path that is *not* a directory: a folder may legitimately be called
 /// `something.zip` and keeps its name, while anything else drops the suffix so
-/// that `名字.zip` and the folder it was made from suggest the same title. It
+/// that `name.zip` and the folder it was made from suggest the same title. It
 /// stays because that naming rule is shared with the settings service's fallback,
 /// and dropping it would leave the two entrances disagreeing once archive import
 /// is built again.
@@ -25,9 +25,9 @@ pub(crate) const ARCHIVE_EXTENSION: &str = ".zip";
 /// rule answers both entrances. The source is the folder a user picked, and a
 /// folder keeps its full name — because a folder may legitimately be called
 /// `something.zip`. A path that is *not* a directory drops the archive extension
-/// instead, so the folder a user exports and the `名字.zip` made from it suggest
+/// instead, so the folder a user exports and the `name.zip` made from it suggest
 /// the same title; that branch has no caller in the product today (ADR-0036
-/// 已撤回) and is kept so the rule is not lost with the feature.
+/// withdrawn) and is kept so the rule is not lost with the feature.
 ///
 /// The name is display-only: the portable store key stays a service-generated
 /// UUID and is never derived from it.

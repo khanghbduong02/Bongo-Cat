@@ -5,7 +5,7 @@ fn resetting_settings_keeps_the_application_language() {
     let mut plugin = KeySounds::default();
     plugin
         .handle(HostMessage::Locale {
-            locale: "zh-CN".into(),
+            locale: "vi-VN".into(),
         })
         .unwrap();
     plugin
@@ -15,7 +15,7 @@ fn resetting_settings_keeps_the_application_language() {
     assert!(output.validate());
     assert_eq!(plugin.volume, 100);
     assert!(output.settings.nodes.iter().any(|node| {
-        matches!(node, UiNode::Integer { label, .. } if label == SIMPLIFIED_CHINESE.volume)
+        matches!(node, UiNode::Integer { label, .. } if label == VIETNAMESE.volume)
     }));
 }
 

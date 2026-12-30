@@ -1,103 +1,135 @@
-# ADR-0066: 设置侧边栏采用任务导向的信息架构
+# ADR-0066: The settings sidebar uses a task-oriented information architecture
 
-状态：已接受（2026-09-25）
-依赖：ADR-0002（GPUI 设置界面）、ADR-0019（GPUI Kit design system）、ADR-0047（模型库边界）、ADR-0052（快捷键门禁）、ADR-0054（visual-first 设置 UI）、ADR-0056（SettingGroup variant）
+Status: Accepted (2026-09-25)
+Depends on: ADR-0002 (GPUI settings UI), ADR-0019 (GPUI Kit design system), ADR-0047 (model library boundary), ADR-0052 (shortcut gates), ADR-0054 (visual-first settings UI), ADR-0056 (SettingGroup variant)
 
-2026-09-25 修订：About 保持设置菜单中的最后一个普通页面，但按当前能力补齐软件信息、
-项目/反馈链接和日志目录入口；不复用旧 Tauri 字段或旧配置。
+2026-09-25 revision: About stays the last ordinary page in the settings menu, but fills in software
+information, project/feedback links and the log directory entry according to current capabilities;
+it does not reuse old Tauri fields or old config.
 
-## 背景
+## Context
 
-2026-09-20 的八页拆分解决了“所有设置挤在 General”以及一级菜单粒度过粗的问题，但当前
-一级页面仍混用了对象、输入设备、系统模块和用户任务几种分类依据：
+The eight-page split of 2026-09-20 solved "all settings squeezed into General" and coarse
+first-level menu granularity, but the current first-level pages still mix several classification
+bases: objects, input devices, system modules and user tasks:
 
-- `General` 实际只有主题与语言，名称比内容宽；
-- 模型自己的镜像、动作音效与随机行为位于 `Interaction`，模型选择又在 `Models`；
-- `Interaction` 的鼠标设置与 `Input` 的键盘、手柄设置描述的是同一类连续控制输入；
-- `Application` 同时包含桌面图标、登录启动、自动更新和日志，页面名称无法表达范围；
-- `About` 是产品信息与支持入口，不应被实现成脱离设置树的特殊窗口；它仍由同一个 Settings
-  页面和组件契约承载。
+- `General` actually holds only theme and language; its name is wider than its content;
+- model-specific mirroring, motion sounds and random behavior live in `Interaction`, while model
+  selection lives in `Models`;
+- `Interaction`'s mouse settings and `Input`'s keyboard and gamepad settings describe the same kind
+  of continuous control input;
+- `Application` contains desktop icon, start at login, automatic updates and logging all at once;
+  the page name cannot express its scope;
+- `About` is product information and a support entry point and should not be implemented as a
+  special window outside the settings tree; it is still carried by the same Settings page and
+  component contract.
 
-一级页面数量、命名和设置归属使用不同分类轴，会增加用户在“模型”“模型窗口”“交互”
-“快捷键”之间来回确认的成本。页面内分组虽然已经能成为二级导航，但分类边界本身仍需收敛。
+Using different classification axes for first-level page count, naming and settings ownership
+increases the cost of moving back and forth between "Models", "Model window", "Interaction" and
+"Shortcuts". Groups inside a page can already be second-level navigation, but the category boundaries
+themselves still need to converge.
 
-## 决策
+## Decision
 
-设置侧边栏采用七个业务分类，加一个最后的普通入口，顺序固定为：
+The settings sidebar uses seven business categories plus one final ordinary entry, in a fixed order:
 
-1. **外观与语言 / Appearance & language**：主题、语言；页面标题已经说明范围，不再重复
-   一个同义的“外观”分组。
-2. **模型库 / Model library**：导入、选择、改名、封面、打开文件夹和删除；只展示模型卡片，
-   不与其它模型设置共用正文滚动区域。
-3. **模型行为 / Model behavior**：水平镜像、动作音效、随机播放内容下拉（关闭 / 仅表情 /
-   仅动作 / 表情和动作，ADR-0072）及间隔。
-4. **模型窗口 / Model window**：窗口行为、窗口外观、窗口性能。
-5. **输入与交互 / Input & interaction**：鼠标、键盘、手柄。
-6. **快捷键 / Shortcuts**：窗口快捷键、模型行为快捷键。
-7. **应用与系统 / App & system**：启动与桌面、更新、日志；“启动与桌面”内先显示登录时启动，
-   再显示状态图标和任务栏图标。
-8. **关于 / About**：作为设置菜单中的最后一个普通页面，产品信息、复制软件信息、项目主页、
-   问题反馈、打开日志目录和手动检查更新都用标准 `SettingItem` 控件呈现。About 使用独立的
-   Info 图标，始终位于页面列表最后一项。复制内容只包含编译期产品/平台身份，不包含路径、模型名称
-   或用户文件。
+1. **Appearance & language**: theme, language; the page title already states the scope, so no
+   synonymous "Appearance" group is repeated.
+2. **Model library**: import, select, rename, cover, open folder and delete; shows only model cards,
+   and does not share the body scroll area with other model settings.
+3. **Model behavior**: horizontal mirror, motion sounds, random play content dropdown (off /
+   expressions only / motions only / expressions and motions, ADR-0072) and interval.
+4. **Model window**: window behavior, window appearance, window performance.
+5. **Input & interaction**: mouse, keyboard, gamepad.
+6. **Shortcuts**: window shortcuts, model behavior shortcuts.
+7. **App & system**: startup & desktop, updates, logging; inside "Startup & desktop", start at login
+   appears first, followed by status icon and taskbar icon.
+8. **About**: the last ordinary page in the settings menu; product information, copy software
+   information, project home page, issue feedback, open log directory and manual update check are all
+   rendered with standard `SettingItem` controls. About uses its own Info icon and is always the last
+   item in the page list. Copied content contains only compile-time product/platform identity, with
+   no paths, model names or user files.
 
-“模型库”“模型行为”与“模型窗口”仍是三个独立一级入口：前者管理模型对象，第二个管理
-模型全局表现，后者管理独立 overlay 窗口。模型行为快捷键仍属于“快捷键”，因为该页拥有
-离散命令绑定、冲突规则和 ADR-0052 的两个门禁；它不因模型行为设置独立成页而重复出现。
+"Model library", "Model behavior" and "Model window" remain three separate first-level entries: the
+first manages model objects, the second manages global model presentation, and the third manages the
+independent overlay window. Model behavior shortcuts still belong to "Shortcuts", because that page
+owns discrete command bindings, conflict rules and ADR-0052's two gates; they are not duplicated just
+because model behavior now has its own page.
 
-ADR-0047 中“模型管理页只做选择与元数据编辑”的边界收窄为“模型库页面只做选择与元数据
-编辑”。模型卡片仍不承载行为预览、动作/表情目录或快捷键编辑；这些能力分别继续由
-Model behavior、Shortcuts 和 runtime command 拥有。
+The boundary from ADR-0047, "the model management page only does selection and metadata editing",
+is narrowed to "the model library page only does selection and metadata editing". Model cards still
+do not carry behavior previews, motion/expression catalogs or shortcut editing; those capabilities
+continue to be owned by Model behavior, Shortcuts and runtime commands respectively.
 
-“应用与系统 > 更新”只保存自动检查偏好与间隔；About 中的一次性“检查更新”动作仍保留。
-About 的软件信息、项目/反馈链接和日志目录都是当前能力的一次性支持动作，不新增
-持久化配置，也不把旧版 Tauri 字段带回新 schema。“更新”和“日志”分组的设置项只保留标题与控件，
-不显示重复描述。这继续区分可持久化偏好与即时操作，并让页面标题、设置项标题和控件本身承担可见语义。
+"App & system > Updates" only stores the automatic check preference and interval; the one-shot
+"Check for updates" action in About remains. About's software information, project/feedback links and
+log directory are one-shot support actions for current capabilities, adding no persisted config and
+not bringing old Tauri fields back into the new schema. The "Updates" and "Logging" group settings
+retain only a title and controls, with no repeated description. This continues to separate
+persistable preferences from immediate actions and lets the page title, setting titles and controls
+themselves carry the visible semantics.
 
-## 搜索
+## Search
 
-GPUI Kit 的搜索只匹配设置项标题、描述和显式关键词，不匹配页面或分组标题。每一组设置项
-因此携带当前页面名和分组名的搜索关键词，保证可见层级本身可搜索。重新分类前的名称
-（General、Interaction、Input、Application、模型管理等）继续作为只搜索、不显示的别名。
+GPUI Kit search matches only setting titles, descriptions and explicit keywords, not page or group
+titles. Each group of settings therefore carries search keywords for the current page name and group
+name, ensuring the visible hierarchy itself is searchable. Names from before the reclassification
+(General, Interaction, Input, Application, model management, etc.) remain search-only, never-shown
+aliases.
 
-模型库是自定义元素，除页面关键词外还索引当前模型显示名；因此搜索一个模型名可以
-打开模型库页面。非空搜索不会重新创建设置项、绕过 typed command 或暴露内部路径。
+The model library is a custom element, so besides page keywords it also indexes the current model's
+display name; searching a model name can therefore open the model library page. A non-empty search
+does not recreate settings, bypass typed commands or expose internal paths.
 
-## 明确不做
+## Explicitly not doing
 
-- 不增加“常用设置”或“高级设置”页，也不复制其它页面的开关。
-- 不创建第三级导航、页面内 Tabs 或新的导航框架。
-- 不把模型行为快捷键复制到模型库页，不把鼠标穿透从模型窗口行为页移走。
-- 不把主题、语言或日志静默移入其它分类。
-- 不修改 config/schema、runtime command、默认值或持久化设置行为；About 新增的支持动作只调用
-  已有平台能力或 settings service，不建立新的配置字段。
-- 不 fork GPUI Kit，也不使用私有 renderer/component 接口。About 由上游 `Settings` 在同一
-  可滚动菜单中按顺序渲染为最后一项；当前公开 API 不提供独立 sidebar footer，因此不额外
-  复制一份导航实现来强行固定它。
+- Not adding a "Common settings" or "Advanced settings" page, and not duplicating switches from
+  other pages.
+- Not creating third-level navigation, in-page Tabs or a new navigation framework.
+- Not duplicating model behavior shortcuts onto the model library page, and not moving mouse
+  click-through out of the model window behavior page.
+- Not silently moving theme, language or logging into other categories.
+- Not changing config/schema, runtime commands, default values or persisted setting behavior; About's
+  new support actions only call existing platform capabilities or the settings service, without
+  creating new config fields.
+- Not forking GPUI Kit and not using private renderer/component interfaces. About is rendered in
+  order as the last item in the same scrollable menu by upstream `Settings`; the current public API
+  provides no independent sidebar footer, so navigation is not duplicated just to pin it.
 
-## 后果
+## Consequences
 
-- 一级业务分类从八个页面中的八种混合领域收敛为七个用户任务域，About 保持最后。
-- 模型库单独占据一个页面，模型行为单独占据另一个页面；模型窗口仍是第三个独立入口。
-- 键鼠、手柄及模型响应集中到 Input & interaction。
-- 系统图标与登录启动合并为“启动与桌面”，登录时启动排在状态/任务栏图标之前；自动更新和日志各自成为直接可搜索的分组。
-- Appearance 与 About 删除与页面标题重复的操作分组标题；About 只保留产品信息和支持动作，
-  不再在设置页展示法律与隐私正文。
-- About 的操作行使用标准设置项和按钮，打开日志目录由 settings service 持有路径；UI 不把
-  存储路径放进 revisioned snapshot。行描述只在标题与按钮说不清时出现：项目主页行只显示链接，
-  日志目录行没有描述。
-- Model library 仍是 `GroupBoxVariant::Normal` 的自绘卡片网格；Model behavior 使用窗口默认
-  Outline。ADR-0056 只适用于前者。
-- 页面名称、图标、顺序及旧名称搜索别名由 `bongocat-ui` 的导航 contract 统一拥有；各分组的
-  标题仍在对应页面的 typed `SettingGroup` 装配处定义，并由同一页面的搜索关键词与 smoke
-  校验消费，避免复制设置项。
+- First-level business categories converge from eight mixed domains across eight pages to seven user
+  task domains, with About staying last.
+- The model library takes one page on its own, model behavior takes another on its own; the model
+  window remains the third separate entry.
+- Keyboard, mouse, gamepad and model response are gathered into Input & interaction.
+- System icon and start at login are merged into "Startup & desktop", with start at login before
+  status/taskbar icon; automatic updates and logging each become directly searchable groups.
+- Appearance and About drop action-group titles that repeat the page title; About keeps only product
+  information and support actions, and no longer shows legal and privacy body text on the settings
+  page.
+- About's action rows use standard settings items and buttons; the settings service owns the path
+  for opening the log directory, and the UI does not put storage paths into the revisioned snapshot.
+  Row descriptions appear only when the title and button cannot explain it: the project home page row
+  shows only a link, and the log directory row has no description.
+- Model library is still a self-drawn card grid with `GroupBoxVariant::Normal`; Model behavior uses
+  the window's default Outline. ADR-0056 applies only to the former.
+- Page names, icons, order and old-name search aliases are owned uniformly by `bongocat-ui`'s
+  navigation contract; each group's title is still defined where the corresponding page assembles
+  its typed `SettingGroup`, and is consumed by the same page's search keywords and smoke
+  verification, avoiding duplicated settings.
 
-## 验证
+## Verification
 
-- 导航 contract 固定八个页面的顺序、图标和本地化标题，并断言标题非空且互不重复。
-- About contract 固定产品信息、复制软件信息、项目/反馈、日志和手动更新行的本地化组成；
-  复制文本不包含路径、模型名称或用户文件，settings-service 日志目录 command 覆盖成功/失败路径。
-- 搜索 contract 断言页面名、分组名和旧页面名同时进入关键词。
-- locale validator 和 `bongocat-i18n` 双向 key 守门保证双语目录及源码引用一致。
-- `bongocat-ui` 定向测试覆盖 app/system 文案与范围，release settings smoke 覆盖真实窗口
-  组成；双平台 800×600、125/150/200% 与 Retina 的最终目视检查仍按 Phase 5/8 门禁执行。
+- The navigation contract pins the order, icons and localized titles of the eight pages, and asserts
+  titles are non-empty and mutually unique.
+- The About contract pins the localized composition of product information, copy software
+  information, project/feedback, logging and manual update rows; copied text contains no paths,
+  model names or user files, and the settings-service log directory command covers success/failure
+  paths.
+- The search contract asserts page names, group names and old page names all enter keywords.
+- The locale validator and `bongocat-i18n`'s two-way key gate keep the bilingual catalogs and source
+  references consistent.
+- Targeted `bongocat-ui` tests cover app/system copy and scope; release settings smoke covers the
+  real window composition; final visual checks at 800×600, 125/150/200% and Retina on both platforms
+  still run per the Phase 5/8 gate.

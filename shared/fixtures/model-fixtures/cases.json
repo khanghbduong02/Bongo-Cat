@@ -22,7 +22,7 @@
     },
     {
       "id": "non-ascii-path",
-      "directory": "非 ASCII 模型",
+      "directory": "Mô hình không ASCII",
       "stage": "reference_resolution",
       "expected": "accept",
       "expectedDiagnostics": []

@@ -97,7 +97,7 @@ pub(crate) fn normalize_model_title(value: &str) -> Option<String> {
 /// The name itself comes from `bongocat_ui_protocol::model_source_display_name` so the
 /// service's fallback and the settings page's pre-filled title agree. The source
 /// is the folder a user picked; the shared rule also knows how to drop an archive
-/// extension, which is what the `名字.zip` exported from that folder carries.
+/// extension, which is what the `name.zip` exported from that folder carries.
 pub(crate) fn installed_model_title_from_source(source_root: &Path, fallback: &str) -> String {
     bongocat_ui_protocol::model_source_display_name(source_root, source_root.is_dir())
         .map(|name| clamp_model_title(&name))

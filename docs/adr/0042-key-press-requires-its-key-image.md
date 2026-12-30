@@ -1,139 +1,84 @@
-# ADR-0042: 键位图存在才触发按键动作
+# ADR-0042: A key press triggers an action only when its key image exists
 
-状态：已接受（2026-09-17）
-依赖：ADR-0041（完整键位词表与绑定覆盖）、ADR-0040（小键盘键位图的 `Kp*` 命名与主键盘键位图回退）、ADR-0004（可校正输入状态）
+Status: Accepted (2026-09-17)
+Depends on: ADR-0041 (complete key vocabulary and binding coverage), ADR-0040 (`Kp*` naming for keypad key images and fallback to main-keyboard key images), ADR-0004 (reconcilable input state)
 
-## 背景
+## Context
 
-ADR-0041 把标点键、`PrintScreen`、导航键和小键盘整块都绑到了左手，并在残余风险 1 里记下了代价：
-这些键现在都会让左爪下压，而预置模型对其中大多数键并没有图。用户把它报成了缺陷：
-**模型没有对应图片资源时，按下该键不应该产生任何动作。**
+ADR-0041 bound the punctuation keys, `PrintScreen`, navigation keys, and the entire keypad block to the left hand, and recorded the cost in residual risk 1: these keys now lower the left paw, while the preset models have no images for most of them. Users reported this as a defect: **when the model has no matching image resource, pressing that key must produce no action.**
 
-决定本 ADR 形态的事实：
+The facts that shape this ADR:
 
-1. **一次按键的"动作"是两件事，但只有一个开关。** 按键会驱动
-   `ProductParameter::LeftHandDown`/`RightHandDown`（即 Cubism 的 `CatParamLeftHandDown`/
-   `CatParamRightHandDown`，见 `bongocat-runtime::apply_model_input`），以及按键图层
-   （`resolve_key_overlays`）。两者都由 `InputState::model_snapshot` 里同一个 `hand_for`
-   归属决定：有归属的按键才置 hand 标志并成为该侧的候选 press，`None => {}` 的按键直接被丢弃。
-   **所以"绑定"就是那个唯一开关**，不需要第二套门禁。
-2. **图是模型包自带的，只有渲染侧知道。** `bongocat-live2d-render::load_key_assets` 扫描
-   `resources/left-keys` / `resources/right-keys`，`resolve_key_overlays` 用
-   `key_name_candidates` 的候选顺序在已加载的资产里找图；找不到就不画。
-3. **预置 `standard` 的 55 张键位图里没有 `Dot.png`、`Minus.png`、`PrintScreen.png`、
-   `NumLock.png`、小键盘 `*`/`+`/`-`/`.`**，也没有 `right-keys` 目录。按下 `.`、`,`、`-`
-   或 `PrintScreen` 时，用户看到的是"爪子按下去但什么都没出现"——动作指向一个永远画不出来的东西。
-4. **判断必须发生在模型与绑定相遇的地方。** runtime 是平台无关 crate，只在 Windows/macOS
-   依赖 `bongocat-live2d` 与 `bongocat-live2d-render`，且它的 `model_snapshot` 只接收 `InputBindings`；renderer 只消费不可变
-   `RenderSnapshot`，不得决定动作（Technical Design §5.2/§5.3）。而 `bongocat-app` 在模型激活时
-   本来就为每个模型计算绑定（`input_bindings_for_model`），手上正好有 `CommittedModel`。
-5. **"可绘制"必须与实际绘制同源。** 如果判断用的目录扫描或候选顺序与渲染侧不一致，就会出现
-   "以为画得出来却没画"或"画得出来却不响应"。两者必须由同一段代码回答。
+1. **A key press's "action" is two things, but there is only one switch.** A key press drives `ProductParameter::LeftHandDown`/`RightHandDown` (Cubism's `CatParamLeftHandDown`/`CatParamRightHandDown`, see `bongocat-runtime::apply_model_input`), and the key layer (`resolve_key_overlays`). Both are decided by the same `hand_for` assignment in `InputState::model_snapshot`: a key with an assignment sets the hand flag and becomes a candidate press for that side; keys in the `None => {}` path are dropped. **So the "binding" is that single switch; no second gate is needed.**
+2. **The images ship with the model package, and only the render side knows them.** `bongocat-live2d-render::load_key_assets` scans `resources/left-keys` / `resources/right-keys`, and `resolve_key_overlays` looks up images in the loaded assets in the order of `key_name_candidates`; if none is found, nothing is drawn.
+3. **The preset `standard` model's 55 key images contain no `Dot.png`, `Minus.png`, `PrintScreen.png`, `NumLock.png`, or keypad `*`/`+`/`-`/`.`**, and there is no `right-keys` directory. Pressing `.`, `,`, `-`, or `PrintScreen` shows the user "the paw goes down but nothing appears" — an action pointing at something that can never be drawn.
+4. **The decision must happen where the model and the bindings meet.** The runtime is a platform-neutral crate that depends on `bongocat-live2d` and `bongocat-live2d-render` only on Windows/macOS, and its `model_snapshot` receives only `InputBindings`; the renderer consumes only the immutable `RenderSnapshot` and must not decide actions (Technical Design §5.2/§5.3). Meanwhile `bongocat-app` already computes bindings for each model when it is activated (`input_bindings_for_model`), so it holds the `CommittedModel`.
+5. **"Drawable" must come from the same source as actual drawing.** If the directory scan or candidate order used by the decision differs from the render side, you get "thought it was drawable but it was not drawn" or "drawable but not responding". Both must be answered by the same code.
 
-## 决策
+## Decision
 
-### 1. `bongocat-live2d-render` 提供键位图清单
+### 1. `bongocat-live2d-render` provides a key image inventory
 
-新增 `KeyImageInventory`：
+Add `KeyImageInventory`:
 
-- `read(root)` 扫描 `resources/left-keys` 与 `resources/right-keys`，只取目录下的常规 `.png`，
-  文件名主干即资源名，**不解码任何图片**。
-- `provides(side, name)` 回答某一手是否提供该名字的图。
-- `can_draw(side, hid_usage)` 用 `key_name_candidates` 的候选顺序回答"这个键在这一手能不能画出来"
-  ——精确名、家族图（`Fn`、`Control`/`Shift`/`Alt`/`Meta`）、旧名别名（`AltGr`、`Return`）、
-  小键盘回退（`Kp1..Kp9`→`Num1..Num9` 等）都算。
-- `load_key_assets` 与 `KeyImageInventory::read` 共用同一个私有目录扫描（`key_image_files`），
-  所以"清单说有"与"渲染加载到"不可能漂移；这也是唯一的文件规则来源（目录、扩展名大小写不敏感、
-  只认目录下的常规文件）。
+- `read(root)` scans `resources/left-keys` and `resources/right-keys`, takes only regular `.png` files directly in the directory, uses the file stem as the resource name, and **does not decode any images**.
+- `provides(side, name)` answers whether a side provides an image of that name.
+- `can_draw(side, hid_usage)` answers "can this key be drawn on this side" using the order of `key_name_candidates` — exact name, family image (`Fn`, `Control`/`Shift`/`Alt`/`Meta`), legacy name aliases (`AltGr`, `Return`), and keypad fallback (`Kp1..Kp9` → `Num1..Num9`, etc.) all count.
+- `load_key_assets` and `KeyImageInventory::read` share the same private directory scan (`key_image_files`), so "the inventory says yes" and "the renderer loaded it" cannot drift apart; it is also the single source of file rules (directories, case-insensitive extension, regular files only).
 
-### 2. 绑定按模型实际资源收窄
+### 2. Bindings narrow to the model's actual resources
 
-`bongocat-app::input_bindings_for_model` 保留 ADR-0041 的静态 hand 表作为**候选集合**（命名与
-绑定仍覆盖同一集合，词表仍不以美术存在为前提），但每个键只有在 `can_draw` 为真时才写进
-`InputBindings`。也就是说：
+`bongocat-app::input_bindings_for_model` keeps ADR-0041's static hand table as a **candidate set** (naming and binding still cover the same set; the vocabulary still does not presuppose that artwork exists), but each key is written into `InputBindings` only when `can_draw` is true. That is:
 
 ```text
-写入 runtime 的每模型绑定 = 静态 hand 表 ∩ 该模型的键位图
+per-model bindings written to the runtime = static hand table ∩ that model's key images
 ```
 
-- 模型补上 `Dot.png` 后，`. ` 键在下次激活该模型时自动恢复绑定——仍然不需要改产品代码。
-- 判断在 `bongocat-app` 完成，`prepare_model` / `select_model` 两条激活路径都传入
-  `CommittedModel::root()` 的清单，因此启动恢复、设置页切换和 overlay 预览走的是同一条规则。
-- 判断放在绑定层而不是渲染层：renderer 不得决定动作，runtime 也不应为了解图片资源而依赖
-  Cubism/`image` 相关 crate。
+- Once a model adds `Dot.png`, the `.` key automatically regains its binding the next time that model is activated — still without product code changes.
+- The decision is made in `bongocat-app`; both activation paths, `prepare_model` and `select_model`, pass the inventory of `CommittedModel::root()`, so startup restore, settings-page switching, and overlay preview follow the same rule.
+- The decision belongs in the binding layer, not the rendering layer: the renderer must not decide actions, and the runtime should not depend on Cubism/`image` crates just to learn about image resources.
 
-### 3. 缺图即无动作
+### 3. No image means no action
 
-模型没有图的按键不写入绑定，于是 `InputState::model_snapshot` 在 `hand_for == None` 处丢弃它：
-既不置 `left_hand_down`/`right_hand_down`（因此不驱动 `CatParamLeftHandDown`/
-`CatParamRightHandDown`），也不产生按键图层。**规则对所有缺少图片资源的按键一致**，不区分
-"词表新补的名字"和"出厂就有的名字"。
+Keys the model has no image for are not written into the bindings, so `InputState::model_snapshot` drops them at `hand_for == None`: it neither sets `left_hand_down`/`right_hand_down` (and therefore does not drive `CatParamLeftHandDown`/`CatParamRightHandDown`) nor produces a key layer. **The rule is the same for every key lacking an image resource**, whether it is "a name newly added to the vocabulary" or "a name that shipped from the start".
 
-仍然生效的既有行为：
+Existing behavior that still applies:
 
-- `Delete.png`（ADR-0041 恢复的可达资源）继续绑定并绘制。
-- 小键盘数字继续回退到 `Num1..Num0`，小键盘 Enter 继续回退到 `Enter`，`KpDivide` 继续回退到
-  `Slash`。
-- 功能键继续优先专属 `F1.png`…`F24.png`，缺失时回退 `Fn.png`。
-- 左右修饰键继续使用各自精确名，回退家族图。
+- `Delete.png` (an accessible resource restored by ADR-0041) remains bound and drawn.
+- Keypad digits still fall back to `Num1..Num0`, keypad Enter still falls back to `Enter`, and `KpDivide` still falls back to `Slash`.
+- Function keys still prefer dedicated `F1.png`…`F24.png` and fall back to `Fn.png` when missing.
+- Left/right modifier keys still use their own exact names and fall back to family images.
 
-### 4. 作用范围是键位图
+### 4. Scope is key images
 
-- **鼠标**不属于本规则：`mouse_left_down`/`mouse_right_down` 驱动的是
-  `ParamMouseLeftDown`/`ParamMouseRightDown`，是指针状态而不是键位图，产品词表里也没有它们的
-  图片名。
-- **手柄按钮**不属于本规则：它们经由 `hand_for_gamepad` 驱动爪子，但键位图解析器没有手柄按钮
-  的词表，手柄美术今天本来就不进入按键图层（预置 `gamepad` 的 `South.png` 等只被加载、不被绘制）。
+- **Mouse** is outside this rule: `mouse_left_down`/`mouse_right_down` drive `ParamMouseLeftDown`/`ParamMouseRightDown`, which are pointer states rather than key images, and the product vocabulary has no image names for them.
+- **Gamepad buttons** are outside this rule: they drive the paws through `hand_for_gamepad`, but the key image resolver has no gamepad-button vocabulary, and gamepad artwork does not enter the key layer today anyway (the preset `gamepad`'s `South.png` and the like are loaded but not drawn).
 
-## 明确不做
+## Explicit non-goals
 
-- **不给预置模型补任何键位图**：缺图就是缺图，本 ADR 只让缺图时不再假装有反馈。
-- **不改 `key_name_candidates` 的词表与 `resolve_key_overlays` 的 side 严格性**：命名仍覆盖
-  平台 adapter 能产出的全部按键，同侧资源缺失仍不绘制。
-- **不把判断搬进 runtime 或 renderer**：runtime 需要图片资源信息就得依赖 Cubism/图片解码；
-  renderer 决定动作会破坏"renderer 只消费 `RenderSnapshot`"的边界。
-- **不改鼠标与手柄输入**。
+- **Do not add any key images to the preset models**: missing is missing; this ADR only stops pretending there is feedback when there is no image.
+- **Do not change `key_name_candidates`' vocabulary or `resolve_key_overlays`' side strictness**: naming still covers every key the platform adapters can produce, and a missing same-side resource still draws nothing.
+- **Do not move the decision into the runtime or renderer**: the runtime would need Cubism/image decoding to know about image resources, and the renderer deciding actions would break the "renderer consumes only `RenderSnapshot`" boundary.
+- **Do not change mouse or gamepad input.**
 
-## 残余风险与待验证项（不得当作已确认）
+## Residual risks and items to verify (not to be treated as confirmed)
 
-1. **只有另一手有图时该键无动作**：side 严格性是既有契约，现在"绑定"与"绘制"在这一点上也一致
-   ——模型把小键盘美术放进 `right-keys` 时左手绑定下不可达（同 ADR-0040 决策 3）。
-2. **预置 `gamepad` 不再响应任何键盘按键**：它没有键盘键位图（此前也不绘制任何键盘图层），
-   键盘输入现在完全不驱动它；手柄按钮映射不受影响。
-3. **完全没有键位图的导入模型不再响应键盘**：这类模型此前会让爪子下压但画不出图；现在键盘输入
-   对它完全无动作，模型仍由指针、呼吸和眨眼驱动。这是本 ADR 的直接意图，但改变了观感。
-4. **`bongocat-overlay` 的预览工具仍持有自己的静态绑定表**（`preview_input_bindings`，停留在
-   ADR-0041 之前的形态），不感知键位图：`just preview gamepad` 仍会绑定 `A` 并让左爪下压，
-   与产品行为不同。它是人工诊断工具，本次未改；后续如要收敛，应与产品共用同一套绑定构造。
-5. **实机观感未验证**：本次只跑自动化契约，未在 Windows/macOS 实机上逐键确认。
+1. **A key has no action when only the other hand has an image**: side strictness is an existing contract, and "binding" and "drawing" now agree on this point too — if a model puts keypad artwork in `right-keys`, it is unreachable under the left-hand binding (same as ADR-0040 decision 3).
+2. **The preset `gamepad` model no longer responds to any keyboard key**: it has no keyboard key images (it previously drew no keyboard layers either), so keyboard input now does nothing to it; gamepad button mapping is unaffected.
+3. **Imported models with no key images at all no longer respond to the keyboard**: such models used to lower the paw but draw nothing; now keyboard input has no action on them at all, while the model is still driven by the pointer, breathing, and blinking. This is the direct intent of this ADR, but it changes the look and feel.
+4. **The `bongocat-overlay` preview tool still holds its own static binding table** (`preview_input_bindings`, frozen in its pre-ADR-0041 shape) and is unaware of key images: `just preview gamepad` still binds `A` and lowers the left paw, unlike product behavior. It is a manual diagnostic tool and was not changed here; if it is to converge later, it should share the product's binding construction.
+5. **On-device look and feel is unverified**: only automated contracts were run; no per-key confirmation was done on real Windows/macOS hardware.
 
-## 验证
+## Verification
 
-已完成（2026-09-17，本机 Windows / x86_64-pc-windows-msvc）：
+Completed (2026-09-17, local Windows / x86_64-pc-windows-msvc):
 
-- `bongocat-live2d-render` 资源 contract 与 `bongocat-live2d` 集成测试：
-  `key_image_inventory_lists_exactly_the_assets_the_renderer_loads` 对三个预置模型断言清单与
-  `load_key_assets` 加载到的 (side, name) 集合逐侧相等（"报告"与"绘制"同源）；
-  `a_shipped_model_can_draw_only_the_keys_it_ships_artwork_for` 断言 `standard` 能画 `KeyA`、
-  `Delete`、功能键（`Fn`）、小键盘数字（回退 `Num*`）、小键盘 Enter（回退 `Enter`），不能画
-  `.`、`-`、`PrintScreen`、`NumLock`、小键盘 `.`、小键盘 `=` 与方向键（含 `right-keys` 不存在），
-  并断言 `keyboard` 的右手方向键可画、`gamepad` 连 `KeyA` 都不可画。
-- `bongocat-app` `--lib` 125 测试（新增 1，改写 3）：
-  `a_key_the_active_model_cannot_draw_never_moves_the_paw` 启动真实渲染应用、激活预置
-  `standard`，断言按下 `A`（有 `KeyA.png`）、左 `Shift`（`ShiftLeft.png`）与右 `Meta`
-  （无 `MetaRight.png`，回退共享 `Meta.png`）都置 `left_hand_down` 并进入 `key_presses`，而按下
-  `.`（无 `Dot.png`）既不置爪也不产生按键 press；
-  `keyboard_models_bind_every_drawable_key_of_the_standard_layout` 断言绑定等于"静态表 ∩ 模型
-  键位图"，**遍历两个平台 adapter 的产出并集**（`0x04..=0x65` ∪ `{0x67}` ∪ `0x68..=0x73` ∪
-  `0xe0..=0xe7`，见 ADR-0041 事实 4 修订），并对 `KeyA`/`Num1`/`Delete`/小键盘 1/小键盘 Enter/
-  左右 `Shift`/`Alt`/`Control`/`Meta` 为真、`.`/`PrintScreen`/`NumLock`/小键盘 `.` 为假做逐条
-  抽查；功能键用例改为断言 `PrintScreen` 不再绑定（无图），
-  `installed_models_get_default_keyboard_bindings` 断言 `gamepad` 预置不绑任何键盘键、手柄按钮
-  映射不变。
-- `just check` 的六道门全过：`cargo fmt --all -- --check`；
-  `cargo clippy --locked --workspace --all-targets --all-features --exclude bongocat-app -- -D warnings`；
-  `cargo clippy --locked -p bongocat-app --all-targets --features storage-test-injection -- -D warnings`；
-  `cargo clippy --locked -p bongocat-app --all-targets --features production -- -D warnings`；
-  `cargo test --locked --workspace`；`cargo check --locked --workspace --release`。
+- `bongocat-live2d-render` resource contracts and `bongocat-live2d` integration tests:
+  `key_image_inventory_lists_exactly_the_assets_the_renderer_loads` asserts, for all three preset models, that the inventory and the (side, name) set loaded by `load_key_assets` are equal per side ("reporting" and "drawing" share one source);
+  `a_shipped_model_can_draw_only_the_keys_it_ships_artwork_for` asserts that `standard` can draw `KeyA`, `Delete`, function keys (`Fn`), keypad digits (fallback `Num*`), and keypad Enter (fallback `Enter`), cannot draw `.`, `-`, `PrintScreen`, `NumLock`, keypad `.`, keypad `=`, or arrow keys (including that `right-keys` does not exist), and asserts that `keyboard`'s right-hand arrow keys are drawable and `gamepad` cannot even draw `KeyA`.
+- `bongocat-app` `--lib` 125 tests (1 added, 3 rewritten):
+  `a_key_the_active_model_cannot_draw_never_moves_the_paw` starts the real render application, activates the preset `standard` model, and asserts that pressing `A` (`KeyA.png` present), left `Shift` (`ShiftLeft.png`), and right `Meta` (no `MetaRight.png`, falling back to shared `Meta.png`) all set `left_hand_down` and enter `key_presses`, while pressing `.` (no `Dot.png`) neither sets the paw nor produces a key press;
+  `keyboard_models_bind_every_drawable_key_of_the_standard_layout` asserts the binding equals "static table ∩ model key images", **walking the union of both platform adapters' output** (`0x04..=0x65` ∪ `{0x67}` ∪ `0x68..=0x73` ∪ `0xe0..=0xe7`, see the ADR-0041 fact 4 revision), with spot checks that `KeyA`/`Num1`/`Delete`/keypad 1/keypad Enter/left and right `Shift`/`Alt`/`Control`/`Meta` are true and `.`/`PrintScreen`/`NumLock`/keypad `.` are false; the function-key case was changed to assert that `PrintScreen` is no longer bound (no image), and `installed_models_get_default_keyboard_bindings` asserts that the preset `gamepad` binds no keyboard keys and the gamepad button mapping is unchanged.
+- All six gates of `just check` passed: `cargo fmt --all -- --check`; `cargo clippy --locked --workspace --all-targets --all-features --exclude bongocat-app -- -D warnings`; `cargo clippy --locked -p bongocat-app --all-targets --features storage-test-injection -- -D warnings`; `cargo clippy --locked -p bongocat-app --all-targets --features production -- -D warnings`; `cargo test --locked --workspace`; `cargo check --locked --workspace --release`.
 
-**未运行**：Windows/macOS 实机按键与观感确认、UI 实机点击、真实社区模型回归。
+**Not run**: real Windows/macOS key presses and visual confirmation, real UI clicks, regression with real community models.

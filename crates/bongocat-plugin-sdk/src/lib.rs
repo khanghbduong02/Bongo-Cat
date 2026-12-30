@@ -166,7 +166,7 @@ pub struct PluginMetadata {
     pub entry: String,
     pub icon: PluginIcon,
     pub capabilities: Vec<Capability>,
-    /// Per-locale name and description; currently only `zh-CN` is served.
+    /// Per-locale name and description; currently only `vi-VN` is served.
     ///
     /// [`Self::name`] and [`Self::description`] are the English copy and are
     /// never repeated here, so one language has exactly one source.
@@ -259,7 +259,7 @@ impl PluginMetadata {
     /// declares its translated catalogs, keeping the card and controls aligned.
     pub fn view_locale(&self, locale: &str) -> &'static str {
         if localized_entry(&self.localizations, locale).is_some() {
-            "zh-CN"
+            "vi-VN"
         } else {
             DEFAULT_LOCALE
         }
@@ -267,10 +267,10 @@ impl PluginMetadata {
 }
 
 /// Plugins follow the application's resolved language, without a separate
-/// preference. Only Simplified Chinese and English are currently supported.
+/// preference. Only Vietnamese and English are currently supported.
 pub fn plugin_locale(locale: &str) -> &'static str {
-    if locale.replace('_', "-").eq_ignore_ascii_case("zh-CN") {
-        "zh-CN"
+    if locale.replace('_', "-").eq_ignore_ascii_case("vi-VN") {
+        "vi-VN"
     } else {
         DEFAULT_LOCALE
     }
@@ -293,18 +293,18 @@ pub fn localized_copy<'a>(
     })
 }
 
-/// Only a complete Simplified Chinese entry overrides the English fallback.
+/// Only a complete Vietnamese entry overrides the English fallback.
 fn localized_entry<'a>(
     localizations: &'a BTreeMap<String, PluginCopy>,
     locale: &str,
 ) -> Option<&'a PluginCopy> {
-    if plugin_locale(locale) != "zh-CN" {
+    if plugin_locale(locale) != "vi-VN" {
         return None;
     }
     localizations
         .iter()
         .find(|(tag, copy)| {
-            plugin_locale(tag) == "zh-CN"
+            plugin_locale(tag) == "vi-VN"
                 && !copy.name.trim().is_empty()
                 && !copy.description.trim().is_empty()
         })

@@ -1,6 +1,6 @@
 # Contributing to BongoCat
 
-English | [简体中文](CONTRIBUTING.zh-CN.md)
+English | [Tiếng Việt](CONTRIBUTING.vi-VN.md)
 
 Thank you for helping improve BongoCat. Please keep contributions focused, understandable, and
 supported by repeatable verification.
@@ -10,7 +10,7 @@ supported by repeatable verification.
 - Search existing issues and pull requests before opening a new one.
 - For a substantial behavior change, discuss the user need and intended result before implementation.
 - Keep unrelated cleanup and formatting out of the same change.
-- When changing a user- or contributor-facing document, update its English and Simplified Chinese
+- When changing a user- or contributor-facing document, update its English and Vietnamese
   counterpart in the same change.
 - Keep public documentation focused on product behavior and workflows. Internal project labels,
   migration narratives, implementation-stack emphasis, and source filenames do not belong in public
@@ -101,7 +101,7 @@ A pull request should explain:
 - screenshots or recordings when behavior is visual.
 
 If a change affects user-visible behavior, defaults, compatibility, supported platforms, or upgrade
-guidance, update both `CHANGELOG.md` and `CHANGELOG.zh-CN.md` unless maintainers decide otherwise.
+guidance, update both `CHANGELOG.md` and `CHANGELOG.vi-VN.md` unless maintainers decide otherwise.
 
 ## Privacy and security
 

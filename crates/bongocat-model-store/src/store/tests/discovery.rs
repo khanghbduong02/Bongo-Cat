@@ -12,8 +12,8 @@ fn nested_discovery_finds_valid_models_in_path_order_and_imports_only_their_root
     let data = tempdir().unwrap();
     let store = model_store(data.path());
     let sources = tempdir().unwrap();
-    let a = sources.path().join("a/deeper/同名");
-    let b = sources.path().join("b/同名");
+    let a = sources.path().join("a/deeper/trùng tên");
+    let b = sources.path().join("b/trùng tên");
     discoverable_package(&b);
     discoverable_package(&a);
     write_package_directory(&sources.path().join("no-key-art"));
@@ -25,8 +25,8 @@ fn nested_discovery_finds_valid_models_in_path_order_and_imports_only_their_root
     fs::write(sources.path().join("README.txt"), b"collection notes").unwrap();
     let candidates = store.discover_sources(sources.path()).unwrap();
     assert_eq!(candidates.len(), 3);
-    assert_eq!(candidates[0].relative_path, Path::new("a/deeper/同名"));
-    assert_eq!(candidates[1].relative_path, Path::new("b/同名"));
+    assert_eq!(candidates[0].relative_path, Path::new("a/deeper/trùng tên"));
+    assert_eq!(candidates[1].relative_path, Path::new("b/trùng tên"));
     assert_eq!(candidates[2].relative_path, Path::new("broken/valid-child"));
     assert_store_holds_no_entries(&store);
     for (index, candidate) in candidates.iter().enumerate() {
@@ -48,7 +48,7 @@ fn a_single_deep_model_is_one_candidate_and_a_direct_package_stays_one_root() {
     let data = tempdir().unwrap();
     let store = model_store(data.path());
     let sources = tempdir().unwrap();
-    let source = sources.path().join("one/two/three/猫");
+    let source = sources.path().join("one/two/three/mèo");
     discoverable_package(&source);
     let found = store.discover_sources(sources.path()).unwrap();
     assert_eq!(found.len(), 1);

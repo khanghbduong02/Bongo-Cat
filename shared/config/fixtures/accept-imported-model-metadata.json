@@ -40,7 +40,7 @@
     "imported_models": [
       {
         "id": "cat",
-        "title": "我的手柄模型",
+        "title": "Mô hình tay cầm của tôi",
         "input_mode": "gamepad"
       }
     ],

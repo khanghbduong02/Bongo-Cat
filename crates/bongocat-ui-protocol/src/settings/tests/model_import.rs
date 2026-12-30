@@ -5,9 +5,12 @@ use super::*;
 #[test]
 fn model_source_display_names_are_extension_aware_but_never_panic() {
     assert_eq!(
-        model_source_display_name(&PathBuf::from("/models/我的猫 · 标准模式.zip"), false,)
-            .as_deref(),
-        Some("我的猫 · 标准模式")
+        model_source_display_name(
+            &PathBuf::from("/models/Mèo của tôi · Chế độ tiêu chuẩn.zip"),
+            false,
+        )
+        .as_deref(),
+        Some("Mèo của tôi · Chế độ tiêu chuẩn")
     );
     // The extension match is case-insensitive and never assumed to be ASCII
     // adjacent: a name ending in four bytes of a multi-byte character must
@@ -17,8 +20,8 @@ fn model_source_display_names_are_extension_aware_but_never_panic() {
         Some("ARCHIVE")
     );
     assert_eq!(
-        model_source_display_name(&PathBuf::from("/models/猫猫猫"), false).as_deref(),
-        Some("猫猫猫")
+        model_source_display_name(&PathBuf::from("/models/mèo mèo mèo"), false).as_deref(),
+        Some("mèo mèo mèo")
     );
     assert_eq!(
         model_source_display_name(&PathBuf::from("/models/model.moc3"), false).as_deref(),

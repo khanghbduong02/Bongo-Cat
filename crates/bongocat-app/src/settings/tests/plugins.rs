@@ -91,7 +91,7 @@ fn plugins_follow_application_language_before_windows_open_and_after_restart() {
     let layout = StorageLayout::under(base.path(), crate::BUILD_ENVIRONMENT);
     let mut application = Application::start_with_layout(layout.clone()).unwrap();
     application
-        .set_language(bongocat_config::Language::ChineseSimplified)
+        .set_language(bongocat_config::Language::Vietnamese)
         .unwrap();
     let plugin_store = tempdir().unwrap();
     install_into(plugin_store.path(), &package);
@@ -99,26 +99,26 @@ fn plugins_follow_application_language_before_windows_open_and_after_restart() {
     let plugin_client = plugins.client();
     application.attach_plugin_service(plugin_client.clone());
     plugin_client.set_enabled_blocking(PLUGIN_ID, true).unwrap();
-    assert_start_label(&plugin_client, "开始");
+    assert_start_label(&plugin_client, "Bắt đầu");
 
     let settings = ApplicationSettingsService::start(application).unwrap();
     let client = settings.client();
     let initial = client.read_snapshot_blocking().unwrap();
     let mut current = initial.clone();
     let mut stale_revision = None;
-    // Plugins serve Simplified Chinese and English only, so every other
-    // application language reads English.
+    // Plugins serve Vietnamese and English only, so every other application
+    // language reads English.
     for (language, label) in [
         (SettingsLanguage::English, "Start"),
+        (SettingsLanguage::ChineseSimplified, "Start"),
         (SettingsLanguage::ChineseTraditional, "Start"),
         (SettingsLanguage::Arabic, "Start"),
-        (SettingsLanguage::Vietnamese, "Start"),
+        (SettingsLanguage::Vietnamese, "Bắt đầu"),
         (SettingsLanguage::Portuguese, "Start"),
         (SettingsLanguage::Korean, "Start"),
         (SettingsLanguage::French, "Start"),
         (SettingsLanguage::Russian, "Start"),
         (SettingsLanguage::System, "Start"),
-        (SettingsLanguage::ChineseSimplified, "开始"),
     ] {
         current = client
             .set_language_blocking(current.config_revision.unwrap(), language)
@@ -135,7 +135,7 @@ fn plugins_follow_application_language_before_windows_open_and_after_restart() {
             .code(),
         SettingsErrorCode::SnapshotOutdated
     );
-    assert_start_label(&plugin_client, "开始");
+    assert_start_label(&plugin_client, "Bắt đầu");
     let occupied = layout.config.with_extension("json.tmp");
     fs::create_dir(&occupied).unwrap();
     assert_eq!(
@@ -150,12 +150,12 @@ fn plugins_follow_application_language_before_windows_open_and_after_restart() {
         client.read_snapshot_blocking().unwrap().language,
         current.language
     );
-    assert_start_label(&plugin_client, "开始");
+    assert_start_label(&plugin_client, "Bắt đầu");
     plugin_client
         .set_enabled_blocking(PLUGIN_ID, false)
         .unwrap();
     plugin_client.set_enabled_blocking(PLUGIN_ID, true).unwrap();
-    assert_start_label(&plugin_client, "开始");
+    assert_start_label(&plugin_client, "Bắt đầu");
     client.shutdown_blocking().unwrap();
     settings.join().unwrap();
     plugins.shutdown().unwrap();
@@ -163,7 +163,7 @@ fn plugins_follow_application_language_before_windows_open_and_after_restart() {
     let (plugins, _) = PluginService::start(plugin_store.path(), 4).unwrap();
     let mut application = Application::start_with_layout(layout).unwrap();
     application.attach_plugin_service(plugins.client());
-    assert_start_label(&plugins.client(), "开始");
+    assert_start_label(&plugins.client(), "Bắt đầu");
     application.shutdown().unwrap();
     plugins.shutdown().unwrap();
 }

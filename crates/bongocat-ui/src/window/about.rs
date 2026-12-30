@@ -7,7 +7,8 @@ use gpui_kit::component::Sizable as _;
 /// from a snapshot. They are passed through the platform adapter's HTTPS-only
 /// URL validator before the operating system is asked to open them.
 pub(super) const PROJECT_SOURCE_URL: &str = "https://github.com/khanghbduong02/Bongo-Cat";
-pub(super) const FEEDBACK_URL: &str = "https://github.com/khanghbduong02/Bongo-Cat/issues/new/choose";
+pub(super) const FEEDBACK_URL: &str =
+    "https://github.com/khanghbduong02/Bongo-Cat/issues/new/choose";
 
 /// Every user-visible string on the About page belongs to this small contract.
 /// Keeping it beside the page assembly makes the settings smoke check cover

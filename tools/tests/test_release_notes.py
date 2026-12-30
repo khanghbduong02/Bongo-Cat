@@ -24,7 +24,7 @@ class ReleaseNotesTests(unittest.TestCase):
             },
         )
 
-    def test_render_uses_changelog_entries_english_then_chinese(self):
+    def test_render_uses_changelog_entries_english_then_vietnamese(self):
         rendered = notes.render(ROOT, "v1.0.0")
         self.assertTrue(rendered.startswith("## Changelog\n\n### Input Source\n"))
         self.assertIn(
@@ -32,10 +32,10 @@ class ReleaseNotesTests(unittest.TestCase):
             "- Added the Input Source plugin, showing the current input source in real time.",
             rendered,
         )
-        self.assertIn("\n\n---\n\n## 更新日志\n\n### 输入法状态\n", rendered)
+        self.assertIn("\n\n---\n\n## Lịch sử thay đổi\n\n### Nguồn nhập\n", rendered)
         self.assertIn(
-            "#### ✨ 新功能\n\n"
-            "- 新增输入法状态插件，实时显示当前使用的输入法。",
+            "#### ✨ Tính năng\n\n"
+            "- Thêm plugin Nguồn nhập, hiển thị nguồn nhập hiện tại theo thời gian thực.",
             rendered,
         )
         self.assertNotIn("Published independently", rendered)
@@ -49,9 +49,9 @@ class ReleaseNotesTests(unittest.TestCase):
 
     def test_plugin_changelogs_live_beside_plugin_sources(self):
         self.assertTrue((ROOT / "plugins" / "CHANGELOG.md").is_file())
-        self.assertTrue((ROOT / "plugins" / "CHANGELOG.zh-CN.md").is_file())
+        self.assertTrue((ROOT / "plugins" / "CHANGELOG.vi-VN.md").is_file())
         self.assertTrue((ROOT / "CHANGELOG.md").is_file())
-        self.assertTrue((ROOT / "CHANGELOG.zh-CN.md").is_file())
+        self.assertTrue((ROOT / "CHANGELOG.vi-VN.md").is_file())
 
     def test_unknown_plugin_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:

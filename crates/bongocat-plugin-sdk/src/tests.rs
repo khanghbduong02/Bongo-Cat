@@ -44,7 +44,7 @@ fn inline_status_icons_are_bounded_and_round_trip_without_paths() {
     assert!(!StatusIcon::Rgba(multitone).is_template());
     for icon in [
         StatusIcon::Rgba(vec![255; 4096]),
-        StatusIcon::Badge("拼音".into()),
+        StatusIcon::Badge("VI".into()),
     ] {
         let view = PluginView {
             nodes: vec![UiNode::IconText {
@@ -160,17 +160,17 @@ fn localized_metadata() -> PluginMetadata {
         capabilities: vec![Capability::LocalizedViewsV1],
         localizations: BTreeMap::from([
             (
-                "zh-CN".to_owned(),
+                "vi-VN".to_owned(),
                 PluginCopy {
-                    name: "番茄时钟".into(),
-                    description: "专注计时器".into(),
+                    name: "Đồng hồ Pomodoro".into(),
+                    description: "Bộ hẹn giờ tập trung".into(),
                 },
             ),
             (
-                "zh-TW".to_owned(),
+                "fr-FR".to_owned(),
                 PluginCopy {
-                    name: "番茄鐘".into(),
-                    description: "專注計時器".into(),
+                    name: "Minuteur".into(),
+                    description: "Minuteur de concentration".into(),
                 },
             ),
         ]),
@@ -178,27 +178,18 @@ fn localized_metadata() -> PluginMetadata {
 }
 
 #[test]
-fn plugins_serve_only_simplified_chinese_and_english() {
+fn plugins_serve_only_vietnamese_and_english() {
     let metadata = localized_metadata();
-    for locale in ["zh-CN", "zh_cn", "ZH-cn"] {
-        assert_eq!(plugin_locale(locale), "zh-CN");
-        assert_eq!(metadata.view_locale(locale), "zh-CN");
-        assert_eq!(metadata.localized_copy(locale), ("番茄时钟", "专注计时器"));
+    for locale in ["vi-VN", "vi_vn", "VI-vn"] {
+        assert_eq!(plugin_locale(locale), "vi-VN");
+        assert_eq!(metadata.view_locale(locale), "vi-VN");
+        assert_eq!(
+            metadata.localized_copy(locale),
+            ("Đồng hồ Pomodoro", "Bộ hẹn giờ tập trung")
+        );
     }
     for locale in [
-        "en-US",
-        "en-GB",
-        "zh-TW",
-        "zh-Hant",
-        "zh",
-        "zh-Hans-CN",
-        "ar-SA",
-        "vi-VN",
-        "pt-BR",
-        "ko-KR",
-        "fr-FR",
-        "",
-        "unknown",
+        "en-US", "en-GB", "zh-CN", "zh-TW", "ar-SA", "pt-BR", "ko-KR", "fr-FR", "", "unknown",
     ] {
         assert_eq!(plugin_locale(locale), DEFAULT_LOCALE);
         assert_eq!(metadata.view_locale(locale), DEFAULT_LOCALE);
@@ -213,21 +204,21 @@ fn plugins_serve_only_simplified_chinese_and_english() {
 fn an_incomplete_translation_falls_back_for_the_entire_plugin() {
     for copy in [
         PluginCopy {
-            name: "番茄时钟".into(),
+            name: "Đồng hồ Pomodoro".into(),
             description: " ".into(),
         },
         PluginCopy {
             name: "".into(),
-            description: "专注计时器".into(),
+            description: "Bộ hẹn giờ tập trung".into(),
         },
     ] {
         let metadata = PluginMetadata {
-            localizations: [("zh-CN".into(), copy)].into(),
+            localizations: [("vi-VN".into(), copy)].into(),
             ..localized_metadata()
         };
-        assert_eq!(metadata.view_locale("zh-CN"), DEFAULT_LOCALE);
+        assert_eq!(metadata.view_locale("vi-VN"), DEFAULT_LOCALE);
         assert_eq!(
-            metadata.localized_copy("zh-CN"),
+            metadata.localized_copy("vi-VN"),
             ("Pomodoro", "A focus timer")
         );
     }
@@ -239,11 +230,11 @@ fn an_incomplete_translation_falls_back_for_the_entire_plugin() {
 #[test]
 fn a_partial_locale_entry_is_not_a_valid_manifest() {
     let mut manifest = serde_json::to_value(localized_metadata()).unwrap();
-    manifest["localizations"]["zh-CN"] = serde_json::json!({ "name": "番茄时钟" });
+    manifest["localizations"]["vi-VN"] = serde_json::json!({ "name": "Đồng hồ Pomodoro" });
     assert!(serde_json::from_value::<PluginMetadata>(manifest.clone()).is_err());
-    manifest["localizations"]["zh-CN"] = serde_json::json!({
-        "name": "番茄时钟",
-        "description": "专注计时器",
+    manifest["localizations"]["vi-VN"] = serde_json::json!({
+        "name": "Đồng hồ Pomodoro",
+        "description": "Bộ hẹn giờ tập trung",
         "extra": "not part of the contract",
     });
     assert!(serde_json::from_value::<PluginMetadata>(manifest).is_err());
@@ -267,7 +258,10 @@ fn a_manifest_round_trips_through_its_manifest_file() {
     let bytes = serde_json::to_vec(&metadata).unwrap();
     let decoded: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
     assert_eq!(decoded["name"], "Pomodoro");
-    assert_eq!(decoded["localizations"]["zh-CN"]["name"], "番茄时钟");
+    assert_eq!(
+        decoded["localizations"]["vi-VN"]["name"],
+        "Đồng hồ Pomodoro"
+    );
     assert_eq!(
         serde_json::from_slice::<PluginMetadata>(&bytes).unwrap(),
         metadata

@@ -10,9 +10,9 @@
     "icon": { "type": "local_image", "value": "resources/icon.png" },
     "capabilities": ["configuration", "input_events_v1", "localized_views_v1"],
     "localizations": {
-      "zh-CN": {
-        "name": "按键音效",
-        "description": "为键盘和鼠标操作添加生动的声音反馈，让每次交互更有趣。"
+      "vi-VN": {
+        "name": "Âm thanh bàn phím",
+        "description": "Thêm phản hồi âm thanh sống động cho thao tác bàn phím và chuột, giúp mỗi lần tương tác thú vị hơn."
       }
     }
   }

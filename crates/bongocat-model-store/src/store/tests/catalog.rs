@@ -31,7 +31,7 @@ fn catalog_and_delete_never_follow_an_installed_symlink() {
 fn catalog_survives_platform_metadata_in_the_store_root() {
     let data = tempdir().expect("data root");
     let store = model_store(data.path());
-    let fixture = fixture("非 ASCII 模型");
+    let fixture = fixture("Mô hình không ASCII");
     store
         .import(ModelId::parse("alpha").expect("model id"), &fixture)
         .expect("import alpha");
@@ -51,7 +51,7 @@ fn catalog_survives_platform_metadata_in_the_store_root() {
 fn catalog_skips_foreign_entries_without_hiding_the_remaining_models() {
     let data = tempdir().expect("data root");
     let store = model_store(data.path());
-    let fixture = fixture("非 ASCII 模型");
+    let fixture = fixture("Mô hình không ASCII");
     store
         .import(ModelId::parse("alpha").expect("model id"), &fixture)
         .expect("import alpha");
@@ -79,14 +79,14 @@ fn catalog_skips_foreign_entries_without_hiding_the_remaining_models() {
 fn catalog_is_sorted_and_reports_corrupt_packages_without_hiding_valid_models() {
     let data = tempdir().expect("data root");
     let store = model_store(data.path());
-    let fixture = fixture("非 ASCII 模型");
+    let fixture = fixture("Mô hình không ASCII");
     store
         .import(ModelId::parse("zeta").expect("model id"), &fixture)
         .expect("import zeta");
     let alpha = store
         .import(ModelId::parse("alpha").expect("model id"), &fixture)
         .expect("import alpha");
-    fs::remove_file(alpha.root().join("模型 数据.moc3")).expect("corrupt alpha");
+    fs::remove_file(alpha.root().join("dữ liệu mô hình.moc3")).expect("corrupt alpha");
 
     let catalog = store.list().expect("catalog");
     assert_eq!(catalog.entries.len(), 2);

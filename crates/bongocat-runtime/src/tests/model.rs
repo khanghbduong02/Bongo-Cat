@@ -15,7 +15,7 @@ fn runtime_owns_the_committed_installed_model() {
         store
             .import(
                 ModelId::parse("unicode").expect("model id"),
-                repository_root().join("shared/fixtures/model-fixtures/cases/非 ASCII 模型"),
+                repository_root().join("shared/fixtures/model-fixtures/cases/Mô hình không ASCII"),
             )
             .expect("installed model"),
     );
@@ -155,7 +155,7 @@ fn cpu_and_gpu_model_failures_preserve_the_active_model_and_bindings() {
         store
             .import(
                 ModelId::parse("broken").expect("model id"),
-                repository_root().join("shared/fixtures/model-fixtures/cases/非 ASCII 模型"),
+                repository_root().join("shared/fixtures/model-fixtures/cases/Mô hình không ASCII"),
             )
             .expect("install structurally valid model"),
     );

@@ -135,9 +135,9 @@ fn card_tooltips_and_icons_follow_locale_and_timer_state_over_real_pipes() {
         state: Vec::new(),
     });
     for (locale, start, pause, restart) in [
-        ("zh-CN", "开始", "暂停", "重新计时"),
+        ("vi-VN", "Bắt đầu", "Tạm dừng", "Đặt lại"),
         ("en-US", "Start", "Pause", "Restart"),
-        ("zh-TW", "Start", "Pause", "Restart"),
+        ("zh-CN", "Start", "Pause", "Restart"),
         ("fr-FR", "Start", "Pause", "Restart"),
     ] {
         let idle = send(HostMessage::Locale {

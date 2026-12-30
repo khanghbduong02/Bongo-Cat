@@ -1,304 +1,160 @@
-# ADR-0037: 在应用内导入 BongoCatMver 模型
+# ADR-0037: Importing BongoCatMver models inside the app
 
-状态：已接受（2026-09-17）
-依赖：ADR-0030（先复用既有方案）、ADR-0036（模型来源按内容识别、压缩包与目录共用校验；
-**该 ADR 已于 2026-09-22 撤回**）、ADR-0011（渐进实现与发布门禁）、ADR-0060（model/store 边界）、
-ADR-0065（模型模式元数据与卡片 Badge）
+Status: Accepted (2026-09-17)
+Depends on: ADR-0030 (reuse existing solutions first), ADR-0036 (identify model sources by content, shared validation for archives and directories; **that ADR was withdrawn on 2026-09-22**), ADR-0011 (progressive implementation and release gates), ADR-0060 (model/store boundary), ADR-0065 (model mode metadata and card badge)
 
-修订（2026-09-22）：ADR-0036 撤回后，本文**决策 4「归档来源不解压」**连同它描述的
-`ArchivePlan` / `MverSource::Archive` 一并失去实现——Mver 源现在只从用户选中的文件夹就地读取，
-`MverSource` 退化为一个持有已 canonicalize 根路径的 struct。其余决策（转换边界、多模型产出、
-键位图合成、重编码、诊断码）**全部不变**。归档侧的读取上限逻辑（用声明大小在解压前判定）随实现
-删除，但 `LEGACY_RESOURCE_MAXIMUM_BYTES` 仍然约束目录侧的单次读入。
+Revision (2026-09-22): after ADR-0036 was withdrawn, **decision 4 "do not extract archive sources"** in this document, along with the `ArchivePlan` / `MverSource::Archive` it described, lost its implementation — Mver sources are now read in place only from a folder selected by the user, and `MverSource` has degraded to a struct holding a canonicalized root path. The other decisions (conversion boundary, multiple model outputs, key-image composition, re-encoding, diagnostic codes) are **all unchanged**. The archive-side read-limit logic (using declared sizes before extraction) was deleted with the implementation, but `LEGACY_RESOURCE_MAXIMUM_BYTES` still constrains a single read on the directory side.
 
-## 背景
+## Background
 
-`Bongo-Cat-Mver` 是 BongoCat 的上游原版实现（`docs/migration/bongo-cat-mver-reference.md`
-固定了参考 commit）。它的模型格式与 BongoCat 不同，而且在两处不一致：
+`Bongo-Cat-Mver` is the upstream original implementation of BongoCat (`docs/migration/bongo-cat-mver-reference.md` pins the reference commit). Its model format differs from BongoCat's, and in two places:
 
 | | BongoCatMver | BongoCat |
 | --- | --- | --- |
-| Live2D 包位置 | `<源>/img/<模式>/cat_model/` | 包根（入口发现只看根目录） |
-| 键位图 | 每个键分成 `hand/*.png` 与 `keyboard/*.png` 两层，另有一张与模式一一对应的背景和封面 | 每个键一张合成图，按 HID usage 解析出的名字放在 `resources/{left-keys,right-keys}` |
-| 键位表 | 根 `config.json` 的 `standard`/`keyboard`/`gamepad` 三个 section | 无需键位表，模型只声明 Live2D 资源 |
-| 一个"模型" | 每种输入模式各自一个 Live2D 包 + 一套键位图 | 一个目录 = 一个模型 |
+| Live2D package location | `<source>/img/<mode>/cat_model/` | package root (entry discovery looks only at the root) |
+| Key images | each key split into two layers, `hand/*.png` and `keyboard/*.png`, plus a background and a cover matching each mode | one composited image per key, placed under `resources/{left-keys,right-keys}` using the name resolved from HID usage |
+| Key table | three sections `standard`/`keyboard`/`gamepad` in the root `config.json` | no key table; the model declares only Live2D resources |
+| One "model" | one Live2D package + one key-image set per input mode | one directory = one model |
 
-历史上这件事由外部工具 `BongoCat-Converter`（TypeScript/浏览器）完成：用户选中整个 Mver 应用
-文件夹，工具按模式产出 `BongoCat - <模式>` 目录，再在 BongoCat 里逐个导入。这要求用户离开产品、
-理解两个格式的差异、并在两次产物之间手动搬运文件。用户要求把这一步内置到产品里：导入时直接
-识别 BongoCatMver 模型并触发转换，转换产出的模型进入既有模型存储与管理流程。
+Historically this was done by an external tool, `BongoCat-Converter` (TypeScript/browser): the user selected the whole Mver application folder, the tool produced a `BongoCat - <mode>` directory per mode, and the user then imported each one into BongoCat. That required leaving the product, understanding the two formats, and manually moving files between the two outputs. The user asked for this step to be built into the product: import should detect a BongoCatMver model directly and trigger conversion, and the converted models should enter the existing model storage and management flow.
 
-三个只有看真实数据才会发现的事实决定了本 ADR 的形态：
+Three facts that only show up on real data shape this ADR:
 
-1. **三种模式的键位表不在同一个编码空间里。** `standard`/`keyboard` 用 Windows 虚拟键码
-   （`49` = `1`，`65` = `A`），`gamepad` 用 XInput 按键序号（`10` = 十字键左，`0` = A）。同一
-   个 `13` 在前者是 `Return`、在后者是十字键下。
-2. **一个源最多对应三个模型**，因为三种模式带的是三份不同的 `.moc3`（参考样本里分别是
-   `demomodel.moc3`/`demomodel2.moc3`/`demomodel3.moc3`），无法合并成一个包。
-3. **`gamepad.lefthand` 与 `righthand` 共用同一份 `keyboard` 图集**，右手的图集下标从左手的
-   长度继续（`lefthand.length + index`），而不是从 0 重新开始。
+1. **The key tables of the three modes are not in the same encoding space.** `standard`/`keyboard` use Windows virtual-key codes (`49` = `1`, `65` = `A`), while `gamepad` uses XInput button indices (`10` = D-pad left, `0` = A). The same `13` is `Return` in the former and D-pad down in the latter.
+2. **One source maps to at most three models**, because the three modes carry three different `.moc3` files (in the reference sample, `demomodel.moc3`/`demomodel2.moc3`/`demomodel3.moc3`), which cannot be merged into one package.
+3. **`gamepad.lefthand` and `righthand` share the same `keyboard` atlas**, and the right-hand atlas indices continue from the length of the left hand (`lefthand.length + index`) rather than restarting at 0.
 
-## 决策
+## Decisions
 
-### 1. 检测仍按内容识别，且要求两条独立证据
+### 1. Detection still works by content, and requires two independent pieces of evidence
 
-`ModelStore::inspect_source` 复用 ADR-0036 的 `detect_source_kind`（目录 / zip 签名），然后问该
-来源是否带 Mver 键位表。认定条件有两条，缺一不可：
+`ModelStore::inspect_source` reuses ADR-0036's `detect_source_kind` (directory / zip signature), then asks whether the source carries an Mver key table. Two conditions are required, both of them:
 
-* 根 `config.json` 存在且能解析成 legacy 的 section 形状；
-* 这些 section 里至少有一个模式真的在 `<资源根>/<模式>/cat_model/` 下**恰好**有一个
-  `.model3.json`。
+* the root `config.json` exists and parses into the legacy section shape;
+* at least one of those sections actually has **exactly** one `.model3.json` under `<resource root>/<mode>/cat_model/`.
 
-第二条让误判几乎不可能：转换后的 BongoCat 包把入口放在包根，不在 `cat_model/` 下，两者从外部
-无法混淆。`config.json` 读不到、或解析失败、或找不到任何带模型的模式，一律回退到普通包导入，
-由那条路径给出它自己的诊断——检测是**试探性**的，不负责报错。
+The second condition makes misdetection almost impossible: a converted BongoCat package puts its entry at the package root, not under `cat_model/`, so the two cannot be confused from the outside. If `config.json` is unreadable, fails to parse, or no mode with a model is found, it falls back to normal package import and lets that path produce its own diagnostic — detection is **tentative** and is not responsible for reporting errors.
 
-资源根优先取 `img/`（Mver 应用的实际布局），不存在时取源根本身，以容纳把模式文件夹直接摊在根上
-的模型包。
+The resource root prefers `img/` (the actual layout of an Mver application), and falls back to the source root when it does not exist, to accommodate model packages that place the mode folders directly at the root.
 
-修订（2026-09-25）：每个 Mver 转换条目现在在 `imported_models[].input_mode` 中持久化
-实际选中的 `standard`/`keyboard`/`gamepad` source section；该字段是模式事实，标题后缀只保留
-既有显示兼容语义。普通模型包则由 ModelStore 在 staging 提交前按 `left-keys`/`right-keys` 资源
-判定模式，判定失败直接拒绝导入。详情见 ADR-0065。
+Revision (2026-09-25): every Mver conversion entry now persists the actually selected `standard`/`keyboard`/`gamepad` source section in `imported_models[].input_mode`; that field is the mode fact, and the title suffix keeps only the existing display-compatibility semantics. For normal model packages, ModelStore determines the mode from `left-keys`/`right-keys` resources before committing staging, and rejects the import if that determination fails. See ADR-0065 for details.
 
-修订（2026-10-02，issue #1080）：「能解析成 legacy 的 section 形状」现在按该应用自己的读取端
-判定，不再按严格 JSON 判定。固定 commit 的 `CatUILauncher/data.cpp` 用 JsonCpp
-`CharReaderBuilder` 读 `config.json`，而其 `setDefaults()` 明确设置 `allowComments = true`
-（`jsoncpp.cpp` 的 `CharReaderBuilderDefaults`），因此 `//` 与 `/* */` 注释是这个格式接受的内容。
-带注释的键位表此前被严格读取拒绝，而检测是试探性的、拒绝不报错——文件夹被当成普通包，
-再以「模型包无效」结束，用户拿到的解释与模型本身无关。读取前先剔除字符串字面量之外的注释：
-字符串里的 `/` 是数据，`\"` 不结束字面量，块注释保留换行以免错误位置漂移，多字节字符不被
-拆分。放宽只到注释为止——不是 config 的文件仍然不是 config。
+Revision (2026-10-02, issue #1080): "parses into the legacy section shape" is now judged the way the application's own reader judges it, not by strict JSON. The pinned commit's `CatUILauncher/data.cpp` reads `config.json` with JsonCpp `CharReaderBuilder`, whose `setDefaults()` explicitly sets `allowComments = true` (`CharReaderBuilderDefaults` in `jsoncpp.cpp`), so `//` and `/* */` comments are content this format accepts. A key table with comments was previously rejected by the strict reader, and detection is tentative and reports no error on rejection — the folder was treated as a normal package and then ended with "invalid model package", so the explanation the user got had nothing to do with the model itself. Before reading, comments outside string literals are removed: `/` inside a string is data, `\"` does not end a literal, block comments keep their newlines so error positions do not drift, and multi-byte characters are not split. The relaxation goes only as far as comments — a file that is not config is still not config.
 
-同一次修订：转换逐字节复制模式的 Live2D 包这一约定，增加一个唯一例外。issue #1080 的真实模型
-在 `keyboard` 模式的 model3.json 里声明了 `Sound: live2d_motion1.flac`，而整个包里没有任何
-flac 文件——该模式是从 Cubism 官方 `demomodel2` 示例包改装的，留下了示例的音频名，Mver 实际
-从自己的每模式 `sounds/` 列表播放音效。保留这个名字会让整个模式过不了包校验（ADR-0060 的
-引用必须解析），丢掉它不损失任何东西。因此沿用决策 5 的既有判断（"少一张键位图不等于这个模型
-不可用"），转换时以源实际携带的文件集合判定悬空并丢弃该 `Sound` 键，其余内容保持不变。**只
-丢弃缺失的引用**：无法规范化的引用（越出包根、绝对路径）保持原样，交由包校验报告，不因为
-转换而抹掉一条路径安全发现；没有悬空引用时 entry 逐字节不变。这条修订只在 Mver 转换路径
-生效，普通包导入的引用校验不变严格。
+In the same revision, the convention that conversion copies a mode's Live2D package byte for byte gained one single exception. The real model in issue #1080 declared `Sound: live2d_motion1.flac` in the `keyboard` mode's model3.json, while the whole package contained no flac file — that mode was adapted from the official Cubism `demomodel2` sample package and left behind the sample's audio name; Mver actually plays sounds from its own per-mode `sounds/` list. Keeping that name would fail the whole mode's package validation (references must resolve per ADR-0060), and dropping it loses nothing. So it follows decision 5's existing judgment ("one missing key image does not mean this model is unusable"): during conversion, dangling references are determined from the set of files the source actually carries and that `Sound` key is discarded, with everything else unchanged. **Only missing references are discarded**: references that cannot be normalized (escaping the package root, absolute paths) are kept as-is and handed to package validation to report, so a path-safety finding is not erased by conversion; when there is no dangling reference, the entry is unchanged byte for byte. This revision applies only to the Mver conversion path; reference validation for normal package import is not relaxed.
 
-### 2. 一个源产出多个模型，每个模型独立安装
+### 2. One source produces multiple models, each installed independently
 
-每个模式转换成一个 BongoCat 包，各自分配一个随机 UUID v4 存储键，各自写一条
-`imported_models` 元数据记录和对应的 `input_mode`，因此三种模式成为模型列表里三个可以独立
-启用、改名、删除的普通条目。模式值来自本次导入选择的 legacy section，不从转换后目录形状
-或标题反推。
+Each mode converts into one BongoCat package, each allocated a random UUID v4 storage key, and each writing one `imported_models` metadata record and its matching `input_mode`, so the three modes become three ordinary entries in the model list that can be enabled, renamed and deleted independently. The mode value comes from the legacy section selected for this import, not inferred back from the converted directory shape or the title.
 
-**逐模式提交**，不做整体回滚：某个模式的键位图损坏时，已经转换成功的模式保留下来。理由是这些
-模型彼此独立，把已经转换成功的模式一起丢弃比留下一个用户可重试的部分结果更糟。
+**Commit per mode**, with no whole-operation rollback: if one mode's key images are corrupt, modes that already converted successfully are kept. The reason is that these models are independent of each other; discarding successfully converted modes together is worse than leaving a partial result the user can retry.
 
-标题是「用户标题 · 本地化模式名」（`我的猫 · 标准模式`），即社区导出模型已经在用的命名。模式名
-在**截断之后再拼接**：模式名是三个模型之间唯一的区别，长来源名不能把它挤掉，所以先按标题上限
-减去后缀长度裁剪来源名。
+The title is "user title · localized mode name" (`My Cat · Standard Mode`), the same naming community-exported models already use. The mode name is **appended after truncation**: the mode name is the only difference between the three models, and a long source name must not push it out, so the source name is trimmed to the title limit minus the suffix length first.
 
-### 3. 转换写进 store 自己的 staging，与包来源共用提交尾部
+### 3. Conversion writes into the store's own staging, sharing the commit tail with package sources
 
-`ModelStore` 的导入尾部（`PreparedModel::prepare` 校验 + 单次 `rename` 提交 + 失败清理 staging）
-被抽成 `commit_installed_staging`，目录复制、归档解压与 legacy 转换三条路径共用它。因此转换
-结果不可能绕过任何包校验，也不存在第二个临时位置：失败的转换不留痕，成功的转换仍是一次原子
-rename。
+`ModelStore`'s import tail (`PreparedModel::prepare` validation + a single `rename` commit + failed staging cleanup) is extracted into `commit_installed_staging`, shared by the three paths: directory copy, archive extraction and legacy conversion. A conversion result therefore cannot bypass any package validation, and there is no second temporary location: failed conversions leave no trace, and successful conversions are still one atomic rename.
 
-### 4. 归档来源不解压（**已随 ADR-0036 撤回，见文首**）
+### 4. Archive sources are not extracted (**withdrawn with ADR-0036, see top**)
 
-目录来源就地读取；归档来源**只按需读取被命名的条目**（`ArchivePlan::read_file`，仍逐条目复核
-名字/声明大小/实际字节数）。导入一个 Mver `.zip` 不会把整个应用——exe、DLL 和用不到的模式——
-解压到磁盘上，只把转换真正需要的那几十个文件读进内存。
+Directory sources are read in place; archive sources **read only the named entries on demand** (`ArchivePlan::read_file`, still re-verifying name/declared size/actual bytes per entry). Importing an Mver `.zip` does not extract the whole application — exe, DLLs and unused modes — to disk, and reads into memory only the few dozen files conversion actually needs.
 
-读取有独立上限 `LEGACY_RESOURCE_MAXIMUM_BYTES`（64 MiB）：它约束的是转换期临时读入的量，与
-约束"可被安装的包"的 `ModelPackageLimits::maximum_file_bytes` 是两件事。归档侧在解压前用声明
-大小判定，因此超限只花一次头部读取。
+Reading has a separate limit, `LEGACY_RESOURCE_MAXIMUM_BYTES` (64 MiB): it bounds the temporary read amount during conversion, which is a different thing from `ModelPackageLimits::maximum_file_bytes`, which bounds "a package that can be installed". On the archive side it is checked against the declared size before extraction, so exceeding the limit costs only one header read.
 
-### 5. 键位图合成 = 最小画布上的 Porter-Duff over
+### 5. Key-image composition = Porter-Duff over on the smaller canvas
 
-合成画布取两层中较小的宽高，两层都锚在原点绘制，因此比画布大的一层被裁切而不是缩放——这与
-canvas `drawImage` 的行为一致。合成用整数形式的 `over` 算子：不透明来源整体替换、全透明来源
-不改变，只有抗锯齿边缘像素会四舍五入一次（浮点形式在此处最多每通道差 1 档）。
+The compositing canvas takes the smaller width and height of the two layers, and both layers are drawn anchored at the origin, so a layer larger than the canvas is clipped rather than scaled — matching canvas `drawImage` behavior. Composition uses the integer form of the `over` operator: an opaque source replaces entirely, a fully transparent source changes nothing, and only anti-aliased edge pixels round once (the floating-point form differs by at most 1 step per channel here).
 
-模式里根本没有 `keyboard/` 图集时，不合成，直接按字节安装 paw 图（复古模型可能已经把两层画在
-一起了）。某个绑定的 paw 或配套键帽缺失时该绑定被跳过而不是让整次转换失败——与参考实现一致，
-且"少一张键位图"不等于"这个模型不可用"。
+When a mode has no `keyboard/` atlas at all, nothing is composited and the paw images are installed byte for byte (retro models may already have both layers drawn together). If a binding's paw or matching keycap is missing, that binding is skipped instead of failing the whole conversion — matching the reference implementation, and "one missing key image" is not "this model is unusable".
 
-### 6. 输出图使用 lossless 重编码，`oxipng` 是唯一选择
+### 6. Output images use lossless re-encoding, with `oxipng` as the only choice
 
-`image` 的 PNG 编码器本身不做滤波与熵编码优化，直接用它的输出会比源文件更大。生成的合成图
-交给 `oxipng 10.2.1` 做**无损**重编码：位深/颜色类型/调色板/灰度缩减都保持解码后像素不变，
-`optimize_alpha` 只改写全透明像素的颜色通道（肉眼不可见），交错被关闭。
+`image`'s PNG encoder does no filtering or entropy-coding optimization by itself, so using its output directly makes files larger than the sources. The generated composite images are handed to `oxipng 10.2.1` for **lossless** re-encoding: bit depth/color type/palette/grayscale reduction all keep decoded pixels unchanged, `optimize_alpha` only rewrites color channels of fully transparent pixels (invisible to the eye), and interlace is disabled.
 
-测得的取舍（样本 15 张 612×354 合成图，release 构建）：
+Measured trade-off (sample of 15 612×354 composite images, release build):
 
-| 后端 | 总字节 | 用时 |
+| Backend | Total bytes | Time |
 | --- | --- | --- |
-| 仅 `image` 编码 | 160 641 | — |
-| oxipng + libdeflate | 91 470（−43%） | 0.68 s |
-| oxipng + Zopfli | 86 605（−46%） | 10.25 s |
+| `image` encoding only | 160 641 | — |
+| oxipng + libdeflate | 91 470 (−43%) | 0.68 s |
+| oxipng + Zopfli | 86 605 (−46%) | 10.25 s |
 
-Zopfli 多 5% 换 15 倍时间，对一次交互式导入不划算，因此只开 `oxipng` 的库入口（`zopfli`、
-`parallel`、`binary` 三个 feature 全关）。作为对照，仓库内既有预置模型的键位图是 6.7–9.5 KB，
-本次转换产出的同类文件是 4.1–8.4 KB，量级一致。
+Zopfli trades 5% more size reduction for 15× the time, not worth it for an interactive import, so only `oxipng`'s library entry point is enabled (all three features `zopfli`, `parallel`, `binary` off). For comparison, the repository's existing built-in models have key images of 6.7–9.5 KB; comparable files produced by this conversion are 4.1–8.4 KB, the same order of magnitude.
 
-**明确排除 `imagequant`**（pngquant 的 Rust 绑定，TinyPNG 式有损量化）：它的许可证是
-`GPL-3.0-or-later`（pngquant.org 的商业授权另售），与本项目 Apache-2.0 的 `deny.toml` 白名单冲突。
-用户要的"保持尺寸与视觉质量基本不变"由无损重编码完全满足，不必引入许可证风险。
+**`imagequant` is explicitly excluded** (Rust bindings for pngquant, TinyPNG-style lossy quantization): its license is `GPL-3.0-or-later` (a commercial license from pngquant.org is sold separately), which conflicts with this project's Apache-2.0 `deny.toml` allowlist. The user's request to "keep dimensions and visual quality essentially unchanged" is fully met by lossless re-encoding without license risk.
 
-重编码失败时写回普通编码结果而不是让转换失败：文件在两种情况下都是合法 PNG，只有体积有差别。
+If re-encoding fails, the ordinary encoding result is written back instead of failing the conversion: the file is a valid PNG either way, only the size differs.
 
-### 7. 键位名必须落在产品自己的词汇表里
+### 7. Key names must fall within the product's own vocabulary
 
-转换输出的文件名是 `bongocat-live2d-render` 从 HID usage 解析出的名字（`KeyA`、`Return`、
-`BackQuote`、`ControlLeft`/`Control`……），不是第二套命名。一处刻意偏离参考实现的写法：
+The converted output filenames are the names `bongocat-live2d-render` resolves from HID usage (`KeyA`, `Return`, `BackQuote`, `ControlLeft`/`Control`…), not a second naming scheme. One deliberate deviation from the reference implementation:
 
-* `0x08`：参考表写作 `BackSpace`，产品运行时与预置模型都写作 `Backspace`，采用产品写法。
+* `0x08`: the reference table writes `BackSpace`, while the product runtime and built-in models write `Backspace`; the product spelling is used.
 
-`gamepad` 使用 XInput 按钮序号映射到产品自己的十六个按钮名（`GamepadButton::key_image_name`），
-不是映射到任何 backend 的控制名。XInput 顺序是 0–3 面部键、4/5 肩键、6/7 模拟扳机、8/9 菜单键、
-10/11 摇杆键、12–15 方向键（上/下/左/右）。
+`gamepad` maps XInput button indices to the product's own sixteen button names (`GamepadButton::key_image_name`), not to any backend's control names. The XInput order is 0–3 face buttons, 4/5 shoulder buttons, 6/7 analog triggers, 8/9 menu buttons, 10/11 stick buttons, 12–15 directional buttons (up/down/left/right).
 
-> **修订（ADR-0070）**：本节原先把 `gamepad` 的输出名定义为"预置 gamepad 模型已经装载的名字"，
-> 那套名字是旧 Tauri 输入层从第三方 backend 派生的（`DPad*`、`LeftTrigger` = 肩键、
-> `LeftTrigger2` = 模拟扳机、`LeftThumb`/`RightThumb` = 摇杆键），并且当时的序号表有六个条目按错
-> 位置。预置模型已按产品词表重命名，序号表已按真实按钮顺序重写，转换结果与
-> `resources/models/gamepad/{left-keys,right-keys}` 的文件集合**逐个同名**这一条仍然成立。
+> **Revision (ADR-0070)**: this section originally defined the `gamepad` output names as "the names the built-in gamepad model already carries"; those names were derived by the old Tauri input layer from a third-party backend (`DPad*`, `LeftTrigger` = shoulder button, `LeftTrigger2` = analog trigger, `LeftThumb`/`RightThumb` = stick button), and the index table at the time had six entries in wrong positions. The built-in models have been renamed to the product vocabulary, the index table has been rewritten to the real button order, and the rule that conversion output and `resources/models/gamepad/{left-keys,right-keys}` have the **same names one by one** still holds.
 
-无法命名的控制码（鼠标按键、产品没有 overlay 的键）不产出图片，也不报错：它本来就没有可显示的
-键位图，产出 `undefined.png` 之类的东西比不产出更糟。
+Control codes that cannot be named (mouse buttons, keys the product has no overlay for) produce no image and no error: there is no key image to show for them anyway, and producing something like `undefined.png` is worse than producing nothing.
 
-### 8. 诊断码：新增一个 store 码，复用既有用户可见码
+### 8. Diagnostic codes: add one store code, reuse existing user-visible codes
 
-新增 `ModelStoreDiagnostic::SourceConversionFailed`
-（`model_store_source_conversion_failed`，`ALL` 由 12 增至 13），只用于"已经认出这是
-BongoCatMver 源，但无法把它变成 BongoCat 包"：键位图不是可读 PNG、合成图无法编码、绑定引用的
-资源超出读取上限、请求的模式不在此源中。
+Add `ModelStoreDiagnostic::SourceConversionFailed` (`model_store_source_conversion_failed`, with `ALL` growing from 12 to 13), used only for "this is recognized as a BongoCatMver source, but it cannot be turned into a BongoCat package": key images are not readable PNGs, a composite cannot be encoded, a binding references a resource beyond the read limit, or the requested mode is not in this source.
 
-它刻意与 `InvalidPackage` 区分：后者是"按包读入并且包校验失败"，前者从未成为包。settings 层
-把它映射到既有 `SettingsErrorCode::ModelImportSourceUnsupported`（沿用 ADR-0036 §8 的做法），
-因此没有新增用户可见错误码；具体原因留在 `detail`/`resource` 里，进入日志与诊断包。
+It is deliberately kept separate from `InvalidPackage`: the latter means "read as a package and package validation failed", while the former never became a package. The settings layer maps it to the existing `SettingsErrorCode::ModelImportSourceUnsupported` (following ADR-0036 §8), so no new user-visible error code is added; the specific reason stays in `detail`/`resource` and goes into logs and diagnostics bundles.
 
-### 9. 进度跨模型保持单调
+### 9. Progress stays monotonic across models
 
-settings 的 `report_progress` 会丢弃回退的更新，而 store 每个模型都从 `Preparing` 与 0 重新
-开始。`Application` 因此在跨模型处折叠进度：累计已完成模型的文件数与字节数、并对 stage 取
-最大值后再上报。于是用户看到的是一个不倒退、且最终等于三个模型总和的一条序列，而不是卡在
-第一个模型的终值上。
+Settings' `report_progress` drops backward updates, while the store restarts from `Preparing` and 0 for each model. `Application` therefore folds progress across models: it accumulates the file count and bytes of finished models and takes the maximum stage value before reporting. So the user sees one sequence that never goes backward and ends at the sum of the three models, instead of being stuck at the first model's final value.
 
-### 10. 模式选择与卡片投影
+### 10. Mode selection and card projection
 
-Mver 导入仍由服务层执行阻塞文件与模型解析；用户在检查来源后通过现有模式选择对话框选择要转换
-的 section。选择的每个 section 生成一个独立模型，并将该 section 写入 installed metadata 的
-`input_mode`。Models 页面只消费 `SettingsModelEntry.input_mode`，不在 UI 线程重新检查资源或从
-标题反解析模式。`Application::import_models*` 仍是唯一的导入入口。
+Mver import is still performed by the service layer with blocking file and model parsing; after inspecting the source, the user selects the sections to convert in the existing mode selection dialog. Each selected section produces an independent model and writes that section into the installed metadata's `input_mode`. The Models page consumes only `SettingsModelEntry.input_mode` and does not re-inspect resources or reverse-parse the mode from the title on the UI thread. `Application::import_models*` remains the only import entry point.
 
-### 11. 按键图按字节安装，legacy 窗口坐标由渲染器重框（issue #1129）
+### 11. Key images install byte for byte; legacy window coordinates are reframed by the renderer (issue #1129)
 
-决策 5 把按键图合成成"画布上的一层"，但合成只是把两层叠成一张图，它并不改变这张图的坐标系。
-BongoCatMver 的 `mode98_live2d_standard.cpp` 用
-`projection.Scale(l2d_correct, l2d_correct * window_size[0] / window_size[1])` 画模型，因此画布**居中**
-落在 `window_size` 窗口里；而 `drawhand`/`drawkeyboard` 对 `hand/*.png` 只调用 `window.draw(sprite)`，
-没有 `setPosition` 也没有 `setScale`，按键图是**窗口原点锚定、一图素对一窗口像素**的。按键图的尺寸
-恰好等于画布在窗口里的尺寸（参考模型是 986×1000 对 1000×1000 窗口，官方样例是 612×354 对 612×352
-默认窗口），所以两者之间差的正是窗口左右各留的那条边距
-`(window_size[0] − 按键图宽) / 2`。
+Decision 5 composites key images into "one layer on the canvas", but composition only stacks the two layers into one image; it does not change that image's coordinate system. BongoCatMver's `mode98_live2d_standard.cpp` draws the model with `projection.Scale(l2d_correct, l2d_correct * window_size[0] / window_size[1])`, so the canvas **centers** inside the `window_size` window; while `drawhand`/`drawkeyboard` call only `window.draw(sprite)` on `hand/*.png`, with no `setPosition` and no `setScale`, so key images are **anchored at the window origin, one image pixel per window pixel**. Key-image dimensions exactly equal the canvas size in the window (the reference model is 986×1000 in a 1000×1000 window; the official sample is 612×354 in a 612×352 default window), so the difference between the two is exactly the margin left on each side of the window, `(window_size[0] − key-image width) / 2`.
 
-产品把按键图铺在 `ModelBounds::from_canvas` 得到的画布四边形上，于是按键图从**窗口**坐标系被当成
-**画布**坐标系使用，每张按键图都整体偏右这条边距。实测（issue #1129 的白露模型，模板匹配模型自己的
-键帽贴片）：G/R/E/W/Q 五个键的落点一致偏右 6.2–7.2 图素，与 `(1000 − 986) / 2 = 7` 吻合。
+The product lays key images on the canvas quad from `ModelBounds::from_canvas`, so key images are treated from the **window** coordinate system as if they were in the **canvas** coordinate system, shifting every key image right by that margin. Measured (the Bailu model in issue #1129, template-matching against the model's own keycap patches): the G/R/E/W/Q keys were consistently 6.2–7.2 pixels too far right, matching `(1000 − 986) / 2 = 7`.
 
-修法放在渲染器而不是转换器：`bongocat-render::legacy_key_overlay_bounds` 由按键图自身尺寸算出这条边距
-（窗口宽取该图较大的一边——按键图就是画布在窗口里的尺寸，窗口不会比它窄，作者不按画布尺寸设窗口时
-用的是包含它的正方形），双平台渲染器对每张按键图各建一个四边形缓冲。这样选而不是在转换时平移像素，
-有三个理由：转换产出的字节除合成外保持"源的像素"，与决策 5/6 的契约一致；已经装在 store 里的模型
-不需要重写资源即可正确显示（旧包没有记录 `window_size`，转换器事后无法还原这条边距）；出厂预置模型
-与所有宽按键图模型算出 0 偏移，行为逐字节不变。
+The fix lives in the renderer, not the converter: `bongocat-render::legacy_key_overlay_bounds` derives that margin from the key image's own size (the window width takes the larger side of the image — the key image is the canvas size in the window, the window is never narrower than it, and an author who does not set the window to the canvas size uses a square containing it), and both platform renderers build one quad buffer per key image. There are three reasons to do it this way instead of shifting pixels at conversion time: converted bytes stay "the source's pixels" except for composition, consistent with the decision 5/6 contract; models already installed in the store display correctly without rewriting resources (old packages did not record `window_size`, so the converter cannot reconstruct this margin afterwards); and built-in models and all wide key-image models compute a 0 offset, keeping behavior byte-for-byte unchanged.
 
-## 明确不做
+## Explicitly not done
 
-- **普通包导入后的资源重判**：模式只在 staging 提交前判定一次并写入 metadata；卡片和 runtime
-  不在每次渲染时重新扫描资源。
-- **让模式 Badge 隐式切换 runtime 输入绑定**：`input_mode` 在 ADR-0065 中首先是导入/构建来源
-  元数据；若要让 gamepad metadata 驱动 installed Mver 的实际输入，需要独立 runtime/overlay 任务。
-- **鼠标按键 overlay**：`standard.mouse_left/right/side` 与 `mouse*.png` 不转换。产品当前没有
-  鼠标按键的 overlay 通道（`InputControl::Mouse` 不产生 `KeyPress`），参考实现同样忽略它们。
-- **`face/`、`sounds/`、`arm*.png`、`tablet*.png`**：参考实现不处理，产品格式里也没有对应位置；
-  模式自带音效已经通过 `cat_model/` 里的 `Sound` 引用随包复制。修订（2026-10-02）：`Sound`
-  引用指向源中不存在的文件时按决策 5 的判断丢弃该引用（issue #1080），`sounds/` 目录本身仍不处理。
-- **有损量化 / 降分辨率 / 减帧**：用户明确要求不牺牲画质，且 GPL 有损库被许可证排除。
-- **`.rar`/`.7z`**：只有 zip 被真实需求驱动，与 ADR-0036 的范围一致。
-- **把 Mver 源就地"升级"成 BongoCat 模型**：本产品不做就地更新，导入永远是"新 id + 新目录"。
-- **修改运行时让 F1–F12 逐键解析**：转换输出按 `F1`…`F12` 命名以保留模型自己的区分度，但
-  `bongocat-live2d::key_name_candidates` 目前把功能键统一回退到 `Fn` 别名，因此逐键 F 图**暂时
-  不可达**。这是运行时的既有缺口，不由本次改动引入；未改运行时是因为仓库内没有任何数据能验证
-  这个改动（预置模型只有 `Fn.png`，真实样本的键位表也不含功能键），先记录为后续项。
+- **Re-determining resources after normal package import**: the mode is determined once before committing staging and written into metadata; cards and runtime do not rescan resources on every render.
+- **Letting the mode badge implicitly switch runtime input bindings**: in ADR-0065, `input_mode` is first of all import/build source metadata; making gamepad metadata drive actual input for an installed Mver would need a separate runtime/overlay task.
+- **Mouse-button overlay**: `standard.mouse_left/right/side` and `mouse*.png` are not converted. The product currently has no overlay channel for mouse buttons (`InputControl::Mouse` does not produce `KeyPress`), and the reference implementation ignores them too.
+- **`face/`, `sounds/`, `arm*.png`, `tablet*.png`**: the reference implementation does not handle them, and the product format has no corresponding location; mode-bundled sound effects are already copied with the package through `Sound` references in `cat_model/`. Revision (2026-10-02): when a `Sound` reference points to a file that does not exist in the source, the reference is discarded per decision 5's judgment (issue #1080); the `sounds/` directory itself is still not handled.
+- **Lossy quantization / resolution reduction / frame reduction**: the user explicitly asked not to sacrifice image quality, and GPL lossy libraries are excluded by license.
+- **`.rar`/`.7z`**: only zip is driven by real need, consistent with ADR-0036's scope.
+- **"Upgrading" an Mver source in place into a BongoCat model**: the product does no in-place update; import is always "new id + new directory".
+- **Changing the runtime to resolve F1–F12 per key**: conversion output is named `F1`…`F12` to preserve the model's own distinction, but `bongocat-live2d::key_name_candidates` currently falls back to the `Fn` alias for all function keys, so per-key F images are **temporarily unreachable**. This is a pre-existing runtime gap, not introduced by this change; the runtime was not changed because no data in the repository can verify that change (built-in models only have `Fn.png`, and the real sample's key table contains no function keys), so it is recorded as a follow-up.
 
-## 残余风险与待验证项（不得当作已确认）
+## Residual risks and items to verify (must not be treated as confirmed)
 
-1. **真实样本有两份**（用户提供的 `bongo_cat_mver_0.1.6_64`，三模式齐全、deflate 归档、
-   `<img>/<模式>` 布局；issue #1080 的菲比模型，`<img>/<模式>` 布局 + 带注释的键位表 +
-   一个悬空 `Sound` 引用）。把模式文件夹摊在根上、缺少 `keyboard/` 图集、非 UTF-8 文件名、
-   非 ASCII 路径只有合成测试覆盖。
-2. **Windows 已在 issue #1080 的修订中实机验证**（本机 Windows 11 / x86_64-pc-windows-msvc，
-   `oxipng` 的 C 工具链在该平台构建通过并跑通了真实模型）。此项在本修订之前记录为未验证。
-3. **`gamepad` 的键位图目前不可达**：`bongocat-runtime` 只对键盘按键产生 `KeyPress`，手柄按键
-   仅置 `left_hand_down`/`right_hand_down`/`stick_*_down`。转换输出与预置 gamepad 模型同名，
-   但两者在当前运行时下都只是随包携带的资源。这是既有缺口，不由本 ADR 引入，也不在本 ADR 修复。
-4. **64 MiB 的读取上限没有基于实测压力测试**，取值依据是"真实模型的单文件是几 MB 量级"。
-5. **Zopfli 之外的压缩收益未再评估**：只测了 libdeflate 与 Zopfli 两条后端，没有试
-   `oxipng` 的高阶 preset 或 filter 集合调参。
-6. **`cargo update` 顺带升了 3 个无关传递依赖**（`granit-parser` 1.2.1 → 1.3.0、
-   `serde-saphyr` 1.2.0 → 1.3.0、`redox_users` 0.5.2 → 0.5.3）。这是 `AGENTS.md` §9 要求的完整
-   `cargo update` 的结果，不是本功能需要。
+1. **Two real samples exist** (the user-provided `bongo_cat_mver_0.1.6_64`, complete with all three modes, deflate archive, `<img>/<mode>` layout; and the Phoebe model in issue #1080, `<img>/<mode>` layout + commented key table + one dangling `Sound` reference). Mode folders flattened at the root, missing `keyboard/` atlas, non-UTF-8 filenames and non-ASCII paths are covered only by synthetic tests.
+2. **Windows was verified on a real machine during the issue #1080 revision** (local Windows 11 / x86_64-pc-windows-msvc; `oxipng`'s C toolchain built on that platform and ran through the real model). This item was recorded as unverified before this revision.
+3. **`gamepad` key images are currently unreachable**: `bongocat-runtime` produces `KeyPress` only for keyboard keys; gamepad buttons only set `left_hand_down`/`right_hand_down`/`stick_*_down`. Conversion output shares names with built-in gamepad models, but under the current runtime both are just resources carried with the package. This is a pre-existing gap, not introduced or fixed by this ADR.
+4. **The 64 MiB read limit is not based on measured stress tests**; its value rests on "single files of real models are on the order of a few MB".
+5. **Compression gains beyond Zopfli were not evaluated further**: only the libdeflate and Zopfli backends were measured; `oxipng`'s higher presets or filter-set tuning were not tried.
+6. **`cargo update` also upgraded 3 unrelated transitive dependencies** (`granit-parser` 1.2.1 → 1.3.0, `serde-saphyr` 1.2.0 → 1.3.0, `redox_users` 0.5.2 → 0.5.3). This is the result of the full `cargo update` required by `AGENTS.md` §9, not needed by this feature.
 
-## 验证
+## Verification
 
-已完成（2026-09-17，本机 macOS / aarch64）：
+Completed (2026-09-17, local macOS / aarch64):
 
-- `bongocat-model-store` 83 测试（`mver.rs` 新增 18 个单元测试 + `store.rs` 新增 5 个）：检测的两条
-  证据与"配置了模式却没有模型"的跳过、模式文件夹摊在根上的布局、左右手共用键盘图集的
-  `lefthand.length + index` 下标、没有 `keyboard/` 图集时按字节复制、合成后包根布局与
-  `[128, 0, 127, 255]` 的合成像素、`over` 算子边界（不透明 / 全透明 / 半透明 / 空画布）、
-  lossless 重编码在缩小文件的同时保持**每一个 alpha > 0 的像素逐通道不变**、鼠标键与非法码被
-  跳过、缺 layer 时跳过绑定、重复绑定只写一次、符号链接被拒绝、归档来源不解压即转换、
-  超限资源被拒绝、两个编码空间的键名。
-- **真实模型验证**：`cargo run -p bongocat-model-store --example model_conversion_smoke -- --source
-  /Users/ayang/Downloads/bongo_cat_mver_0.1.6_64`（也不带 `BONGOCAT_MVER_SAMPLE` 时由
-  `converts_the_legacy_sample_named_by_the_environment` 覆盖）。逐模式结果：
-  `standard` → 3 张纹理、15 张键位图（`Num1..Num7`/`KeyQ`/`KeyE`/`KeyR`/`Space`/`KeyA`/`KeyD`/
-  `KeyS`/`KeyW`，与 `config.json` 的 15 条绑定逐个对应）、31 文件 / 1 081 672 字节 / 0.87 s；
-  `keyboard` → `left-keys`{`Control`,`KeyR`,`Shift`} + `right-keys`{四方向键}、23 文件 /
-  1 015 987 字节 / 0.46 s；`gamepad` → `left-keys`{`DPadDown`,`DPadLeft`,`DPadRight`,`DPadUp`,
-  `LeftTrigger`,`LeftTrigger2`} + `right-keys`{`East`,`North`,`RightTrigger`,`RightTrigger2`,
-  `South`,`West`}、28 文件 / 1 082 753 字节 / 0.74 s。gamepad 的两个集合与仓库内
-  `resources/models/gamepad/{left-keys,right-keys}` 的文件名**逐字符一致**；源目录未被修改。
-- `bongocat-app` 现在还验证：一个 Mver 源导入出 3 个模型、3 个不同 UUID、三条 metadata 的
-  `input_mode` 分别为 `standard`/`keyboard`/`gamepad`，改名只改变 title，模式在重启后仍从
-  config 读回；普通包按 `left-keys`/`right-keys` 资源判定模式，缺少可用键图时导入失败。
-  `bongocat-ui` 验证三种模式的可见标签和 Badge 几何不改变卡片编辑面。
-- `bongocat-i18n` 的 `models.mver.mode.*` 继续用于标题后缀；`models.mode.*` 用于卡片 Badge 的
-  简短可见标签。两种 locale 键与占位符完全一致。
-- `cargo fmt --all --check`、三组 clippy（workspace `--all-targets --all-features` 与
-  `bongocat-app` 的 `storage-test-injection`/`production`）、`cargo test --locked --workspace`
-  （全部二进制全绿）、`cargo check --locked --workspace --release` 全部通过。
+- `bongocat-model-store` 83 tests (18 new unit tests in `mver.rs` + 5 new in `store.rs`): the two pieces of detection evidence and skipping "mode configured but no model", layout with mode folders flattened at the root, shared left/right keyboard atlas `lefthand.length + index` indexing, byte copy when there is no `keyboard/` atlas, post-composition package-root layout and composite pixels `[128, 0, 127, 255]`, `over` operator boundaries (opaque / fully transparent / semi-transparent / empty canvas), lossless re-encoding shrinking files while keeping **every pixel with alpha > 0 unchanged per channel**, mouse keys and invalid codes skipped, skipping a binding when a layer is missing, duplicate bindings written once, symlinks rejected, archive source converted without extraction, over-limit resources rejected, key names in both encoding spaces.
+- **Real model verification**: `cargo run -p bongocat-model-store --example model_conversion_smoke -- --source /Users/ayang/Downloads/bongo_cat_mver_0.1.6_64` (also covered by `converts_the_legacy_sample_named_by_the_environment` when `BONGOCAT_MVER_SAMPLE` is unset). Per-mode results: `standard` → 3 textures, 15 key images (`Num1..Num7`/`KeyQ`/`KeyE`/`KeyR`/`Space`/`KeyA`/`KeyD`/`KeyS`/`KeyW`, matching the 15 bindings in `config.json` one by one), 31 files / 1 081 672 bytes / 0.87 s; `keyboard` → `left-keys`{`Control`,`KeyR`,`Shift`} + `right-keys`{four directional keys}, 23 files / 1 015 987 bytes / 0.46 s; `gamepad` → `left-keys`{`DPadDown`,`DPadLeft`,`DPadRight`,`DPadUp`,`LeftTrigger`,`LeftTrigger2`} + `right-keys`{`East`,`North`,`RightTrigger`,`RightTrigger2`,`South`,`West`}, 28 files / 1 082 753 bytes / 0.74 s. The gamepad sets match the filenames in the repository's `resources/models/gamepad/{left-keys,right-keys}` **character for character**; the source directory was not modified.
+- `bongocat-app` now also verifies: one Mver source imports into 3 models, 3 different UUIDs, three metadata records with `input_mode` `standard`/`keyboard`/`gamepad` respectively, renaming changes only the title, and the mode is still read back from config after restart; normal packages determine the mode from `left-keys`/`right-keys` resources, and an import lacking usable key images fails. `bongocat-ui` verifies visible labels and badge geometry for the three modes do not change the card editing surface.
+- `bongocat-i18n`'s `models.mver.mode.*` is still used for title suffixes; `models.mode.*` is used for the short visible label on the card badge. The locale keys and placeholders of both match exactly.
+- `cargo fmt --all --check`, three clippy runs (workspace `--all-targets --all-features`, `bongocat-app` `storage-test-injection`/`production`), `cargo test --locked --workspace` (all binaries green), `cargo check --locked --workspace --release` all passed.
 
-**未运行**：Windows 编译与实机导入、`NSOpenPanel`/Windows 对话框的实机交互（本次没有改动选择器）、
-任意 UI 实机点击（本次只在服务层与文案层改动，Models 页面的控件集合未变）。
+**Not run**: Windows compilation and real-machine import, real interactions with `NSOpenPanel`/Windows dialogs (the picker was not changed here), any real UI clicks (only the service and copy layers changed here; the Models page control set is unchanged).
 
 ---
 
-已完成（2026-10-02，本机 Windows 11 / x86_64-pc-windows-msvc，issue #1080）：
+Completed (2026-10-02, local Windows 11 / x86_64-pc-windows-msvc, issue #1080):
 
-- **真实模型验证**：`cargo run --locked -p bongocat-model-store --example model_conversion_smoke
-  -- --source <用户提供的菲比模型目录>`。该源此前被报成「模型包无效」；修复后被判为三模式的
-  BongoCatMver 源，逐模式结果：`standard` → 126 文件 / 23 940 725 字节 / 0.17 s、
-  `left-keys` 91 张；`keyboard` → 18 文件 / 516 461 字节 / 1.50 s、`left-keys` 3 张
-  （`Tab`/`Num1`/`Num2`——该模式的 `lefthand/` 只带了 0–2 三张，其余绑定按决策 5 跳过）；
-  `gamepad` → 47 文件 / 16 574 934 字节 / 0.08 s、`left-keys`/`right-keys` 各 6 张，
-  与仓库内预置 gamepad 模型的按钮词表一致。`standard` 与 `gamepad` 的 entry 与源**逐字节相同**，
-  只有含悬空 `Sound` 的 `keyboard` entry 被改写；源目录未被修改。
-- `bongocat-model-store` 新增测试：带注释的键位表仍被识别为 legacy 源且三种模式的绑定逐个
-  对应；注释移除只作用于字符串之外（URL、`\"` 转义、多字节中文注释、块注释保留换行、文件末尾
-  无换行的注释）；非 JSON 与非 UTF-8 仍然不是 config；悬空 `Sound` 被丢弃而其余声明保留、
-  能解析的 `Sound` 保持 entry 逐字节不变、越出包根的 `Sound` 留给包校验；含悬空音频的 legacy
-  模式经完整导入事务安装成功且源文件不被改写。
-- `bongocat-app` 新增测试：带注释的 legacy 源经 `inspect_model_source` 报出三种模式（即进入模式
-  选择对话框而非回退成包）并导入出 3 个模型；store 失败写入日志时携带 store 自己的码。
+- **Real model verification**: `cargo run --locked -p bongocat-model-store --example model_conversion_smoke -- --source <user-provided Phoebe model directory>`. This source was previously reported as "invalid model package"; after the fix it is detected as a three-mode BongoCatMver source, with per-mode results: `standard` → 126 files / 23 940 725 bytes / 0.17 s, 91 `left-keys`; `keyboard` → 18 files / 516 461 bytes / 1.50 s, 3 `left-keys` (`Tab`/`Num1`/`Num2` — that mode's `lefthand/` carried only the three images 0–2, the other bindings are skipped per decision 5); `gamepad` → 47 files / 16 574 934 bytes / 0.08 s, 6 each for `left-keys`/`right-keys`, matching the button vocabulary of the repository's built-in gamepad models. The entries of `standard` and `gamepad` are **byte-for-byte identical** to the source; only the `keyboard` entry with the dangling `Sound` was rewritten; the source directory was not modified.
+- New `bongocat-model-store` tests: a commented key table is still recognized as a legacy source and the three modes' bindings correspond one by one; comment removal acts only outside strings (URLs, `\"` escapes, multi-byte Chinese comments, block comments preserving newlines, a comment with no trailing newline at end of file); non-JSON and non-UTF-8 are still not config; a dangling `Sound` is discarded while the rest of the declarations stay, a resolvable `Sound` keeps the entry byte-for-byte unchanged, and a `Sound` escaping the package root is left to package validation; a legacy mode with dangling audio installs successfully through the full import transaction and the source files are not rewritten.
+- New `bongocat-app` tests: a commented legacy source reports three modes through `inspect_model_source` (entering the mode selection dialog instead of falling back to a package) and imports 3 models; a store failure written to the log carries the store's own code.

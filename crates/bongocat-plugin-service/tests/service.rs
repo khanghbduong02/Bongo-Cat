@@ -81,13 +81,13 @@ fn host_target_triple() -> &'static str {
     ""
 }
 
-/// A plugin that serves no Chinese copy is shown and driven in English.
+/// A plugin that serves no Vietnamese copy is shown and driven in English.
 ///
 /// Translation is the plugin's own declaration: it either carries a complete
 /// entry for a language or it does not carry that language at all, so the host
 /// never completes a half translation.
 #[test]
-fn a_plugin_without_chinese_copy_reads_english_on_its_card_and_controls() {
+fn a_plugin_without_vietnamese_copy_reads_english_on_its_card_and_controls() {
     let Some(bytes) = plugin_package_with_manifest(|manifest| {
         manifest["metadata"]["localizations"] = serde_json::json!({});
     }) else {
@@ -97,14 +97,14 @@ fn a_plugin_without_chinese_copy_reads_english_on_its_card_and_controls() {
     install_into(store.path(), &bytes);
     let (service, _) = PluginService::start(store.path(), 4).unwrap();
     let client = service.client();
-    client.set_locale_blocking("zh-CN").unwrap();
+    client.set_locale_blocking("vi-VN").unwrap();
     let center = client.set_enabled_blocking(PLUGIN_ID, true).unwrap();
     let card = &center.cards[0];
     // The manifest's own name and description are the English copy, so the map
     // carries no second entry for it and the card falls back to that pair.
     assert!(card.localizations.is_empty());
     assert_eq!(
-        card.copy("zh-CN"),
+        card.copy("vi-VN"),
         (
             "Pomodoro",
             "A focus timer that helps you stay focused and plan your time."
@@ -122,8 +122,8 @@ fn a_plugin_without_chinese_copy_reads_english_on_its_card_and_controls() {
 #[test]
 fn a_partial_translation_is_refused_at_install() {
     for localizations in [
-        serde_json::json!({"zh-CN": {"name": "番茄时钟"}}),
-        serde_json::json!({"zh-CN": {"name": " ", "description": "专注计时器"}}),
+        serde_json::json!({"vi-VN": {"name": "Đồng hồ Pomodoro"}}),
+        serde_json::json!({"vi-VN": {"name": " ", "description": "Bộ hẹn giờ tập trung"}}),
     ] {
         let Some(bytes) = plugin_package_with_manifest(|manifest| {
             manifest["metadata"]["localizations"] = localizations;

@@ -1,30 +1,30 @@
 # ADR-0003: Native Overlay Renderers
 
-状态：Accepted, macOS validated; Windows pending Phase 0 validation
-日期：2026-08-28
+Status: Accepted, macOS validated; Windows pending Phase 0 validation
+Date: 2026-08-28
 
 ## Context
 
-模型窗口需要透明、置顶、穿透、低延迟、高 DPI/Retina 和可控 GPU 生命周期。GPUI 没有为双平台 Live2D 外部纹理提供稳定的公共合成接口。
+The model window needs transparency, always-on-top, click-through, low latency, high DPI/Retina and a controllable GPU lifecycle. GPUI does not provide a stable public compositing interface for Live2D external textures on both platforms.
 
 ## Decision
 
-模型窗口使用独立原生 overlay：
+The model window uses a standalone native overlay:
 
-- Windows：Win32 + D3D11 + DXGI + DirectComposition/DWM。
-- macOS：AppKit `NSPanel` + Metal + `CAMetalLayer`。
+- Windows: Win32 + D3D11 + DXGI + DirectComposition/DWM.
+- macOS: AppKit `NSPanel` + Metal + `CAMetalLayer`.
 
-Renderer 只消费不可变 `RenderSnapshot`，不访问 GPUI、配置或输入服务。
+The renderer only consumes an immutable `RenderSnapshot` and does not access GPUI, configuration or the input service.
 
 ## Consequences
 
-- 设置 UI 与实时渲染拥有独立的窗口和 frame loop。
-- 两个平台分别实现 GPU backend，但共享模型求值和 render contract。
-- 首发不为了后续 Linux 强行统一 GPU API。
-- 窗口、renderer 和 GPU object 必须有明确的 owner 与析构顺序。
+- The settings UI and real-time rendering have independent windows and frame loops.
+- Both platforms implement GPU backends separately, but share model evaluation and the render contract.
+- Launch does not force a unified GPU API for future Linux support.
+- Windows, renderers and GPU objects must have clear owners and destruction order.
 
 ## Verification
 
-macOS spike 已验证 `NSPanel` + `CAMetalLayer` 的透明 clear/present、独立于 GPUI renderer 的窗口生命周期，以及设置窗口与 overlay 同时存在时的显示/隐藏/退出流程。
+The macOS spike validated transparent clear/present with `NSPanel` + `CAMetalLayer`, a window lifecycle independent of the GPUI renderer, and the show/hide/exit flow when the settings window and overlay exist together.
 
-Windows Win32 + D3D11 尚未在 Windows 实机验证；macOS 结果不能替代 Windows 结论。双平台模型绘制、真实 frame source、device lost/swapchain recovery 和 100 次真实窗口创建/销毁仍是 Phase 0 未完成项。
+Windows Win32 + D3D11 has not been validated on a real Windows machine; macOS results cannot substitute for Windows conclusions. Cross-platform model drawing, a real frame source, device lost/swapchain recovery and 100 real window create/destroy cycles remain unfinished Phase 0 items.

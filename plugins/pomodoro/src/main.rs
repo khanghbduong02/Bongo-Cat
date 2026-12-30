@@ -25,11 +25,11 @@ const ENGLISH: Copy = Copy {
     restart: "Restart",
     minutes: "Minutes",
 };
-const SIMPLIFIED_CHINESE: Copy = Copy {
-    start: "开始",
-    pause: "暂停",
-    restart: "重新计时",
-    minutes: "时长（分钟）",
+const VIETNAMESE: Copy = Copy {
+    start: "Bắt đầu",
+    pause: "Tạm dừng",
+    restart: "Đặt lại",
+    minutes: "Thời lượng (phút)",
 };
 
 /// The copy for the catalog tag the host sends.
@@ -38,8 +38,8 @@ const SIMPLIFIED_CHINESE: Copy = Copy {
 /// so the plugin compares against that one tag instead of resolving tags it does
 /// not serve.
 fn copy_for(locale: &str) -> &'static Copy {
-    if locale == "zh-CN" {
-        &SIMPLIFIED_CHINESE
+    if locale == "vi-VN" {
+        &VIETNAMESE
     } else {
         &ENGLISH
     }
@@ -349,7 +349,7 @@ mod tests {
         let mut p = Pomodoro::default();
         assert!(p.output().unwrap().validate());
         p.handle(HostMessage::Locale {
-            locale: "zh-CN".into(),
+            locale: "vi-VN".into(),
         })
         .unwrap();
         p.configure(&[("minutes".into(), ConfigValue::Integer(5))].into())
@@ -357,7 +357,7 @@ mod tests {
         let output = p.handle(HostMessage::Reset).unwrap();
         assert!(output.validate());
         assert_eq!(p.minutes, 25);
-        assert_eq!(button_label(&output, "toggle"), "开始");
+        assert_eq!(button_label(&output, "toggle"), "Bắt đầu");
     }
 
     /// The configuration vocabulary is closed: a key this plugin does not
@@ -512,18 +512,18 @@ mod tests {
 
         let localized = p
             .handle(HostMessage::Locale {
-                locale: "zh-CN".into(),
+                locale: "vi-VN".into(),
             })
             .unwrap();
         // The running timer and the clock it shows are the plugin's own state,
         // so a language change cannot disturb them.
         assert_eq!(clock_text(&localized), "24:55");
-        assert_eq!(button_label(&localized, "toggle"), "暂停");
-        assert_eq!(button_label(&localized, "restart"), "重新计时");
+        assert_eq!(button_label(&localized, "toggle"), "Tạm dừng");
+        assert_eq!(button_label(&localized, "restart"), "Đặt lại");
         let minutes = integer_label(&localized);
-        assert_eq!(minutes, "时长（分钟）");
+        assert_eq!(minutes, "Thời lượng (phút)");
 
-        for locale in ["en-US", "zh-TW", "ar-SA", "fr-FR", ""] {
+        for locale in ["en-US", "zh-CN", "zh-TW", "ar-SA", "fr-FR", ""] {
             let fallback = p
                 .handle(HostMessage::Locale {
                     locale: locale.into(),
@@ -549,12 +549,12 @@ mod tests {
             ..Default::default()
         };
         p.handle(HostMessage::Locale {
-            locale: "zh-CN".into(),
+            locale: "vi-VN".into(),
         })
         .unwrap();
         let state = p.output().unwrap().state;
         assert!(
-            !String::from_utf8_lossy(&state).contains("zh-CN"),
+            !String::from_utf8_lossy(&state).contains("vi-VN"),
             "the saved state must not carry the display language"
         );
     }

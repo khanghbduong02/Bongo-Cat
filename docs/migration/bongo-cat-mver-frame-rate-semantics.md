@@ -1,35 +1,31 @@
 # Bongo-Cat-Mver Frame Rate Semantics
 
-状态：参考实现的帧率语义已冻结；对照后 1 项采纳（`overlay.maximum_fps` 契约补值域与语义）、3 项明确不采纳
-记录日期：2026-09-23
-审阅版本：tag `v1.6.0` = commit `4da0b9468ad3b6ffaa096eba3f080501d6ab0b5c`，即 `docs/migration/bongo-cat-mver-reference.md` 固定的基线；上游 `SFML 2.5.1` 与 `CubismNativeSamples`
+Status: the reference implementation's frame-rate semantics are frozen; after comparison, 1 item was adopted (adding value range and semantics to the `overlay.maximum_fps` contract), 3 items were explicitly rejected
+Recorded: 2026-09-23
+Reviewed version: tag `v1.6.0` = commit `4da0b9468ad3b6ffaa096eba3f080501d6ab0b5c`, the baseline pinned by `docs/migration/bongo-cat-mver-reference.md`; upstream `SFML 2.5.1` and `CubismNativeSamples`
 
-> 本文记录参考实现的**行为事实**，不授权复制、翻译或重新许可其源码。所有引用均为只读对照。
-> 它是 `docs/migration/bongo-cat-mver-reference.md` 在帧率一项上的展开：固定 commit、文档优先级
-> 与使用规则以该基线为准，本文件只补充帧率语义与不采纳项的细节。
+> This document records **behavior facts** of the reference implementation and does not authorize copying, translating or relicensing its source. All references are read-only comparisons.
+> It expands `docs/migration/bongo-cat-mver-reference.md` on the single topic of frame rate: the pinned commit, documentation priority and usage rules follow that baseline; this file only adds frame-rate semantics and details of rejected items.
 
-目的：冻结 `Bongo-Cat-Mver` 对「最大帧率」的处理方式，作为本产品的对照来源。它回答两个问题——
-帧率限制应该在哪里生效，以及模型动画应该如何消费时间。本文只记录**参考实现的事实与其上游依据**，
-不改动任何产品行为。
+Purpose: freeze how `Bongo-Cat-Mver` handles "maximum frame rate" as a comparison source for this product. It answers two questions — where frame-rate limiting should take effect, and how model animation should consume time. This document records only **facts of the reference implementation and its upstream basis** and does not change any product behavior.
 
-依据：上述 tag 与上游实现，**引用上游代码是因为关键行为不在 Mver 自己的代码里**——Mver 没有手写
-任何节流循环，节流语义完全由 SFML 的窗口层决定。
+Basis: the tag above and the upstream implementation; **upstream code is cited because the key behavior is not in Mver's own code** — Mver does not hand-write any throttling loop; throttling semantics are decided entirely by SFML's window layer.
 
-## 1. 配置与应用点
+## 1. Configuration and application point
 
-| 项 | 位置 | 说明 |
+| Item | Location | Notes |
 | --- | --- | --- |
-| 配置键 | `BongoCatMver/src/data.cpp:24` | `decoration.framerateLimit`，整数，默认 `60` |
-| 用户界面 | `BongoCatMverUI/setting_cat.xaml:160` | 标题「帧率限制」；`MaxLength=3`，`TextChanged` 只留数字，`LostFocus` 空值写回 `0` 后立刻持久化（`setting_cat.xaml.cs:172`、`:190`） |
-| 配置文档 | `BongoCatMverUI/tutorial/Tutorial_ConfigComparisonTable.xaml:107` | 随应用发布的配置对照表，明确写出 `0` 表示不限制及其代价 |
-| 应用点 | `BongoCatMver/include/catmain.h:166` | `window.setFramerateLimit(data::cfg["decoration"]["framerateLimit"].asInt())`，全仓库唯一一处 |
-| 生效时机 | `catmain.h` 的 `setWindow()` | 只在启动、`UIWM_WRITECONFIG`（UI 保存后 `PostMessage`）与 `Ctrl+R` 时调用；该函数只改窗口样式与位置，**不重建窗口**，因此限流值可以中途改而无需重启进程 |
+| Configuration key | `BongoCatMver/src/data.cpp:24` | `decoration.framerateLimit`, integer, default `60` |
+| User interface | `BongoCatMverUI/setting_cat.xaml:160` | Title "Frame rate limit"; `MaxLength=3`, `TextChanged` keeps only digits, `LostFocus` writes `0` back for an empty value and persists immediately (`setting_cat.xaml.cs:172`, `:190`) |
+| Configuration document | `BongoCatMverUI/tutorial/Tutorial_ConfigComparisonTable.xaml:107` | Configuration comparison table shipped with the app; explicitly says `0` means unlimited and states its cost |
+| Application point | `BongoCatMver/include/catmain.h:166` | `window.setFramerateLimit(data::cfg["decoration"]["framerateLimit"].asInt())`, the only one in the whole repository |
+| When it takes effect | `setWindow()` in `catmain.h` | Called only on startup, on `UIWM_WRITECONFIG` (UI `PostMessage` after saving) and on `Ctrl+R`; that function changes only window style and position and **does not rebuild the window**, so the limit can change mid-session without restarting the process |
 
-`0` 是合法的第三态：SFML 把它折叠成「无限制」，不是「每秒 0 帧」。
+`0` is a legal third state: SFML folds it into "unlimited", not "0 frames per second".
 
-## 2. 节流语义：睡眠补足帧预算的余额
+## 2. Throttling semantics: sleep fills the remainder of the frame budget
 
-`setFramerateLimit` 只记录每帧预算，真正等待发生在每次呈现：
+`setFramerateLimit` only records the per-frame budget; the actual wait happens on every present:
 
 ```cpp
 // SFML 2.5.1 src/SFML/Window/Window.cpp
@@ -38,13 +34,13 @@ void Window::setFramerateLimit(unsigned int limit)
     if (limit > 0)
         m_frameTimeLimit = seconds(1.f / limit);
     else
-        m_frameTimeLimit = Time::Zero;          // 0 = 不限制
+        m_frameTimeLimit = Time::Zero;          // 0 = unlimited
 }
 
 void Window::display()
 {
     if (setActive())
-        m_context->display();                   // 交换缓冲、呈现
+        m_context->display();                   // swap buffers, present
 
     if (m_frameTimeLimit != Time::Zero)
     {
@@ -54,12 +50,9 @@ void Window::display()
 }
 ```
 
-决定成败的是 `m_clock` 何时重启：它在**上一次 `display()` 的末尾**重启（另一次在 `initialize()`）。
-所以下一次读到 `getElapsedTime()` 时，它恰好等于**本帧已经花掉的时间**——睡眠只补差额，
-**呈现间隔恒等于 `1/limit`**，而不是 `1/limit + 工作耗时`。Mver 的循环顺序也支持这一点：
-`clearCatWindow()` → `drawCat()`（含模型求值）→ `window.display()`（`src/main.cpp:241`、`:262`）。
+What decides the outcome is when `m_clock` restarts: it restarts at the **end of the previous `display()`** (the other restart is in `initialize()`). So the next time `getElapsedTime()` is read, it equals exactly **the time already spent in this frame** — sleep only fills the difference, and **the present interval is always `1/limit`**, not `1/limit + work time`. Mver's loop order supports this too: `clearCatWindow()` → `drawCat()` (including model evaluation) → `window.display()` (`src/main.cpp:241`, `:262`).
 
-超预算时不会雪崩也不会补帧：`sf::sleep` 对非正时长直接返回。
+When work exceeds the budget there is no avalanche and no catch-up: `sf::sleep` returns immediately for a non-positive duration.
 
 ```cpp
 // SFML 2.5.1 src/SFML/System/Sleep.cpp
@@ -70,30 +63,27 @@ void sleep(Time duration)
 }
 ```
 
-即工作耗时超过一帧预算时就不睡、不追赶、不突发补帧，呈现节奏退化为「能跑多快跑多快」。
-这与本产品的 `bongocat_runtime::FramePacer`（截止时间网格、超时重锚不补发）是同一套语义，
-差别只在锚点：SFML 存的是「相对上次呈现的余额」，`FramePacer` 存的是绝对 `deadline`；稳态周期一致。
+That is, when work takes longer than one frame's budget it does not sleep, does not catch up, and does not burst extra frames; the present cadence degrades to "as fast as it can go". This is the same semantics as this product's `bongocat_runtime::FramePacer` (deadline grid, re-anchor on timeout without catch-up); the only difference is the anchor: SFML stores "the remainder relative to the last present", while `FramePacer` stores an absolute `deadline`; the steady-state period is identical.
 
-## 3. 动画时间源：与帧率彻底解耦
+## 3. Animation time source: fully decoupled from frame rate
 
-帧率限制只决定采样密度，动画进度由模型自己的时间源决定。Mver 每帧在 Live2D 模式的 `draw()` 开头
-更新一次时间：
+The frame-rate limit decides only sampling density; animation progress is decided by the model's own time source. In Live2D mode, Mver updates time once at the start of each frame's `draw()`:
 
 ```cpp
 // BongoCatMver/src/mode/mode98_live2d_standard.cpp:231
 LAppPal::UpdateTime();
 ```
 
-模型随后读取它：
+The model then reads it:
 
 ```cpp
 // BongoCatMver/src/myUserModel.cpp:368
 const csmFloat32 deltaTimeSeconds = LAppPal::GetDeltaTime();
 _userTimeSeconds += deltaTimeSeconds;
-_dragManager->Update(deltaTimeSeconds);     // 之后交给 Cubism 的 motion/expression manager
+_dragManager->Update(deltaTimeSeconds);     // then handed to Cubism's motion/expression manager
 ```
 
-`LAppPal` 来自官方 sample，用高精度性能计数器求两次计数的差，**保存绝对时间戳而不是累加**：
+`LAppPal` comes from the official sample; it uses the high-precision performance counter to compute the difference between two readings, **saving an absolute timestamp instead of accumulating**:
 
 ```cpp
 // CubismNativeSamples Samples/D3D11/Demo/proj.d3d11.cmake/src/LAppPal.cpp
@@ -109,73 +99,47 @@ void LAppPal::UpdateTime()
 }
 ```
 
-因此 60 FPS 与 30 FPS 下，同一墙钟时刻的模型姿态完全一致：帧率只改变采样密度，不改变动作进度。
-注意它**没有任何步长上限**（见 5.2）。
+Therefore at 60 FPS and 30 FPS the model pose is identical at the same wall-clock instant: frame rate changes only sampling density, not animation progress. Note that it has **no step-size cap** (see 5.2).
 
-非 Live2D 模式不是时间动画：`mode 1/2` 的手/键盘贴图由按键状态直接选择，`sf::Clock`
-（`catfunc.cpp:286`）只作为「哪个键最新按下」的排序时间戳（`catfunc.cpp:245` 的 `max_time()`）。
-所以两类模式都不存在「帧率改变动作速度」的可能。
+Non-Live2D modes are not time animation: hand/keyboard textures in `mode 1/2` are selected directly by key state, and `sf::Clock` (`catfunc.cpp:286`) serves only as the ordering timestamp for "which key was pressed most recently" (`max_time()` at `catfunc.cpp:245`). So neither mode can have "frame rate changes animation speed".
 
-## 4. 与本产品的对照
+## 4. Comparison with this product
 
-| 维度 | 参考实现（Mver + SFML） | 本产品（2026-09-24 修复后） |
+| Dimension | Reference implementation (Mver + SFML) | This product (after the 2026-09-24 fix) |
 | --- | --- | --- |
-| 帧预算算法 | `sleep(预算 − 已用)` | `wait(deadline − now)` |
-| 稳态呈现间隔 | `= 1/fps` | `= 1/fps` |
-| 工作超预算 | 不睡、不追赶 | 重锚、不补发 |
-| 节流点数量 | 1（`window.display()`） | 3（runtime worker、产品 frame source、独立 overlay loop），语义一致 |
-| 动画时间源 | `LAppPal` + `QueryPerformanceCounter` 差值 | 注入的单调时钟 `Duration` 差值（可测试） |
-| 改设置生效 | 需要走配置重载消息 | typed command，实时生效且带 revision CAS |
-| 值域 | `0`（不限制）或 `1..999` | `15..=240` |
+| Frame budget algorithm | `sleep(budget − elapsed)` | `wait(deadline − now)` |
+| Steady-state present interval | `= 1/fps` | `= 1/fps` |
+| Work over budget | No sleep, no catch-up | Re-anchor, no catch-up |
+| Number of throttle points | 1 (`window.display()`) | 3 (runtime worker, product frame source, independent overlay loop), same semantics |
+| Animation time source | `LAppPal` + `QueryPerformanceCounter` difference | Injected monotonic clock `Duration` difference (testable) |
+| Setting takes effect | Requires a configuration reload message | Typed command, takes effect immediately with revision CAS |
+| Value range | `0` (unlimited) or `1..999` | `15..=240` |
 
-## 5. 明确不采纳
+## 5. Explicitly not adopted
 
-### 5.1 `0 = 不限制` 与只挡上界的输入过滤
+### 5.1 `0 = unlimited` and input filtering that blocks only the upper bound
 
-`0` 是第三态，需要 `FramePacer` 能表达「无上限」（等待恒为 0）。本产品目前是 `15..=240` 闭区间，
-且 UI 只挡上界（`MaxLength=3` 允许填 `1`，动作几乎不动）——下限 15 更合理。是否引入「不限制」
-属于产品能力取舍，未确认前不新增。
+`0` is a third state and would require `FramePacer` to express "no upper limit" (wait is always 0). This product currently uses the closed range `15..=240`, and the UI blocks only the upper bound (`MaxLength=3` allows `1`, where the motion barely moves) — a lower bound of 15 is more reasonable. Whether to introduce "unlimited" is a product-capability trade-off and is not added until confirmed.
 
-### 5.2 动画时间的单帧步长上限（评估后决定不加）
+### 5.2 Single-frame step cap for animation time (decided against after evaluation)
 
-两边的动画时间都是「绝对时间戳求差」，因此一次长间隔——系统睡眠、应用挂起、或模型窗口隐藏一段时间
-后重新显示——会作为**一个巨大的步长**到达：一次性 motion 直接进入 completed 并固定在包含自然
-fade 权重的完整终点样本、
-expression 淡出瞬间结束、motion UserData 跨过的每个时间戳仍按有效播放模式发出（只有单次有界批次
-超过上限时才跳过并计入 `skipped_occurrences`）。一个自然的
-想法是给单帧步长设上限（例如 `100 ms`），让动画「接着演」。
+Animation time on both sides is "difference of absolute timestamps", so one long interval — system sleep, app suspension, or a model window hidden for a while and then shown again — arrives as **one huge step**: a one-shot motion directly enters completed and stays on the full end sample including natural fade weights, an expression fade-out ends instantly, and every motion UserData timestamp crossed is still emitted under the active playback mode (only when a single bounded batch exceeds its limit is it skipped and counted in `skipped_occurrences`). A natural idea is to cap the per-frame step (for example `100 ms`) so animation "keeps playing".
 
-**不采纳的具体阻塞**：这会与 Technical Design 已冻结的契约冲突。该契约要求淡入淡出按
-「从过渡起点起算的绝对经过时间」求值，使**同一时间点在任何帧率下得到同一个 alpha**；把动画时间轴
-改成按上限推进的累加时间后，同一墙钟时刻的 alpha 会随是否发生过卡顿而不同，而且 1 s 的 clip 在
-卡顿时会播超过 1 s。
+**The concrete blocker for rejecting it**: this would conflict with the contract frozen in the Technical Design. That contract evaluates fade-in/fade-out from "absolute elapsed time since the transition start", so **the same instant yields the same alpha at any frame rate**; if the animation timeline became accumulated time capped per step, alpha at the same wall-clock instant would differ depending on whether a stall occurred, and a 1 s clip could play for more than 1 s during a stall.
 
-**代价可测**：`bongocat-runtime/src/lib.rs` 的回归用 `clock.set(...)` 的大步长驱动动画到达某个时刻——
-`from_secs(2)` 与 `from_secs(10)` 两次一次性 motion 完成、1 s 淡出用 1.5 s 跳步完成，另有 6 处在
-400–1000 ms 之间取中间帧。改为按上限推进后，这些用例必须全部重写成多步序列，否则断言会失去原意。
+**The cost is measurable**: regressions in `bongocat-runtime/src/lib.rs` drive animation to a point in time using large steps via `clock.set(...)` — two one-shot motions complete at `from_secs(2)` and `from_secs(10)`, a 1 s fade-out completes with a 1.5 s jump, and 6 other cases sample intermediate frames between 400–1000 ms. With a step cap, all these cases would have to be rewritten as multi-step sequences, or the assertions lose their original meaning.
 
-**当前行为不是缺陷，而是该契约的推论**：一个巨大的步长意味着「那一瞬间动画就是处于终点状态」。
-一次性 motion 因此直接进入 completed，并在后续每帧默认值恢复后继续应用其终点参数、part opacity
-与 model opacity；它不是被「跳过」，也不会被清回 idle。显式 stop fade 同样可以在一次大步长内
-完成。这里记录的是**评估后维持绝对时间语义**。
+**The current behavior is not a defect but a corollary of that contract**: a huge step means "at that instant the animation is at its end state". A one-shot motion therefore enters completed directly, and after default values are restored on each later frame its end parameters, part opacity and model opacity continue to apply; it is not "skipped", and it is not cleared back to idle. An explicit stop fade can likewise complete within one large step. What is recorded here is **maintaining absolute-time semantics after evaluation**.
 
-**触发条件**（满足任一再评估）：出现可复现的用户可见跳变（需要实机证据，而非推断）；或产品显式
-要求「隐藏期间动画时间不流逝」。届时的取法是**只钳制 step、同时把「同一时间点同一 alpha」这条
-契约改成「同一动画时间点同一 alpha」**，两者不能同时成立。
+**Trigger conditions** (any one reopens the evaluation): a reproducible user-visible jump appears (requires real-device evidence, not inference); or the product explicitly requires that "animation time does not elapse while hidden". The choice then is to **clamp only the step and change the contract from "same instant, same alpha" to "same animation-time instant, same alpha"**; both cannot hold at once.
 
-### 5.3 其它不照抄的实现细节
+### 5.3 Other implementation details not copied
 
-- **自测 FPS 是错的**：`FPStimeer.restart()` 在循环顶部（`src/main.cpp:95`），读数在
-  `src/main.cpp:246`，而节流睡眠在 `src/main.cpp:262` 的 `window.display()` 里——测量窗口把要量的
-  那件事排除在外，量到的是「工作耗时的倒数」（工作 1 ms 就显示约 1000 FPS）。量帧率必须量
-  **两次 present 的间隔**。本产品的回归用「发布帧数 / 时间窗」，是对的。
-- **忙等**：`while (!data::init());`（`src/main.cpp` 启动处）在配置读取失败时空转。
-- **设置只走重载路径**：UI 保存 → `PostMessage(UIWM_WRITECONFIG)` → 重读配置 → `setWindow()` 才
-  重新应用帧率；本产品的 typed command 更强，不采纳这种「设了但要等重载」的路径。
+- **The self-measured FPS is wrong**: `FPStimeer.restart()` is at the top of the loop (`src/main.cpp:95`), the reading is at `src/main.cpp:246`, and the throttling sleep is inside `window.display()` at `src/main.cpp:262` — the measurement window excludes the very thing being measured, so it measures "the reciprocal of work time" (1 ms of work shows about 1000 FPS). Measuring frame rate must measure **the interval between two presents**. This product's regression uses "published frames / time window", which is correct.
+- **Busy wait**: `while (!data::init());` (at startup in `src/main.cpp`) spins when configuration reading fails.
+- **Settings only take effect through the reload path**: UI save → `PostMessage(UIWM_WRITECONFIG)` → re-read configuration → `setWindow()` to reapply frame rate; this product's typed command is stronger and does not adopt this "set it but wait for reload" path.
 
-## 6. 采纳结果
+## 6. Adoption result
 
-- **本轮已采纳**：`maximum_fps` 的配置契约补上值域与语义说明（`shared/config/contract.md`），
-  对齐参考实现把帧率的含义与代价写进随产品发布的配置文档这一做法。
-- **上一轮已等价**：差额睡眠 / 超时不追赶 / 单一节流语义 / 动画用绝对时间差，见
-  `bongocat_runtime::FramePacer`。
+- **Adopted this round**: the `maximum_fps` configuration contract gained value-range and semantics notes (`shared/config/contract.md`), aligning with the reference implementation's practice of writing the meaning and cost of frame rate into the configuration document shipped with the product.
+- **Already equivalent in the previous round**: remainder sleep / no catch-up on timeout / single throttle semantics / animation uses absolute time difference, see `bongocat_runtime::FramePacer`.

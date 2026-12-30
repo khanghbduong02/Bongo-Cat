@@ -147,9 +147,9 @@ fn configuration_is_atomic_bounded_and_old_empty_configuration_works() {
 #[test]
 fn locale_changes_and_reset_preserve_system_name_and_locale_contract() {
     let mut plugin = InputSourceIndicator::default();
-    plugin.observe(source("拼音"));
+    plugin.observe(source("Pinyin"));
     for (locale, label) in [
-        ("zh-CN", "显示方式"),
+        ("vi-VN", "Chế độ hiển thị"),
         ("en-US", "Display mode"),
         ("zh-TW", "Display mode"),
     ] {
@@ -162,13 +162,13 @@ fn locale_changes_and_reset_preserve_system_name_and_locale_contract() {
             matches!(&output.settings.nodes[0], UiNode::Select { label: actual, .. } if actual == label)
         );
         assert!(
-            matches!(&output.model.nodes[0], UiNode::IconText { text, .. } if text == "Source 拼音")
+            matches!(&output.model.nodes[0], UiNode::IconText { text, .. } if text == "Source Pinyin")
         );
     }
-    plugin.locale = "zh-CN".into();
+    plugin.locale = "vi-VN".into();
     plugin.configure(&switch_config()).unwrap();
     let output = plugin.handle(HostMessage::Reset).unwrap();
-    assert_eq!(plugin.locale, "zh-CN");
+    assert_eq!(plugin.locale, "vi-VN");
     assert!(!output.model.nodes.is_empty());
 }
 
@@ -178,7 +178,7 @@ fn native_icons_badges_long_names_and_published_frames_are_bounded() {
     for icon in [None, Some(vec![255; 4096]), Some(vec![1; 5])] {
         plugin.observe(Ok(InputSource {
             id: "test".into(),
-            name: "输\n入法".repeat(1000),
+            name: "Nhập\nliệu".repeat(1000),
             icon_rgba: icon,
             label: None,
         }));
@@ -203,7 +203,7 @@ fn a_system_label_is_drawn_when_the_source_has_no_icon() {
     let mut plugin = InputSourceIndicator::default();
     plugin.observe(Ok(InputSource {
         id: "layout".into(),
-        name: "美式键盘".into(),
+        name: "Bàn phím Mỹ".into(),
         icon_rgba: None,
         label: Some("ENG".into()),
     }));
@@ -212,7 +212,7 @@ fn a_system_label_is_drawn_when_the_source_has_no_icon() {
 
     assert!(matches!(
         &output.model.nodes[0],
-        UiNode::IconText { icon: StatusIcon::Badge(label), text } if label == "ENG" && text == "美式键盘"
+        UiNode::IconText { icon: StatusIcon::Badge(label), text } if label == "ENG" && text == "Bàn phím Mỹ"
     ));
 }
 
@@ -222,7 +222,7 @@ fn an_unusable_label_falls_back_to_the_name_badge() {
     for label in [None, Some(String::new()), Some("TOOLONG".into())] {
         plugin.observe(Ok(InputSource {
             id: "layout".into(),
-            name: "美式键盘".into(),
+            name: "Bàn phím Mỹ".into(),
             icon_rgba: None,
             label,
         }));
@@ -231,7 +231,7 @@ fn an_unusable_label_falls_back_to_the_name_badge() {
 
         assert!(matches!(
             &output.model.nodes[0],
-            UiNode::IconText { icon: StatusIcon::Badge(label), .. } if label == "美式"
+            UiNode::IconText { icon: StatusIcon::Badge(label), .. } if label == "Bà"
         ));
     }
 }
@@ -244,8 +244,8 @@ fn manifest_identity_and_locale_fallback_match_the_binary() {
     assert_eq!(metadata.id, InputSourceIndicator::default().id());
     assert_eq!(metadata.entry, env!("CARGO_PKG_NAME"));
     assert_eq!(metadata.version, env!("CARGO_PKG_VERSION"));
-    assert_eq!(metadata.localized_copy("zh-CN").0, "输入法状态");
-    for locale in ["en-US", "de-DE", "zh-TW", "unknown"] {
+    assert_eq!(metadata.localized_copy("vi-VN").0, "Nguồn nhập");
+    for locale in ["en-US", "de-DE", "zh-TW", "zh-CN", "unknown"] {
         assert_eq!(metadata.localized_copy(locale).0, "Input Source");
     }
 }

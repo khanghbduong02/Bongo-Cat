@@ -310,7 +310,7 @@ jobs:
         run: |
           set -euo pipefail
           # The notes are the release's own entry in the bilingual changelog, not a
-          # summary of the commits between two tags: CHANGELOG.md and CHANGELOG.zh-CN.md
+          # summary of the commits between two tags: CHANGELOG.md and CHANGELOG.vi-VN.md
           # are the authored record of what changed, so the release page and the in-app
           # update window both show that text. Each language's block is followed by a
           # download-links, model-gallery and sponsor section the packaging tool

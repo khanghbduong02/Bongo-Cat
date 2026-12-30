@@ -1,8 +1,8 @@
 # ADR-0014: Formal Settings Accessibility Bridge
 
-状态：Accepted（2026-08-31）
+Status: Accepted (2026-08-31)
 
-> 后续修订（2026-09-23）：ADR-0054 已退役项目自有设置语义桥。本文保留作为当时的 AccessKit/action 实现证据；当前设置 UI 只验收可见控件、焦点和键盘导航。
+> Later amendment (2026-09-23): ADR-0054 retired the project-owned settings semantic bridge. This document remains as evidence of the AccessKit/action implementation at the time; the current settings UI only accepts visible controls, focus and keyboard navigation.
 
 ## Context
 

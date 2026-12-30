@@ -78,7 +78,7 @@ pub(super) fn hold_modifier_row(
 /// rather than a toggle, or that both settings come back on release — which is
 /// what a user would otherwise be unsure enough to leave the setting alone.
 ///
-/// It also reaches the search index, so "穿透" or "click-through" now finds this
+/// It also reaches the search index, so "click-through" now finds this
 /// row from anywhere in the settings window.
 pub(super) fn hold_modifier_row_description(language: SettingsLanguage) -> &'static str {
     bongocat_i18n::text(

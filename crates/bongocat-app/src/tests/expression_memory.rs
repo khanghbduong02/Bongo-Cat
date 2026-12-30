@@ -286,8 +286,8 @@ fn deleting_a_model_forgets_its_remembered_expression() {
     let mut application = Application::start_with_layout(layout.clone()).expect("start app");
     let imported_id = import_one(
         &mut application,
-        "导入的猫",
-        repository_root().join("shared/fixtures/model-fixtures/cases/非 ASCII 模型"),
+        "Mèo đã nhập",
+        repository_root().join("shared/fixtures/model-fixtures/cases/Mô hình không ASCII"),
     )
     .id()
     .as_str()

@@ -7,7 +7,7 @@
 //!
 //! A model *archive* is not offered here, and nothing else reads one either: the
 //! store's archive source was removed with its reader, its limits and its
-//! diagnostics (ADR-0036 已撤回), so the folder this picker returns is the only
+//! diagnostics (ADR-0036, withdrawn), so the folder this picker returns is the only
 //! shape the rest of the path accepts. Archive import comes back as a feature of
 //! its own — see that ADR for the design it would restore.
 //!
@@ -359,7 +359,7 @@ mod tests {
         // Only a directory is a model source. A regular file is not a folder a
         // user exported, so it is rejected here instead of being passed on to the
         // store, which would only have to report a layout it cannot use.
-        let file = root.path().join("我的猫 · 标准模式");
+        let file = root.path().join("Mèo của tôi · Chế độ tiêu chuẩn");
         fs::write(&file, b"payload").expect("selected file");
         assert_eq!(
             validate_selected_folder(file).expect_err("a regular file is not a folder"),

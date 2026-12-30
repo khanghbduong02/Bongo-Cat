@@ -82,12 +82,12 @@ release must bump the plugin manifest and package version before rebuilding.
 During the current unreleased plugin-system PR, all three plugins stay at 1.0.0.
 All three declare `app_versions: ">=2.3.1"`, with no upper application-version bound.
 All plugins share a deliberately small bilingual changelog in
-`plugins/CHANGELOG.md` and `plugins/CHANGELOG.zh-CN.md`. The latest entry must
+`plugins/CHANGELOG.md` and `plugins/CHANGELOG.vi-VN.md`. The latest entry must
 list exactly the plugins at the current release version, and both languages must
 list the same versions, plugins and change sections (`Features`/`Bug Fixes` and
-their Chinese counterparts). Section headings reuse the product changelog's
-emoji vocabulary, including `✨ Features`/`✨ 新功能` and
-`🐛 Bug Fixes`/`🐛 问题修复`; additional existing categories can be reused without
+their Vietnamese counterparts). Section headings reuse the product changelog's
+emoji vocabulary, including `✨ Features`/`✨ Tính năng` and
+`🐛 Bug Fixes`/`🐛 Sửa lỗi`; additional existing categories can be reused without
 inventing plugin-specific labels. The plugin release workflow validates these
 files before building and publishes the matching bilingual entry as the plugin
 Release body.
@@ -132,7 +132,7 @@ documentation and docs.rs 0.7.3 before UI changes.
 ## Plugin Center cards
 
 > Amended by ADR-0092: the single-card-list layout, the shared generic action
-> glyph and the "Playing / 正在播放" placeholder line below are superseded. The
+> glyph and the "Playing" placeholder line below are superseded. The
 > center is now a responsive grid shared with the model library, each button
 > carries the glyph its meaning calls for (declared by the plugin through the
 > protocol, never inferred by the host), in-flight work is drawn as a loading

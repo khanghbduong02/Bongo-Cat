@@ -214,7 +214,7 @@ fn service_renames_and_covers_a_model_of_either_origin() {
 
     let imported = client
         .import_model_blocking(SettingsModelImportRequest {
-            title: "原始名称".to_owned(),
+            title: "Tên gốc".to_owned(),
             source_root: model_fixture(),
             selected_mver_modes: Vec::new(),
         })
@@ -237,7 +237,7 @@ fn service_renames_and_covers_a_model_of_either_origin() {
     assert_eq!(entry.cover, None);
 
     let renamed = client
-        .set_model_title_blocking(revision, key.clone(), "我的猫".to_owned())
+        .set_model_title_blocking(revision, key.clone(), "Mèo của tôi".to_owned())
         .expect("rename model");
     let renamed_entry = renamed
         .model_catalog
@@ -245,11 +245,11 @@ fn service_renames_and_covers_a_model_of_either_origin() {
         .iter()
         .find(|entry| entry.id == entry.id && entry.origin == key.origin)
         .expect("renamed entry");
-    assert_eq!(renamed_entry.title, "我的猫");
+    assert_eq!(renamed_entry.title, "Mèo của tôi");
     // The title is configuration metadata, so it survives as configuration
     // rather than living only in the snapshot the page happens to hold.
     let persisted = std::fs::read_to_string(&config_path).expect("persisted config");
-    assert!(persisted.contains("我的猫"));
+    assert!(persisted.contains("Mèo của tôi"));
 
     let revision = renamed.config_revision.expect("config revision");
     assert_eq!(
@@ -327,7 +327,7 @@ fn service_renames_and_covers_a_model_of_either_origin() {
 
     let revision = covered.config_revision.expect("config revision");
     let renamed_preset = client
-        .set_model_title_blocking(revision, preset.clone(), "我的预设".to_owned())
+        .set_model_title_blocking(revision, preset.clone(), "Cài đặt sẵn của tôi".to_owned())
         .expect("rename a preset model");
     let renamed_preset_entry = renamed_preset
         .model_catalog
@@ -335,7 +335,7 @@ fn service_renames_and_covers_a_model_of_either_origin() {
         .iter()
         .find(|entry| entry.id == preset.id && entry.origin == preset.origin)
         .expect("renamed preset entry");
-    assert_eq!(renamed_preset_entry.title, "我的预设");
+    assert_eq!(renamed_preset_entry.title, "Cài đặt sẵn của tôi");
     // The preset list is its own id space: the installed model renamed
     // above kept its own record, and the same id in both lists names two
     // different models.
@@ -344,7 +344,7 @@ fn service_renames_and_covers_a_model_of_either_origin() {
             .expect("config json");
     assert_eq!(
         document["model"]["built_in_models"],
-        serde_json::json!([{ "id": "standard", "title": "我的预设" }])
+        serde_json::json!([{ "id": "standard", "title": "Cài đặt sẵn của tôi" }])
     );
 
     let covered_preset = client

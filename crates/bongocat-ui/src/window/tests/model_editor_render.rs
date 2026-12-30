@@ -149,7 +149,7 @@ fn opening_a_models_editor_does_not_change_the_card(cx: &mut TestAppContext) {
 
 /// A preset's card opens the same in-place editor an imported model's does.
 ///
-/// Editing keeps no origin exception (ADR-0047 决策 2), and the page used to
+/// Editing keeps no origin exception (ADR-0047, decision 2), and the page used to
 /// carry two of them that no compile error could catch: the edit action refused
 /// a preset outright, and the next re-projection abandoned a draft whose model
 /// was not installed. Both would leave the button drawing but doing nothing, so

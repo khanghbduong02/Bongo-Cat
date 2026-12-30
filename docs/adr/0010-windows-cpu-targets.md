@@ -1,45 +1,30 @@
 # ADR-0010: Windows CPU Targets
 
-状态：已被 ADR-0033 取代（2026-09-14，Windows ARM64 不再是产品目标，只剩 x64）
+Status: Superseded by ADR-0033 (2026-09-14; Windows ARM64 is no longer a product target, only x64 remains)
 
 ## Context
 
-BongoCat 需要明确 Windows 发布架构，避免继续为不再支持的 target
-维护输入、renderer、安装和更新分支。当前固定的 Cubism 5 SDK for Native R5
-提供 desktop Windows x86/x64 Core，但没有 desktop Windows ARM64 Core；其
-experimental UWP ARM64 DLL 不能用于 Win32 desktop 应用。
+BongoCat needs to define its Windows release architectures to avoid maintaining input, renderer, installer and update branches for targets that are no longer supported. The currently pinned Cubism 5 SDK for Native R5 provides desktop Windows x86/x64 Core, but no desktop Windows ARM64 Core; its experimental UWP ARM64 DLL cannot be used for Win32 desktop applications.
 
 ## Decision
 
-Windows 产品目标只包括：
+Windows product targets include only:
 
-- `x86_64-pc-windows-msvc`。
+- `x86_64-pc-windows-msvc`.
 
-`i686-pc-windows-msvc` 和 `aarch64-pc-windows-msvc` 都不属于 BongoCat
-的构建、CI、安装包、更新或测试目标。历史 x86 安装包只作为行为与发布考古证据
-保留，不形成兼容承诺。
+`i686-pc-windows-msvc` and `aarch64-pc-windows-msvc` are not BongoCat build, CI, installer, update or test targets. Historical x86 installers are kept only as behavioral and release archaeology evidence and create no compatibility promise.
 
-Windows ARM64 曾作为产品目标保留；ADR-0033 已取消该目标。原因不是"R5 缺少
-Core"这一次要阻碍，而是它使产品矩阵多出一个**无法端到端验证**的原生构建：
-没有官方可授权的 desktop ARM64 Core，就没有真实的 ABI、模型和 renderer 证据链。
-Windows 自身提供 x64 仿真，Windows on ARM 设备运行 x64 构建在正常情况下可用，
-因此维持一个不可验证的原生 ARM64 目标只增加成本、CI 面积和发布风险。
+Windows ARM64 was once kept as a product target; ADR-0033 has cancelled that target. The reason is not the secondary obstacle that "R5 lacks Core", but that it adds a native build to the product matrix that **cannot be validated end to end**: without an officially licensable desktop ARM64 Core, there is no real ABI, model and renderer evidence chain. Windows itself provides x64 emulation, and Windows on ARM devices run the x64 build normally, so maintaining an unvalidatable native ARM64 target only adds cost, CI surface and release risk.
 
 ## Consequences
 
-- 新的 target matrix、binding fixture 和发布配置不得加入 `i686-pc-windows-msvc`
-  或 `aarch64-pc-windows-msvc`。
-- `deny.toml` 的 `[graph].targets`、`bongocat-update::UpdateTargetTriple` 与
-  发布流水线必须只包含 `x86_64-pc-windows-msvc`；契约测试强制三者一致。
-- Windows 平台依赖与 renderer 只在 x64 上验证。ARM64 上的实际体验通过 Windows
-  的 x64 仿真覆盖，不再有独立的原生 ARM64 证据要求。
+- New target matrices, binding fixtures and release configurations must not add `i686-pc-windows-msvc` or `aarch64-pc-windows-msvc`.
+- `[graph].targets` in `deny.toml`, `bongocat-update::UpdateTargetTriple` and the release pipeline must contain only `x86_64-pc-windows-msvc`; contract tests enforce that all three agree.
+- Windows platform dependencies and the renderer are validated only on x64. Actual experience on ARM64 is covered through Windows x64 emulation, and there is no separate native ARM64 evidence requirement.
 
 ## Verification
 
-- `tools/inspect-cubism-sdk.py` 把 Windows ARM64 报告为 `unsupported_by_r5`，
-  把 i686 报告为 `excluded_by_product`。
-- `tools/cubism-bindgen` 只为当前 R5 可用且仍在产品矩阵内的 Windows x64 和
-  macOS targets 生成合成 bindings；它拒绝 Windows ARM64 和 i686。
-- Phase 0 CI 不安装或编译 i686，也不再安装或编译 Windows ARM64。
-- `tools/tests/test_packaging_contract.py` 断言打包工具的 target 集合、
-  `deny.toml` 与 `UpdateTargetTriple` 三者一致且不含 ARM64。
+- `tools/inspect-cubism-sdk.py` reports Windows ARM64 as `unsupported_by_r5` and i686 as `excluded_by_product`.
+- `tools/cubism-bindgen` generates sys bindings only for the Windows x64 and macOS targets that are available in the current R5 and still in the product matrix; it rejects Windows ARM64 and i686.
+- Phase 0 CI does not install or compile i686, and no longer installs or compiles Windows ARM64.
+- `tools/tests/test_packaging_contract.py` asserts that the packaging tool's target set, `deny.toml` and `UpdateTargetTriple` agree and exclude ARM64.
